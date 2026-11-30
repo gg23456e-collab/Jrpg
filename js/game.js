@@ -187,7 +187,7 @@ function interact() {
   if (S.dialog) return advanceDialog();
   const t = findTarget();
   if (!t) return;
-  const text = typeof t.obj.text === 'function' ? t.obj.text() : t.obj.text;
+  const text = t.obj && (typeof t.obj.text === 'function' ? t.obj.text() : t.obj.text);
   if (t.npc) talkTo(t.npc);
   else if (t.obj.heal) churchMenu(t.obj);
   else if (t.obj.shop) shopDoor(t.obj.shop, text);
