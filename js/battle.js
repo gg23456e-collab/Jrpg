@@ -34,7 +34,7 @@ function startBattle(list) {
   for (const p of B_.party) p.maxhp = p.st.hp;
   B_.bg = null;
   const bgs = (S.map.battleBgs || []).filter(n => IMG['bg_' + n]);
-  B_.bgName = bgs.length ? pick(bgs) : null;
+  B_.bgName = B_.forceBg || (bgs.length ? pick(bgs) : null); B_.forceBg = null;   // forceBg：測試用
   $('battle-ui').classList.remove('hidden');
   for (const id of ['hud-left', 'hud-right', 'btn-a']) $(id).classList.add('b-hide');
   renderParty();
