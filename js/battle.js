@@ -473,7 +473,7 @@ async function endBattle(result) {
       for (const s of got) { const left = addItem(s); if (left) over.push({ ...s, n: left }); }
       const names = {}; for (const s of got) names[itemName(s)] = (names[itemName(s)] || 0) + s.n;
       msg('獲得：' + Object.entries(names).map(([k, n]) => n > 1 ? `${k} ×${n}` : k).join('、'));
-      sfx(got.some(s => ITEMS[s.id].rare || (s.g ?? 1) >= 2) ? 'rare' : 'ok');
+      sfx(got.some(s => ITEMS[s.id].rare || (s.g ?? 1) >= 2 || s.q >= 3) ? 'rare' : 'ok');
       await wait(300); await waitConfirm();
       if (over.length) { S.overflow = over; msg('背包滿了，有些東西放不下……'); await wait(300); await waitConfirm(); }
     }

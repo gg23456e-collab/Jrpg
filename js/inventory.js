@@ -39,7 +39,11 @@ function makeStack(id, n = 1, opt = {}) {
 function iconHtml(s) {
   const ic = ICON_OF[s.id];
   if (!ic || !ICON_READY.includes(ic[0])) return '<i class="ico"></i>';
-  return `<i class="ico${s.g === 0 ? ' broken' : ''}" style="background-image:url(assets/icons/icons-${ic[0]}.png?${VERSION});--i:${ic[1]}"></i>`;
+  // 發光：上等 ★★★ 金色、極上 ★★★★ 粉紫色加閃光；精良以上的裝備、道具用品級的顏色
+  let cls = s.g === 0 ? ' broken' : '', glow = '';
+  if (s.q >= 3) cls += ' glow q' + s.q;
+  else if ((s.g ?? 1) >= 2) { cls += ' glow'; glow = `;--glow:${GRADES[s.g].col}`; }
+  return `<i class="ico${cls}" style="background-image:url(assets/icons/icons-${ic[0]}.png?${VERSION});--i:${ic[1]}${glow}"></i>`;
 }
 const stars = q => q ? '★'.repeat(q) : '';
 function itemName(s) {
@@ -54,11 +58,14 @@ function itemLabel(s) {
   return `${iconHtml(s)}<span${col ? ` style="color:${col}"` : ''}>${pre}${d.rare ? '⭐' : ''}${d.name}</span>${st ? ' ' + st : ''}${s.lock ? ' 🔒' : ''}`;
 }
 function statText(st) {
-  return Object.entries(st).filter(([, v]) => v).map(([k, v]) => `${STAT_NAME[k]} +${k === 'crit' ? Math.round(v * 100) + '%' : v}`).join('　');
+  return Object.entries(st).filter(([, v]) => v).map(([k, v]) => `${STAT_NAME[k]} ${v > 0 ? '+' : ''}${k === 'crit' ? Math.round(v * 100) + '%' : v}`).join('　');
 }
 function equipStats(e) {
   const d = ITEMS[e.id], gm = GRADES[e.g].stat, st = {};
-  for (const k in d.stats) st[k] = k === 'crit' ? Math.round(d.stats[k] * gm * 100) / 100 : Math.max(1, Math.round(d.stats[k] * gm));
+  for (const k in d.stats) {
+    const v = d.stats[k];
+    st[k] = v < 0 ? v : k === 'crit' ? Math.round(v * gm * 100) / 100 : Math.max(1, Math.round(v * gm));   // 負的數值（例如鎖子甲的速度 −1）不隨品級變
+  }
   for (const a of e.aff || []) st[a.k] = Math.round(((st[a.k] || 0) + a.v) * 100) / 100;
   return st;
 }

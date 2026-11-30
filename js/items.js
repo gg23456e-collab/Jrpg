@@ -92,6 +92,9 @@ const ITEMS = {
   leatherarmor: { name: '皮甲', type: 'equip', cat: '裝備', slot: 'body', price: 90, stats: { def: 5 }, salvage: [['pelt', 1]] },
   robe: { name: '布袍', type: 'equip', cat: '裝備', slot: 'body', price: 70, stats: { def: 1, mdef: 4 }, salvage: [['rag', 2]] },
   boots: { name: '皮靴', type: 'equip', cat: '裝備', slot: 'feet', price: 45, stats: { def: 1, spd: 1 }, salvage: [['pelt', 1]] },
+  ironshield: { name: '鐵盾', type: 'equip', cat: '裝備', slot: 'offhand', price: 140, stats: { def: 6 }, salvage: [['ironscrap', 2]] },
+  chainmail: { name: '鎖子甲', type: 'equip', cat: '裝備', slot: 'body', price: 240, stats: { def: 9, spd: -1 }, salvage: [['ironscrap', 3]] },
+  wizardhat: { name: '法師帽', type: 'equip', cat: '裝備', slot: 'head', price: 75, stats: { matk: 2, mdef: 2 }, salvage: [['rag', 1]] },
   luckycharm: { name: '幸運符', type: 'equip', cat: '裝備', slot: 'acc', price: 160, stats: { crit: 0.03 }, salvage: [['rag', 1]] },
 };
 
@@ -126,7 +129,7 @@ const DROPS = {
 const SHOPS = {
   smith: {
     npc: 'smith', name: '葛倫的鐵匠鋪', hours: [8, 18],
-    sells: ['club', 'shortsword', 'ironsword', 'dagger', 'staff', 'buckler', 'leathercap', 'leatherarmor', 'robe', 'boots'],
+    sells: ['club', 'shortsword', 'ironsword', 'dagger', 'staff', 'buckler', 'ironshield', 'leathercap', 'wizardhat', 'leatherarmor', 'chainmail', 'robe', 'boots'],
     buys: ['金屬', '骨牙', '裝備'], funds: [500, 100], services: ['repair', 'salvage'],
   },
   church: { npc: 'elvin', name: '教會', hours: [6, 21], sells: ['herb', 'potion', 'curescroll'] },
@@ -167,6 +170,6 @@ const ICON_SHEETS = {
   b: ['herb', 'potion', 'carrot', 'stew', 'cider', 'curescroll', 'firescroll', 'thunderscroll', 'rustycoin', 'glassbead', 'pebble', 'silverring', 'oldcoin', 'feather', 'crackedgem', 'goblinear'],
   c: ['club', 'shortsword', 'ironsword', 'dagger', 'staff', 'buckler', 'leathercap', 'leatherarmor', 'robe', 'boots', 'luckycharm', 'bag60', 'bag80', 'ironshield', 'chainmail', 'wizardhat'],
 };
-const ICON_READY = ['a'];   // 已經有圖的那幾張
+const ICON_READY = ['a', 'b', 'c'];   // 已經有圖的那幾張
 const ICON_OF = {};
 for (const k in ICON_SHEETS) ICON_SHEETS[k].forEach((id, i) => ICON_OF[id] = [k, i]);

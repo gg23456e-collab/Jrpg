@@ -185,3 +185,12 @@ html, body {
 #choice-list .b-item .ico { margin-right: 6px; }
 .touch .ico { --s: 24px; margin-right: 6px; }
 .touch #lm-list .b-item { padding-top: 1px; padding-bottom: 1px; }
+
+/* 好東西會發光 */
+.ico { position: relative; }
+.ico.glow { filter: drop-shadow(0 0 2px var(--glow, #ffd75a)) drop-shadow(0 0 3px var(--glow, #ffd75a)); }
+.ico.q3 { --glow: #ffd75a; }
+.ico.q4 { --glow: #ff8af0; animation: glow4 2.4s ease-in-out infinite; }
+.ico.q4::after { content: '✦'; position: absolute; right: -3px; top: -4px; font-size: 11px; font-style: normal; color: #fff; text-shadow: 0 0 4px #ff8af0; animation: twinkle 2.4s ease-in-out infinite; }
+@keyframes glow4 { 50% { filter: drop-shadow(0 0 3px #ff8af0) drop-shadow(0 0 6px #ff8af0); } }
+@keyframes twinkle { 0%, 60%, 100% { opacity: 0; transform: scale(.4); } 75% { opacity: 1; transform: scale(1.1); } }
