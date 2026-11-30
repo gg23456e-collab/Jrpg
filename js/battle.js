@@ -63,7 +63,7 @@ function makeEnemy(id, ox = 0) {
   const d = ENEMIES[id];
   const prefix = !d.noPrefix && Math.random() < PREFIX_RATE ? pick(Object.keys(PREFIXES)) : null, P = prefix ? PREFIXES[prefix] : {};
   const hp = Math.round(d.hp * (P.hp || 1));
-  return { side: 'enemy', id, def: d, prefix, baseName: (prefix ? P.name : '') + d.name, name: '', hp, maxhp: hp, st: { ...d, dr: 0, crit: 0.05, critDmg: 1.5 },
+  return { side: 'enemy', id, def: d, prefix, baseName: (prefix ? P.name : '') + d.name, name: '', hp, maxhp: hp, mp: d.mp || 0, st: { ...d, dr: 0, crit: 0.05, critDmg: 1.5 },
     img: IMG['mon_' + d.img], fw: d.fw, fh: d.fh, alive: true, alpha: 1, ox, oy: 0, pose: 'idle', flash: 0, shake: 0, phase: Math.random() * 2, sts: {}, cool: {}, scale: 1 };
 }
 // 同名的怪加上 Ａ、Ｂ、Ｃ
@@ -98,7 +98,7 @@ async function battleLoop() {
       if (await tryEscape(esc.actor)) return endBattle('escape');
       acts.splice(acts.indexOf(esc), 1);
     }
-    for (const a of acts) { a.r = eff(a.actor).spd + Math.random() * 0.9; if (a.type === 'guard') a.r += 1000; if (a.actor.downed) { a.r -= 1000; a.actor.downed = false; } }
+    for (const a of acts) { a.r = eff(a.actor).spd + Math.random() * 0.9; if (a.type === 'guard') a.r += 1000; if (a.actor.hidden) a.r += 500; if (a.actor.downed) { a.r -= 1000; a.actor.downed = false; } }
     acts.sort((a, b) => b.r - a.r);
     // 防禦在回合一開始就生效
     for (const a of acts) if (a.type === 'guard') a.actor.guard = true;
@@ -107,16 +107,27 @@ async function battleLoop() {
       if (!a.actor.alive) continue;
       if (a.type === 'guard' || await canAct(a.actor)) await doAction(a);
       renderParty();
-      if (await onlyBeggars() || B.enemies.every(e => !e.alive)) return endBattle('win');
+      if (await onlyBeggars() || enemiesGone()) return endBattle('win');
       if (B.party.every(p => !p.alive)) return endBattle('lose');
     }
     // 回合結束：中毒扣血、狀態倒數
     await tickStatuses();
-    if (B.enemies.every(e => !e.alive)) return endBattle('win');
+    await reassemble();
+    if (enemiesGone()) return endBattle('win');
     if (B.party.every(p => !p.alive)) return endBattle('lose');
   }
 }
 
+// 敵人都倒了（散架中的骷髏不算）
+const enemiesGone = () => B.enemies.every(e => !e.alive && !e.collapsed);
+const targetable = e => e.alive && !e.hidden;
+async function reassemble() {
+  for (const e of B.enemies) if (e.collapsed) {
+    e.collapsed = false; e.revived = true; e.alive = true; e.hp = Math.ceil(e.maxhp / 2); e.sink = 0; e.pose = 'idle'; e.flash = 1;
+    msg(`骨頭喀啦喀啦地動了起來……${e.name}又站起來了！`); sfx('charge'); B.quake = 2;
+    popup(e.x, e.y - e.fh - 6, '復活', '#c8b8ff', 1); await wait(900);
+  }
+}
 // ---------- 下指令的選單 ----------
 function chooseCommand(p) {
   return new Promise(done => {
@@ -160,7 +171,7 @@ function enemyHpText(e) {
   return '▰'.repeat(n) + '▱'.repeat(5 - n);
 }
 function pickEnemy(ok, back) {
-  const list = B.enemies.filter(e => e.alive);
+  const list = B.enemies.filter(targetable);
   msg('選擇目標');
   B.pickFrom = list;
   menu('目標', list.map(e => ({ label: e.name, sub: enemyHpText(e), focus: () => B.target = e,
@@ -263,6 +274,11 @@ function calcDamage(a, t, power, kind = 'phys', elem = null, matk = null) {
   let d = atk * power * 100 / (100 + def) * (1 - dr) * el * (crit ? a.st.critDmg : 1);
   if (blind) d *= 1 - stPow(a, 'blind');
   d *= 0.92 + Math.random() * 0.16;              // 一點點浮動
+  if (kind === 'phys') {
+    if (t.def && t.def.physMul) d *= t.def.physMul;               // 虛體
+    if (hasSt(t, 'stone')) d *= 1 - stPow(t, 'stone');           // 石化
+    if (hasSt(t, 'guardUp')) { d *= 1 - stPow(t, 'guardUp'); delete t.sts.guardUp; popup(t.x, t.y - (t.fh || 46) - 18, '擋住了', '#9fd0ff', 0.8); }
+  } else if (hasSt(t, 'mbarrier')) d *= 1 - stPow(t, 'mbarrier');
   if (t.def && t.def.hard && kind === 'phys' && !crit) d = 1;   // 很硬：只有爆擊、魔法打得動
   return { dmg: Math.max(1, Math.round(d)), crit, el };
 }
@@ -300,7 +316,7 @@ function hitFx(a, t, r, style, col) {
   B.quake = Math.max(B.quake || 0, r.crit ? 7 : 3.5);
   B.freeze = r.crit ? 0.17 : 0.08;                     // 頓一下（打擊停頓）
   if (t.side === 'party') B.hurtFlash = r.crit ? 0.5 : 0.3;
-  const cols = style === 'magic' ? [...col, '#fff'] : t.side === 'enemy' && t.id === 'slime' ? ['#b8f060', '#78d030', '#fff'] : ['#fff', '#ffe9a0', '#ffd75a'];
+  const cols = style === 'magic' ? [...col, '#fff'] : t.side === 'enemy' && t.id === 'slime' ? ['#b8f060', '#78d030', '#fff'] : t.side === 'enemy' && t.id === 'ruinslime' ? ['#8ac8ff', '#4a90e0', '#fff'] : ['#fff', '#ffe9a0', '#ffd75a'];
   for (let i = 0; i < (r.crit ? 16 : 10); i++) {
     const ang = (dir > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 2.2, sp = 60 + Math.random() * (r.crit ? 160 : 110);
     B.parts.push({ x: cx, y: cy, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 40, t: 0, life: 0.35 + Math.random() * 0.25, c: cols[i % cols.length], s: Math.random() < 0.3 ? 2 : 1 });
@@ -320,7 +336,7 @@ async function cast(a, targets, power, elem, label, matk = null) {
   await wait(label ? 380 : 220);
   a.af = 1; await wait(label ? 260 : 120);
   a.af = 2; await wait(70); a.af = 3;
-  const sx = a.x + a.ox - 22, sy = a.y - 30;
+  const sx = a.x + a.ox + (a.side === 'party' ? -22 : 22), sy = a.y - 30;
   if (elem === 'wind') {
     // 落雷：每個目標頭上打下一道閃電
     sfx('thunder'); B.flashScreen = 0.6; B.quake = 5;
@@ -341,7 +357,7 @@ async function cast(a, targets, power, elem, label, matk = null) {
   renderParty();
   await wait(420);
   a.pose = 'idle'; a.glow = 0;
-  for (const t of targets) if (t.hp <= 0 && t.alive) await knockOut(t); else if (t.alive) t.pose = 'idle';
+  for (const t of targets) if (t.hp <= 0 && t.alive) { t.lastFire = elem === 'fire'; await knockOut(t); } else if (t.alive) t.pose = 'idle';
   await wait(150);
 }
 
@@ -358,13 +374,23 @@ async function strike(a, t, power, kind, label, status = null) {
   sfx('swing');
   await tween(140, k => { a.ox = -dir * 7 + (dx + dir * 7) * ease(k); a.oy = dy * ease(k); });
   // 揮下去
-  if (a.side === 'party') { a.af = 1; await wait(35); a.af = 2; } else a.pose = 'attack';
-  const style = a.side === 'party' ? 'slash' : a.id === 'hornwolf' ? 'bite' : a.id === 'goblin' ? 'blunt' : 'blunt';
-  const r = calcDamage(a, t, power, kind);
-  t.hp = Math.max(0, t.hp - r.dmg);
-  hitFx(a, t, r, style);
-  onHit(t);
-  if (status && t.hp > 0) applyStatus(t, status, label ? `${a.name}的${label}` : a.name);
+  if (a.side === 'party') { a.af = 1; await wait(35); a.af = 2; } else a.pose = a.useSpecial ? 'special' : 'attack';
+  const style = a.side === 'party' ? 'slash' : ['hornwolf', 'bat', 'gargoyle'].includes(a.id) ? 'bite' : a.id === 'skeleton' ? 'slash' : 'blunt';
+  // 飛行的怪：物理攻擊可能被閃開
+  const miss = a.side === 'party' && kind === 'phys' && t.def && t.def.evade && Math.random() < t.def.evade;
+  let r = { dmg: 0 };
+  if (miss) { sfx('swing'); popup(t.x, t.y - (t.fh || 40) - 6, '閃開了', '#c8d0e0', 0.9); tween(200, k => t.ox = -14 * Math.sin(Math.PI * k)); }
+  else {
+    r = calcDamage(a, t, power, kind);
+    t.hp = Math.max(0, t.hp - r.dmg);
+    hitFx(a, t, r, style);
+    onHit(t);
+    if (status && t.hp > 0) applyStatus(t, status, label ? `${a.name}的${label}` : a.name);
+    // 吸血：招式本身（大蝙蝠）或裝備的附加屬性
+    const dr = a.side === 'enemy' ? (a.drainNow || 0) : (a.st.drain || 0);
+    if (dr > 0 && a.alive) { const h = Math.max(1, Math.round(r.dmg * dr)); a.hp = Math.min(a.maxhp, a.hp + h); popup(a.x, a.y - (a.fh || 46) - 4, '+' + h, '#7fe07a', 0.9); }
+  }
+  a.lastDmg = r.dmg;
   renderParty();
   await wait(r.crit ? 170 : 90);
   // 目標被擊退
@@ -374,13 +400,19 @@ async function strike(a, t, power, kind, label, status = null) {
   // 跳回原位
   const ox0 = a.ox, oy0 = a.oy;
   await tween(200, k => { a.ox = ox0 * (1 - ease(k)); a.oy = oy0 * (1 - ease(k)); });
-  a.ox = 0; a.oy = 0; a.pose = 'idle'; a.glow = 0; t.ox = 0;
+  a.ox = 0; a.oy = 0; a.pose = 'idle'; a.glow = 0; t.ox = 0; a.useSpecial = false; a.drainNow = 0;
   await wait(200);
-  if (t.hp <= 0) await knockOut(t);
+  if (t.hp <= 0) { t.lastFire = false; await knockOut(t); }
   else t.pose = t.guard ? 'guard' : 'idle';
 }
 async function knockOut(t) {
   t.alive = false; t.sts = {}; t.charging = null; t.downed = false;
+  // 骷髏兵：散架，下一回合可能組回來（被火打倒的不會）
+  if (t.side === 'enemy' && t.def.revive && !t.revived && !t.lastFire && !t.begging && Math.random() < t.def.revive) {
+    t.collapsed = true; t.pose = 'hurt'; sfx('thud');
+    msg(`${t.name}散成了一堆骨頭……`); await tween(300, k => t.sink = k * 6); await wait(500);
+    return;
+  }
   if (t.side === 'enemy') {
     t.killed = true;
     bookOf(t.id).kills++;
@@ -454,18 +486,20 @@ async function doAction(a) {
   const ranged = HEROES[p.m.id].ranged;
   if (a.type === 'skill' && a.skill.type === 'magic' || a.type === 'attack' && ranged) {
     let targets;
-    if (a.type === 'skill' && a.skill.target === 'all') targets = B.enemies.filter(e => e.alive);
-    else { let t = a.target; if (!t || !t.alive) t = B.enemies.find(e => e.alive); targets = [t]; }
+    if (a.type === 'skill' && a.skill.target === 'all') targets = B.enemies.filter(targetable);
+    else { let t = a.target; if (!t || !targetable(t)) t = B.enemies.find(targetable); targets = t ? [t] : []; }
+    if (!targets.length) { msg(`${p.name}找不到目標……`); await wait(500); return; }
     if (a.type === 'skill') { p.m.mp -= a.skill.mp; renderParty(); }
     return cast(p, targets, a.type === 'skill' ? a.skill.power : 1, a.type === 'skill' ? a.skill.elem : null, a.type === 'skill' ? a.skill.name : null);
   }
   if (a.type === 'attack' || a.type === 'skill' && a.skill.type === 'phys') {
     let t = a.target;
-    if (!t.alive) t = B.enemies.find(e => e.alive);
+    if (!t || !targetable(t)) t = B.enemies.find(targetable);
+    if (!t) { msg(`${p.name}找不到目標……`); await wait(500); return; }
     if (a.type === 'skill') { p.m.mp -= a.skill.mp; renderParty(); }
     const hits = a.type === 'skill' && a.skill.hits || 1;
     for (let h = 0; h < hits; h++) {
-      if (!t || !t.alive) t = B.enemies.find(e => e.alive);
+      if (!t || !targetable(t)) t = B.enemies.find(targetable);
       if (!t) break;
       await strike(p, t, a.type === 'skill' ? a.skill.power : 1, 'phys', a.type === 'skill' ? a.skill.name : null);
     }
@@ -483,7 +517,8 @@ async function doAction(a) {
     // 攻擊卷軸
     if (d.type === 'scroll' && d.kind === 'magic') {
       removeFrom(s, 1);
-      const targets = d.target === 'all' ? B.enemies.filter(e => e.alive) : [a.target && a.target.alive ? a.target : B.enemies.find(e => e.alive)];
+      const targets = d.target === 'all' ? B.enemies.filter(targetable) : [a.target && targetable(a.target) ? a.target : B.enemies.find(targetable)].filter(Boolean);
+      if (!targets.length) { msg('找不到目標……'); await wait(500); return; }
       return cast(p, targets, d.power, d.elem, d.name, scrollMatk(d, p.st) * GRADES[s.g ?? 1].stat);
     }
     const t = a.target;
@@ -518,7 +553,7 @@ async function tryEscape(p) {
 // 怪物的行動：看狀況出招
 // ============================================================
 function condOk(e, c) {
-  if (c === 'slimes3') return !B.merged && B.enemies.filter(x => x.alive && x.id === 'slime' && !x.big).length >= 3;
+  if (c === 'slimes3') return !B.merged && B.enemies.filter(x => x.alive && x.id === e.id && !x.big).length >= 3;
   if (c === 'gold') return S.gold > 0 && !e.stolen;
   if (c === 'aloneLow') return !e.called && B.enemies.filter(x => x.alive).length === 1 && e.hp < e.maxhp * 0.4 && B.enemies.length < 6;
   return true;
@@ -526,6 +561,15 @@ function condOk(e, c) {
 async function enemyAct(e) {
   const d = e.def, P = e.prefix ? PREFIXES[e.prefix] : {};
   if (e.begging) { msg(`${e.name}縮成一團，發著抖……`); await wait(600); return; }
+  // 隱身的幽靈現身
+  if (e.hidden) { e.hidden = false; msg(`${e.name}突然出現了！`); sfx('alert'); await wait(500); }
+  // 石像鬼：每隔一回合變成石頭
+  if (d.stone) {
+    if (hasSt(e, 'stone')) { delete e.sts.stone; e.flash = 0.6; }
+    else if (e.stoneNext) { e.stoneNext = false; applyStatus(e, { type: 'stone', pow: 0.8, turns: 2 }, '石化'); sfx('thud'); msg(`${e.name}變成了石頭，一動也不動……`); await wait(800); return; }
+  }
+  // 快死了：野獸會逃跑
+  if (d.fleeLow && e.hp < e.maxhp * 0.25 && Math.random() < d.fleeLow) return enemyFlee(e);
   // 逃跑：偷了錢的、很會逃的、嚇壞的
   if (e.fleeNext || (d.flee && Math.random() < d.flee) || (e.scared && Math.random() < 0.5)) return enemyFlee(e);
   // 蓄力完成：打出強力攻擊
@@ -533,7 +577,7 @@ async function enemyAct(e) {
   // 快輸了：有智慧的會求饒
   if (d.smart && !e.begged && e.hp < e.maxhp * 0.25 && Math.random() < 0.7) return enemyBeg(e);
   const night = inSpan(hourNow(), 19, 6);
-  const ok = d.moves.filter(m => !m.cond || condOk(e, m.cond));
+  const ok = d.moves.filter(m => (!m.cond || condOk(e, m.cond)) && (m.mp || 0) <= (e.mp || 0) && !(m.special === 'mbarrier' && hasSt(e, 'mbarrier')) && !(m.special === 'shield' && hasSt(e, 'guardUp')));
   const wOf = m => {
     let w = (night && m.nightW) || m.w;
     if (P.fierce && (m.power > 1 || m.special === 'charge')) w *= 2;
@@ -559,6 +603,29 @@ async function enemyAct(e) {
   if (mv.special === 'call') return enemyCall(e);
   if (mv.special === 'howl') return enemyHowl(e, mv);
   if (mv.special === 'merge') return enemyMerge(e);
+  if (d.stone) e.stoneNext = true;
+  if (mv.mp) e.mp -= mv.mp;
+  if (mv.special === 'shield') { applyStatus(e, { type: 'guardUp', pow: 0.5, turns: 3 }, mv.name); sfx('guard'); msg(`${e.name}舉起了盾牌。`); await wait(800); return; }
+  if (mv.special === 'mbarrier') { e.glow = 1; sfx('buff'); msg(`${e.name}的魔力屏障！`); await wait(400); applyStatus(e, { type: 'mbarrier', pow: 0.5, turns: 2 }, mv.name); e.glow = 0; await wait(600); return; }
+  if (mv.special === 'hide') { msg(`${e.name}的身影慢慢變淡……消失了！`); sfx('back'); e.hidden = true; await wait(900); return; }
+  if (mv.special === 'drainmp') {
+    const t = target || pickTarget(e, 'random'), m = t.m, amt = m ? Math.min(mv.amount, m.mp) : 0;
+    msg(`${e.name}的吸魔！`); e.glow = 1; sfx('zap'); await wait(400);
+    for (let i = 0; i < 10; i++) B.parts.push({ x: t.x + (Math.random() - 0.5) * 20, y: t.y - 30, vx: (e.x - t.x) * 1.6, vy: -20 + Math.random() * 40, t: 0, life: 0.6, c: ['#7ab8ff', '#fff'][i % 2], s: 1, g: 0 });
+    if (m) m.mp -= amt; e.mp = Math.min(d.mp, e.mp + amt);
+    popup(t.x, t.y - 50, amt ? `MP-${amt}` : 'MP 沒了', '#7ab8ff', 0.95); renderParty();
+    await wait(700); e.glow = 0; return;
+  }
+  // 魔法：魔力彈、碎石、冷觸、詛咒……
+  if (mv.magic || mv.power === 0) {
+    const n = mv.hits || 1, alive = B.party.filter(p => p.alive);
+    const targets = target ? [target] : n > 1 ? alive.sort(() => Math.random() - 0.5).slice(0, n) : [pickTarget(e, mv.target || 'one')];
+    if (mv.power > 0) await cast(e, targets, mv.power, mv.elem || null, mv.name);
+    else { msg(`${e.name}的${mv.name}！`); e.pose = 'attack'; e.glow = 1; sfx(mv.magic ? 'zap' : 'howl'); await wait(500); e.pose = 'idle'; e.glow = 0; }
+    if (mv.status) for (const t of targets) if (t.alive) applyStatus(t, mv.status, `${e.name}的${mv.name}`);
+    renderParty(); await wait(mv.power > 0 ? 200 : 700); return;
+  }
+  if (mv.drain) { e.useSpecial = true; e.drainNow = mv.drain; }
   target = target || pickTarget(e, mv.target || 'one');
   await strike(e, target, mv.power, 'phys', mv.name, mv.status);
   if (mv.special === 'down' && target.alive) { target.downed = true; popup(target.x, target.y - 62, '撲倒', '#ffb0a0', 0.85); }
@@ -604,14 +671,14 @@ async function enemyHowl(e, mv) {
   await wait(700);
 }
 async function enemyMerge(e) {
-  const o = B.enemies.find(x => x.alive && x.id === 'slime' && x !== e && !x.big);
+  const o = B.enemies.find(x => x.alive && x.id === e.id && x !== e && !x.big);
   if (!o) return strike(e, pickTarget(e), 1, 'phys', null);
   B.merged = true;
   msg(`${e.name}和${o.name}黏在一起……合體了！`); sfx('charge');
   const dx = e.x - o.x, dy = e.y - o.y;
   await tween(500, k => { o.ox = dx * ease(k); o.oy = dy * ease(k); o.alpha = 1 - k * 0.8; });
   o.alive = false; o.merged = true; o.alpha = 0;
-  e.big = true; e.flash = 1; e.scale = 1.5; e.baseName = e.name = '大史萊姆'; e.named = true;
+  e.big = true; e.flash = 1; e.scale = 1.5; e.baseName = e.name = '大' + e.def.name; e.named = true;
   e.maxhp += o.maxhp; e.hp += o.hp; e.st.atk = Math.round(e.st.atk * 1.3); e.st.def += 3; e.expBonus = (e.expBonus || 0) + o.def.exp;
   B.quake = 3; sfx('thud'); popup(e.x, e.y - 50, '合體！', '#b8f060', 1.1);
   await wait(800);
@@ -737,6 +804,13 @@ async function endBattle(result) {
       sfx(got.some(s => ITEMS[s.id].rare || (s.g ?? 1) >= 2 || s.q >= 3) ? 'rare' : 'ok');
       await wait(300); await waitConfirm();
       if (over.length) { S.overflow = over; msg('背包滿了，有些東西放不下……'); await wait(300); await waitConfirm(); }
+      // 第一次撿到有故事的戰利品：唸出它的小故事
+      for (const s of got) {
+        const d = ITEMS[s.id]; if (!d.story || S.flags['story_' + s.id]) continue;
+        S.flags['story_' + s.id] = true;
+        msg(`📜 ${d.name}：${d.desc}`); await wait(300); await waitConfirm();
+        if (s.id === 'fadedbadge') bookLore('skeleton');
+      }
     }
   }
   if (result === 'lose') {
@@ -795,6 +869,8 @@ function battleSprite(a) {
   if (a.side === 'enemy') {
     let f = Math.floor((performance.now() / 1000 + a.phase) / 0.5) % 2;
     if (a.pose === 'attack') f = 2; if (a.pose === 'hurt') f = 3;
+    if (a.def.frames5 && (a.pose === 'special' || a.hidden || hasSt(a, 'guardUp') || hasSt(a, 'stone'))) f = 4;
+    if (a.collapsed) f = 3;
     return [a.img, f * a.fw, 0, a.fw, a.fh];
   }
   const H = HEROES[a.m.id];
@@ -869,14 +945,15 @@ function renderBattle(dt) {
     if (a.alpha <= 0) continue;
     const [im, sx, sy, sw, sh] = battleSprite(a);
     const fx = a.x + a.ox, fy = a.y + (a.oy || 0);
-    const x = Math.round(fx - sw / 2), y = Math.round(fy - sh + (a.side === 'party' ? 4 : 2) + (a.sink || 0));
+    const lift = a.side === 'enemy' && a.def.fly && !a.collapsed ? 10 + Math.round(Math.sin(performance.now() / 300 + a.phase) * 2) : 0;
+    const x = Math.round(fx - sw / 2), y = Math.round(fy - sh + (a.side === 'party' ? 4 : 2) + (a.sink || 0) - lift);
     ctx.globalAlpha = a.alpha * 0.3; ctx.fillStyle = '#203010';
     ctx.beginPath(); ctx.ellipse(fx, fy, a.side === 'party' ? 13 : sw * 0.32, 4, 0, 0, Math.PI * 2); ctx.fill();
     // 技能蓄力：腳下的光
     if (a.glow) { ctx.globalAlpha = 0.5 + Math.sin(performance.now() / 40) * 0.2; ctx.fillStyle = '#ffe9a0'; ctx.beginPath(); ctx.ellipse(fx, fy, 18, 5, 0, 0, Math.PI * 2); ctx.fill(); }
-    ctx.globalAlpha = a.alpha * (a.side === 'party' && !a.alive && !HEROES[a.m.id].sheet ? 0.45 : 1);
+    ctx.globalAlpha = a.alpha * (a.side === 'party' && !a.alive && !HEROES[a.m.id].sheet ? 0.45 : 1) * (a.side === 'enemy' && a.def.ghostly ? (a.hidden ? 0.3 : 0.85) : 1) * (a.collapsed ? 0.6 : 1);
     const sc2 = a.scale || 1;
-    if (sc2 !== 1) { const dw = sw * sc2, dh = sh * sc2; ctx.drawImage(im, sx, sy, sw, sh, Math.round(fx - dw / 2), Math.round(fy - dh + 2), dw, dh); }
+    if (sc2 !== 1) { const dw = sw * sc2, dh = sh * sc2; ctx.drawImage(im, sx, sy, sw, sh, Math.round(fx - dw / 2), Math.round(fy - dh + 2 - lift), dw, dh); }
     else ctx.drawImage(im, sx, sy, sw, sh, x, y, sw, sh);
     if (a.flash > 0) {   // 被打中時閃白
       const [fc, fg] = B.flashC || (B.flashC = makeCanvas(96, 96));
@@ -887,7 +964,7 @@ function renderBattle(dt) {
     ctx.globalAlpha = 1;
     a.flash = Math.max(0, a.flash - dt * 5);
     // 敵人腳下的血條（會魔法的怪多一條 MP 條）
-    if (a.side === 'enemy' && a.alive && a.alpha > 0.5) {
+    if (a.side === 'enemy' && a.alive && a.alpha > 0.5 && !a.hidden) {
       const bw = Math.max(22, Math.min(40, sw * (a.scale || 1) * 0.6)), bx = Math.round(fx - bw / 2), by = Math.round(fy + 4), k = Math.max(0, a.hp / a.maxhp);
       ctx.fillStyle = '#11152b'; ctx.fillRect(bx - 1, by - 1, bw + 2, a.def.mp ? 7 : 5);
       ctx.fillStyle = k < 0.3 ? '#ff6a4a' : k < 0.6 ? '#ffd75a' : '#7fe07a'; ctx.fillRect(bx, by, Math.round(bw * k), 3);

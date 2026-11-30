@@ -1,5 +1,5 @@
 """把 GPT 畫的 4x4 道具圖示切開、縮成像素圖示（N x N），輸出成一張橫排的圖。
-用法：python3 tools/clean_icons.py 原圖.png 輸出.png [N=32]
+用法：python3 tools/clean_icons.py 原圖.png 輸出.png [N=32] [欄=4] [列=4]
 """
 import sys, collections
 import numpy as np
@@ -14,9 +14,11 @@ r, g, b = im[..., 0], im[..., 1], im[..., 2]
 bg = (r > 150) & (b > 150) & (g < 130) & (np.abs(r - b) < 90)
 
 icons = []
-for cy in range(4):
-    for cx in range(4):
-        y0, y1, x0, x1 = cy * H // 4, (cy + 1) * H // 4, cx * W // 4, (cx + 1) * W // 4
+R = int(sys.argv[5]) if len(sys.argv) > 5 else 4
+C = int(sys.argv[4]) if len(sys.argv) > 4 else 4
+for cy in range(R):
+    for cx in range(C):
+        y0, y1, x0, x1 = cy * H // R, (cy + 1) * H // R, cx * W // C, (cx + 1) * W // C
         fg = ~bg[y0:y1, x0:x1]
         # 去掉小雜點，找主體範圍
         ys, xs = np.where(fg)

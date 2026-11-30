@@ -52,7 +52,7 @@ function makeSave() {
     minutes: S.minutes, day: S.day, flags: S.flags,
     party: S.party, left: S.left || {}, bag: S.bag, gold: S.gold, encounter: S.encounter,
     bagCap: S.bagCap, storage: S.storage, shops: S.shops, buyback: S.buyback, marco: S.marco, sortQ: !!S.sortQ,
-    book: S.book || {}, rep: S.rep || {}, spared: S.spared || [],
+    book: S.book || {}, rep: S.rep || {}, spared: S.spared || [], dun: S.dun || {},
     npcs: S.npcs.map(n => ({ id: n.id, x: n.x, y: n.y, dir: n.dir, visible: n.visible, pi: n.pi || 0, map: n.map || 'village' })),
   };
 }
@@ -67,6 +67,7 @@ function applySave(d) {
   S.bag = S.bag.filter(x => ITEMS[x.id]);
   S.bagCap = d.bagCap || BAG_START; S.storage = d.storage || []; S.shops = d.shops || {}; S.buyback = d.buyback || {}; S.marco = d.marco || null; S.sortQ = !!d.sortQ;
   S.book = d.book || {}; S.rep = d.rep || {}; S.spared = d.spared || []; S.mobs = {}; S.lastMob = null;
+  S.dun = d.dun || {}; S.mapCache = {};
   for (const n of S.npcs) n.inParty = S.party.some(m => m.id === n.id);
   for (const sn of d.npcs || []) { const n = S.npcs.find(x => x.id === sn.id); if (n) Object.assign(n, sn, { target: null, wait: 0 }); }
   useMap(d.mapId);

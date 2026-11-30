@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 src, outdir, names = sys.argv[1], sys.argv[2], sys.argv[3].split(',')
 S = float(sys.argv[4]) if len(sys.argv) > 4 else 7.0
-R, Cc = len(names), 4
+R, Cc = len(names), int(os.environ.get("COLS", 4))
 from PIL import ImageFilter
 im = Image.open(src).convert('RGB'); a = np.asarray(im).astype(int)
 NC = int(sys.argv[5]) if len(sys.argv) > 5 else 32
@@ -25,7 +25,7 @@ for r in range(R):
     palimg = Image.fromarray(band[m].reshape(-1, 1, 3).astype(np.uint8)).quantize(colors=NC, method=METHOD, dither=Image.Dither.NONE)
     qq = np.asarray(Image.fromarray(band.astype(np.uint8)).quantize(palette=palimg, dither=Image.Dither.NONE)).astype(int)
     pal = np.array(palimg.getpalette()[:NC * 3]).reshape(-1, 3)
-    magpal = ((pal[:, 2] - pal[:, 1] > 25) & (pal[:, 0] - pal[:, 1] > 25))   # 偏洋紅的邊緣色
+    magpal = ((pal[:, 2] - pal[:, 1] > 25) & (pal[:, 0] - pal[:, 1] > 25) & (pal[:, 0] > float(os.environ.get("MAGMIN", 0))) & (pal[:, 2] > float(os.environ.get("MAGMIN", 0))))   # 偏洋紅的邊緣色
     qi[y0:y1] = np.where(m & ~magpal[qq], qq + r * NC, -1)
     pals.append(pal)
 pal = np.concatenate(pals); NCT = NC * R

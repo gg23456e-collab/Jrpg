@@ -2,10 +2,10 @@
 // 地圖上看得到的怪物：在地上走動，碰到才開打，可以繞路躲開
 // 沒有先攻（照速度決定順序）；等級比怪物高很多時，怪物不會追你，但也不會逃跑
 // ============================================================
-const MOB_SPEED = { slime: 34, goblin: 50, hornwolf: 70, goldslime: 60 };
-const MOB_CHASE = { slime: 70, goblin: 92, hornwolf: 112, goldslime: 0 };   // 都比主角（132）慢一點，跑得掉
+const MOB_SPEED = { slime: 34, goblin: 50, hornwolf: 70, goldslime: 60, skeleton: 40, bat: 62, ruinslime: 34, gargoyle: 0, ghost: 44 };
+const MOB_CHASE = { slime: 70, goblin: 92, hornwolf: 112, goldslime: 0, skeleton: 80, bat: 108, ruinslime: 70, gargoyle: 100, ghost: 88 };   // 都比主角（132）慢一點，跑得掉
 const MOB_SIGHT = 4.5 * T, MOB_LOSE = 7.5 * T, MOB_RESPAWN = 120;            // 重生：遊戲時間 120 分鐘
-const period = () => inSpan(hourNow(), 19, 6) ? 'night' : 'day';
+const period = () => S.map.dungeon ? 'all' : inSpan(hourNow(), 19, 6) ? 'night' : 'day';
 
 function mobState(mapId) {
   S.mobs = S.mobs || {};
@@ -17,6 +17,7 @@ function mobSpot() {
     const x = (1.5 + Math.random() * (S.map.w - 3)) * T, y = (2.5 + Math.random() * (S.map.h - 4)) * T;
     if (Math.hypot(x - S.player.x, y - S.player.y) < 7 * T) continue;
     if (mobBlocked(x, y)) continue;
+    if ((S.map.noSpawn || []).some(([x0, y0, x1, y1]) => x / T >= x0 && x / T < x1 + 1 && y / T >= y0 && y / T < y1 + 1)) continue;
     if ((S.map.links || []).some(l => x / T >= l.x - 2 && x / T <= l.x + l.w + 2 && y / T >= l.y - 2 && y / T <= l.y + l.h + 2)) continue;
     return [x, y];
   }
@@ -36,7 +37,7 @@ function spawnMob() {
   let r = Math.random() * sum, form = pool[0][0];
   for (const [f, w] of pool) if ((r -= w) <= 0) { form = f; break; }
   const at = mobSpot(); if (!at) return null;
-  return { x: at[0], y: at[1], home: at, form, leader: form[0], per, dir: Math.random() < 0.5 ? 'left' : 'right', wait: Math.random() * 2, target: null, chase: false, stun: 0, phase: Math.random() * 3 };
+  return { x: at[0], y: at[1], home: at, form, leader: form[0], per, awake: form[0] !== 'gargoyle', dir: Math.random() < 0.5 ? 'left' : 'right', wait: Math.random() * 2, target: null, chase: false, stun: 0, phase: Math.random() * 3 };
 }
 // 每一格更新
 function updateMobs(dt) {
@@ -56,6 +57,8 @@ function updateMobs(dt) {
     m.phase += dt;
     if (m.stun > 0) { m.stun -= dt; continue; }
     const d = Math.hypot(p.x - m.x, p.y - m.y), chaseSpd = MOB_CHASE[m.leader] || 0;
+    // 石像鬼：裝成雕像不動，走近才醒過來
+    if (!m.awake) { if (d < 2.3 * T && S.safeT <= 0) { m.awake = true; m.alert = 0.9; m.chase = true; sfx('alert'); S.quake = 0.2; } else continue; }
     if (!ignore && chaseSpd && S.safeT <= 0 && (d < MOB_SIGHT || (m.chase && d < MOB_LOSE))) {
       if (!m.chase) { m.chase = true; m.alert = 0.6; }
       mobStep(m, p.x - m.x, p.y - m.y, chaseSpd * dt);
@@ -96,7 +99,7 @@ function mobAfterBattle(result) {
   const m = S.lastMob; S.lastMob = null;
   if (!m) return;
   const st = mobState(S.mapId);
-  if (result === 'win') { st.list = st.list.filter(x => x !== m); st.dead.push(S.minutes + S.day * 1440 + MOB_RESPAWN); }
+  if (result === 'win') { st.list = st.list.filter(x => x !== m); st.dead.push(S.map.dungeon ? Infinity : S.minutes + S.day * 1440 + MOB_RESPAWN); }
   else { m.stun = 3; m.chase = false; S.safeT = 2.5; }
 }
 // 畫地圖上的怪物（用戰鬥圖的待機格縮小，加一點彈跳）
@@ -107,15 +110,19 @@ function mobDrawList() {
 }
 function drawMob(m) {
   const d = ENEMIES[m.leader], im = IMG['mon_' + d.img]; if (!im) return;
-  const k = m.leader === 'hornwolf' ? 0.62 : m.leader === 'goblin' ? 0.62 : 0.7;
-  const w = d.fw * k, h = d.fh * k, f = Math.floor(m.phase / 0.4) % 2;
-  const hop = m.leader.includes('slime') ? Math.abs(Math.sin(m.phase * 5)) * 3 : (m.chase ? Math.abs(Math.sin(m.phase * 12)) * 1.5 : 0);
-  shadowAt(m.x, m.y, Math.min(14, w * 0.35));
-  ctx.save(); ctx.translate(Math.round(m.x), Math.round(m.y - hop));
+  const k = m.leader === 'hornwolf' || m.leader === 'goblin' ? 0.62 : m.leader.includes('slime') ? 0.7 : 0.62;
+  const w = d.fw * k, h = d.fh * k, f = !m.awake ? 4 : Math.floor(m.phase / 0.4) % 2;
+  const fly = d.fly ? 8 + Math.sin(m.phase * 4) * 2 : 0;
+  const hop = m.leader.includes('slime') ? Math.abs(Math.sin(m.phase * 5)) * 3 : (m.chase && !d.fly ? Math.abs(Math.sin(m.phase * 12)) * 1.5 : 0);
+  shadowAt(m.x, m.y, Math.min(14, w * 0.35) * (fly ? 0.7 : 1));
+  ctx.save(); ctx.translate(Math.round(m.x), Math.round(m.y - hop - fly));
   if (m.dir === 'left') ctx.scale(-1, 1);
-  if (m.stun > 0) ctx.globalAlpha = 0.6 + Math.sin(m.phase * 20) * 0.3;
+  ctx.globalAlpha = d.ghostly ? 0.72 + Math.sin(m.phase * 2) * 0.12 : 1;
+  if (m.stun > 0) ctx.globalAlpha *= 0.6 + Math.sin(m.phase * 20) * 0.3;
   ctx.drawImage(im, f * d.fw, 0, d.fw, d.fh, Math.round(-w / 2), Math.round(-h + 1), Math.round(w), Math.round(h));
   ctx.restore();
+  // 偽裝的石像鬼：眼睛偶爾閃一下（真的雕像不會）
+  if (!m.awake && Math.sin(m.phase * 1.7) > 0.55) { ctx.fillStyle = 'rgba(255,220,80,0.9)'; const ex = Math.round(m.x + (m.dir === 'left' ? -1 : 1) * w * 0.17), ey = Math.round(m.y - h * 0.62); ctx.fillRect(ex, ey, 1, 1); ctx.fillRect(ex + (m.dir === 'left' ? -3 : 3), ey, 1, 1); }
   // 群體：旁邊畫小點表示有幾隻
   if (m.form.length > 1) { ctx.fillStyle = '#1b1424'; for (let i = 0; i < m.form.length; i++) ctx.fillRect(Math.round(m.x - m.form.length * 2.5 + i * 5), Math.round(m.y + 3), 3, 3); ctx.fillStyle = '#ffd75a'; for (let i = 0; i < m.form.length; i++) ctx.fillRect(Math.round(m.x - m.form.length * 2.5 + i * 5) + 1, Math.round(m.y + 4), 1, 1); }
   if (m.alert > 0) {   // 「！」

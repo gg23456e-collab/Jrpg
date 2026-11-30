@@ -20,7 +20,9 @@ const FILES = {
   bro: 'assets/chars/bro-walk.png', bro_b: 'assets/chars/bro-battle.png', fei: 'assets/chars/fei-walk.png', fei_b: 'assets/chars/fei-battle.png',
   guard_b: 'assets/chars/guard-battle.png', smith_b: 'assets/chars/smith-battle.png',
 };
-for (const m of ['slime', 'goblin', 'hornwolf']) FILES['mon_' + m] = `assets/monsters/${m}.png`;
+for (const m of ['slime', 'goblin', 'hornwolf', 'skeleton', 'bat', 'gargoyle', 'ghost']) FILES['mon_' + m] = `assets/monsters/${m}.png`;
+FILES.ruinTiles = 'assets/tiles/ruin.png';
+for (const o of ['chest', 'chest-open', 'pillar', 'pillar-broken', 'stairs-down', 'stairs-up', 'rubble', 'skeleton-sit', 'pot', 'pots', 'spikes-off', 'spikes-on', 'brazier', 'big-door', 'altar', 'knight-statue']) FILES[o] = `assets/objects/${o}.png`;
 FILES.status = 'assets/icons/status.png';
 for (const b in BATTLE_BGS) FILES['bg_' + b] = `assets/battle/${b}.png`;
 for (const b of ['cottage', 'tavern', 'smith', 'church']) FILES[b] = `assets/buildings/${b}.png`;
@@ -38,6 +40,15 @@ function recolorMonsters() {
     if (gg > r + 10 && gg > b) { const l = gg / 255; a[i] = Math.min(255, 90 + l * 190); a[i + 1] = Math.min(255, 60 + l * 160); a[i + 2] = Math.min(255, 10 + l * 50); }
   }
   g.putImageData(d, 0, 0); IMG.mon_goldslime = c;
+  // 遺跡史萊姆：綠色換成藍色
+  {
+    const [c2, g2] = makeCanvas(src.width, src.height); g2.drawImage(src, 0, 0);
+    const d2 = g2.getImageData(0, 0, c2.width, c2.height), b2 = d2.data;
+    for (let i = 0; i < b2.length; i += 4) { const r = b2[i], gg = b2[i + 1], b = b2[i + 2]; if (gg > r + 10 && gg > b) { b2[i] = Math.round(r * 0.5); b2[i + 1] = Math.round(gg * 0.75); b2[i + 2] = Math.min(255, Math.round(gg * 1.15 + 30)); } }
+    g2.putImageData(d2, 0, 0); IMG.mon_ruinslime = c2;
+  }
+  // 石像鬼縮成一團的那一格：當成地圖上的雕像
+  { const im = IMG.mon_gargoyle, fw = im.width / 5, w = Math.round(fw * 0.62), h = Math.round(im.height * 0.62), [c3, g3] = makeCanvas(w, h); g3.drawImage(im, fw * 4, 0, fw, im.height, 0, 0, w, h); IMG.garg_statue = c3; }   // 跟地圖上的石像鬼一樣大
 }
 function loadAll() {
   return Promise.all(Object.entries(FILES).map(([k, src]) => new Promise((ok, err) => {
@@ -66,7 +77,7 @@ function setupWorld() {
 }
 function useMap(id) {
   S.mapId = id; S.map = MAPS[id];
-  if (!S.mapCache[id]) S.mapCache[id] = buildMap(S.map);
+  if (!S.mapCache[id]) S.mapCache[id] = S.map.dungeon ? dungeonBuild(S.map, id) : buildMap(S.map);
   Object.assign(S, S.mapCache[id]);
   $('loc').textContent = S.map.name;
 }
@@ -188,8 +199,8 @@ function findTarget() {
   for (const o of S.objects) {
     if (!objOn(o)) continue;
     if (o.door && Math.abs(fx - o.door.x) < 20 && Math.abs(fy - o.door.y) < 20) return { obj: o };
-    if (!o.text || o.door) continue;
-    const [bx, by, bw, bh] = o.box;
+    if ((!o.text && !o.act) || o.door) continue;
+    const [bx, by, bw, bh] = o.ibox || o.box;
     if (fx > bx - 6 && fx < bx + bw + 6 && fy > by - 10 && fy < by + bh + 10) return { obj: o };
   }
   return null;
@@ -204,6 +215,7 @@ function interact() {
   else if (t.obj.heal) churchMenu(t.obj);
   else if (t.obj.shop) shopDoor(t.obj.shop, text);
   else if (t.obj.storage) say(null, text).then(storageMenu);
+  else if (t.obj.act) { S.keys.clear(); t.obj.act(t.obj); }
   else openDialog(null, text);
 }
 function openDialog(name, pages, npc) {
@@ -310,6 +322,7 @@ function update(dt) {
   for (const n of S.npcs) updateNPC(n, dt);   // 不在村子時作息照樣進行
   updateMobs(dt); if (S.busy) return;
   poisonTick();
+  if (dungeonStep()) return;
   // 換地圖
   const lk = (S.map.links || []).find(e => Math.floor(p.x / T) >= e.x && Math.floor(p.x / T) < e.x + e.w && Math.floor((p.y - 2) / T) >= e.y && Math.floor((p.y - 2) / T) < e.y + e.h);
   if (lk) { changeMap(lk.to, lk.at); return; }
@@ -353,14 +366,16 @@ function render() {
   if (S.map.w * T < vw) S.cam.x = Math.round((S.map.w * T - vw) / 2);
   ctx.setTransform(S.scale, 0, 0, S.scale, -S.cam.x * S.scale, -S.cam.y * S.scale);
   ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = '#2c5a2a'; ctx.fillRect(S.cam.x, S.cam.y, vw, vh);
+  if (S.quake > 0) { S.quake = Math.max(0, S.quake - 1 / 60); ctx.translate(Math.round((Math.random() - 0.5) * 6) * S.scale, Math.round((Math.random() - 0.5) * 4) * S.scale); }
+  ctx.fillStyle = S.map.dungeon ? '#10121a' : '#2c5a2a'; ctx.fillRect(S.cam.x, S.cam.y, vw, vh);
   ctx.drawImage(S.ground, 0, 0);
+  if (S.map.dungeon) drawBarrier(S.map);
   // 依腳底位置排序，越下面越晚畫
   const list = [];
   for (const o of S.objects) {
-    if (!objOn(o)) continue;
+    if (!objOn(o) || o.hidden) continue;
     if (o.fx + o.w / 2 < S.cam.x - 10 || o.fx - o.w / 2 > S.cam.x + vw + 10 || o.fy - o.h > S.cam.y + vh + 10 || o.fy < S.cam.y - 10) continue;
-    list.push({ y: o.fy, o });
+    list.push({ y: o.kind === 'flat' ? -1e6 + o.fy : o.fy, o });
   }
   list.push({ y: p.y, c: p, sheet: 'allen' });
   for (const n of [...npcsHere(), ...followers()]) list.push({ y: n.y - (n.inParty ? 0.5 : 0), c: n, sheet: n.sheet });
@@ -370,6 +385,7 @@ function render() {
     if (it.mob) { drawMob(it.mob); continue; }
     if (it.c) { if (it.c.visible !== false) shadowAt(it.c.x, it.c.y, 11); drawChar(it.c, it.sheet); continue; }
     const o = it.o, x = Math.round(o.fx - o.w / 2), y = Math.round(o.fy - o.h);
+    if (o.kind === 'flat') { if (!drawFlatExtra(o) && o.im) ctx.drawImage(o.im, x, y); continue; }
     if (o.kind !== 'building' && o.kind !== 'fence') shadowAt(o.fx, o.fy, Math.min(o.w * 0.4, 34));
     // 主角躲在大東西後面時，讓它變半透明
     const behind = o.h > 60 && p.y < o.fy && p.x > x && p.x < x + o.w && p.y > y + 10;
@@ -377,8 +393,9 @@ function render() {
     ctx.drawImage(o.im, x, y);
     ctx.globalAlpha = 1;
   }
-  // 晝夜
-  const [night, warm] = lightLevel(hourNow());
+  // 晝夜（地下城沒有白天晚上，改畫黑暗和火光）
+  const [night, warm] = S.map.dungeon ? [0, 0] : lightLevel(hourNow());
+  if (S.map.dungeon) drawDungeonLight();
   if (night > 0 || warm > 0) {
     ctx.globalCompositeOperation = 'multiply';
     const r = Math.round(255 - night * 175 + warm * 0), gg = Math.round(255 - night * 160 - warm * 50), b = Math.round(255 - night * 95 - warm * 110);
@@ -407,6 +424,8 @@ function render() {
 // 畫面淡入淡出、遇敵閃光
 function overlay() {
   drawIris();
+  if (S.mapHurt > 0) { ctx.fillStyle = `rgba(220,40,30,${S.mapHurt * 0.5})`; ctx.fillRect(0, 0, cv.width, cv.height); S.mapHurt = Math.max(0, S.mapHurt - 0.03); }
+  if (S.flashMap > 0) { ctx.fillStyle = `rgba(170,215,255,${S.flashMap * 0.45})`; ctx.fillRect(0, 0, cv.width, cv.height); S.flashMap = Math.max(0, S.flashMap - 0.025); }
   if (S.poisonFlash > 0) { ctx.fillStyle = `rgba(150,60,200,${S.poisonFlash})`; ctx.fillRect(0, 0, cv.width, cv.height); S.poisonFlash = Math.max(0, S.poisonFlash - 0.02); }
   if (S.fade > 0) { ctx.fillStyle = S.fadeColor || '#000'; ctx.globalAlpha = Math.min(1, S.fade); ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; }
 }
@@ -417,6 +436,7 @@ async function fadeTo(v, ms, color = '#000') {
 async function changeMap(to, at) {
   S.busy = true; S.keys.clear();
   await fadeTo(1, 250);
+  dungeonTransit(S.map, MAPS[to]);
   useMap(to); S.player.x = at[0] * T; S.player.y = at[1] * T; resetTrail();
   if (MAPS[to].encounter) S.encounter = 500 + Math.random() * 600;
   startMusic(S.map.music, 1.0, 2.0);
@@ -450,12 +470,13 @@ async function battleFinished(result) {
     if (S.minutes > 7 * 60) S.day++;
     S.minutes = 7 * 60;
     for (const m of S.party) delete m.poison;
+    const lostIn = S.map; dungeonTransit(S.map, VILLAGE);
     S.lastMob = null; if (S.mobs) S.mobs.field = null;
     useMap('village'); S.player.x = 19 * T; S.player.y = 9.3 * T; S.player.dir = 'down'; resetTrail();
     startMusic(S.map.music, 0.5, 4.0);
     await fadeTo(0, 400); S.busy = false;
     const elvin = S.npcs.find(n => n.id === 'elvin');
-    openDialog('神父 艾爾文', ['……你醒了。獵人在草原上發現你倒在那裡，把你抬了回來。', '傷我已經治好了。不過……你身上的錢袋好像輕了不少。', `（失去了 ${lost} 金幣）`, '夜裡的草原很危險，別太勉強自己。'], elvin);
+    openDialog('神父 艾爾文', [lostIn.dungeon ? '……你醒了。路過的冒險者在遺跡裡發現你，把你背了回來。' : '……你醒了。獵人在草原上發現你倒在那裡，把你抬了回來。', '傷我已經治好了。不過……你身上的錢袋好像輕了不少。', `（失去了 ${lost} 金幣）`, '夜裡的草原很危險，別太勉強自己。'], elvin);
     return;
   }
   mobAfterBattle(result);

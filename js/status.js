@@ -20,6 +20,9 @@ const STATUS = {
   atkDown: { name: '攻擊下降', icon: 12, bad: true, pow: 0.25, turns: 3, opp: 'atkUp', col: '#ff8a7a', text: s => `物攻 −${pc(s.pow)}` },
   defDown: { name: '防禦下降', icon: 13, bad: true, pow: 0.25, turns: 3, opp: 'defUp', col: '#ff8a7a', text: s => `物防 −${pc(s.pow)}` },
   taunt: { name: '嘲諷', icon: 14, pow: 3, turns: 3, col: '#ff9a6a', text: s => `被敵人盯上的機率 ×${s.pow}` },
+  guardUp: { name: '舉盾', icon: 9, pow: 0.5, turns: 3, col: '#9fd0ff', text: s => `下一次受到的物理傷害 −${pc(s.pow)}` },
+  mbarrier: { name: '魔力屏障', icon: 11, pow: 0.5, turns: 2, col: '#b8a0ff', text: s => `受到的魔法傷害 −${pc(s.pow)}` },
+  stone: { name: '石化', icon: 9, pow: 0.8, turns: 2, col: '#c8c8d0', text: s => `受到的物理傷害 −${pc(s.pow)}，這回合不攻擊` },
   regen: { name: '再生', icon: 15, pow: 0.06, turns: 3, col: '#7fe07a', text: s => `每回合回復 ${pc(s.pow)} HP` },
 };
 const CTRL_COOL = 2;   // 睡眠、麻痺、混亂結束後，幾回合內不會再中同一種
@@ -104,14 +107,14 @@ function statusSpecText(sp) {
 const KNOW_KILLS = 8;   // 打倒幾次之後看得到 HP 數字、弱點
 const bookOf = id => (S.book = S.book || {}, S.book[id] = S.book[id] || { kills: 0, places: {}, moves: {}, drops: {} });
 const knows = id => S.book && S.book[id] && S.book[id].kills >= KNOW_KILLS;
-function bookSee(id) { const b = bookOf(id); b.places[S.mapId + ':' + (inSpan(hourNow(), 19, 6) ? 'night' : 'day')] = true; }
+function bookSee(id) { const b = bookOf(id); b.places[S.mapId + ':' + (S.map.dungeon ? 'all' : inSpan(hourNow(), 19, 6) ? 'night' : 'day')] = true; }
 function bookLore(id) {
   const b = bookOf(id); if (b.lore) return false;
   b.lore = true; toast(`筆記本：記下了「${ENEMIES[id].name}」的小故事`); return true;
 }
 function bookPages(id) {
   const d = ENEMIES[id], b = bookOf(id), pages = [];
-  const places = Object.keys(b.places).map(k => { const [m, t] = k.split(':'), lv = (SPAWNS[m] && SPAWNS[m].lv) || MAPS[m].lv; return `${MAPS[m].name}・${t === 'night' ? '晚上' : '白天'}${lv ? `（Lv${lv[0]}～${lv[1]}）` : ''}`; });
+  const places = Object.keys(b.places).map(k => { const [m, t] = k.split(':'), lv = (SPAWNS[m] && SPAWNS[m].lv) || MAPS[m].lv; return `${MAPS[m].name}${t === 'all' ? '' : t === 'night' ? '・晚上' : '・白天'}${lv ? `（Lv${lv[0]}～${lv[1]}）` : ''}`; });
   pages.push(`【${d.name}】　打倒 ${b.kills} 次\n出沒：${places.join('、') || '？？？'}`);
   const traits = Object.keys(TRAITS).filter(k => d[k]).map(k => TRAITS[k]);
   if (knows(id)) {
@@ -140,4 +143,4 @@ async function bookMenu() {
     await say(null, bookPages(r.item.id));
   }
 }
-const ELEM_NAME = { fire: '火', water: '水', wind: '風（雷）', earth: '土', light: '光', dark: '暗' };
+const ELEM_NAME = { fire: '火', water: '水', wind: '風（雷）', earth: '土', light: '聖（光）', dark: '暗' };
