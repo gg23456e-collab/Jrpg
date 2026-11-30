@@ -36,7 +36,7 @@ function startBattle(list) {
   $('battle-ui').classList.remove('hidden');
   for (const id of ['hud-left', 'hud-right', 'btn-a']) $(id).classList.add('b-hide');
   renderParty();
-  startMusic('battle');
+  startMusic('battle', 0.25, 0);   // 戰鬥曲直接從前奏開始
   const names = [...new Set(B_.enemies.map(e => e.def.name))].join('、');
   msg(`${names}出現了！`);
   // 登場：怪物從左邊、隊伍從右邊滑進來
@@ -322,7 +322,7 @@ async function tryEscape(p) {
   const chance = Math.max(0.25, Math.min(0.95, 0.55 + (p.st.spd - avg) * 0.05 + (B.turn - 1) * 0.1));
   msg(`${p.name}想要逃跑……`); await wait(700);
   if (Math.random() < chance) {
-    msg('成功逃走了！'); sfx('run');
+    msg('成功逃走了！'); sfx('run'); stopMusic(1.2);
     for (const q of B.party) q.pose = 'idle';
     for (let i = 1; i <= 12; i++) { for (const q of B.party) if (q.alive) q.ox = i * 6; await wait(30); }
     await wait(300);
@@ -337,7 +337,9 @@ async function endBattle(result) {
   if (result === 'win') {
     const exp = B.enemies.reduce((s, e) => s + e.def.exp, 0), gold = B.enemies.reduce((s, e) => s + e.def.gold, 0);
     for (const p of B.party) if (p.alive) p.pose = 'win';
-    S.gold += gold; sfx('win');
+    S.gold += gold;
+    stopMusic(0.5);
+    wait(350).then(() => playJingle('victory'));
     msg(`勝利！獲得 ${exp} 經驗值、${gold} 金幣。`);
     await wait(500); await waitConfirm();
     for (const p of B.party) {
@@ -356,6 +358,7 @@ async function endBattle(result) {
     if (Math.random() < 0.25) { S.bag.herb = (S.bag.herb || 0) + 1; msg('撿到了一株藥草。'); await wait(300); await waitConfirm(); }
   }
   if (result === 'lose') {
+    stopMusic(2.0);
     msg('艾倫一行人全滅了……'); await wait(900); await waitConfirm();
   }
   B.on = false; B.menu = null; B.pickFrom = null;

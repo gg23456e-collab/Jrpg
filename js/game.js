@@ -321,7 +321,7 @@ async function changeMap(to, at) {
   await fadeTo(1, 250);
   useMap(to); S.player.x = at[0] * T; S.player.y = at[1] * T;
   if (MAPS[to].encounter) S.encounter = 500 + Math.random() * 600;
-  startMusic(S.map.music);
+  startMusic(S.map.music, 1.0, 2.0);
   lastExit = null;
   await fadeTo(0, 250);
   S.busy = false;
@@ -347,14 +347,14 @@ async function battleFinished(result) {
     if (S.minutes > 7 * 60) S.day++;
     S.minutes = 7 * 60;
     useMap('village'); S.player.x = 19 * T; S.player.y = 9.3 * T; S.player.dir = 'down';
-    startMusic(S.map.music);
+    startMusic(S.map.music, 0.5, 4.0);
     await fadeTo(0, 400); S.busy = false;
     const elvin = S.npcs.find(n => n.id === 'elvin');
     openDialog('神父 艾爾文', ['……你醒了。獵人在草原上發現你倒在那裡，把你抬了回來。', '傷我已經治好了。不過……你身上的錢袋好像輕了不少。', `（失去了 ${lost} 金幣）`, '夜裡的草原很危險，別太勉強自己。'], elvin);
     return;
   }
   S.encounter = Math.max(S.encounter, 400);
-  startMusic(S.map.music);
+  startMusic(S.map.music, 0.6, 3.0);   // 野外音樂慢慢回來
   await fadeTo(0, 300); S.busy = false;
 }
 function bubble(x, y) {
@@ -378,35 +378,65 @@ const AUDIO = { ctx: null, gain: null, src: null, on: true, buffers: {}, name: n
 // 戰鬥曲有前奏：播完前奏後在 loopStart～loopEnd 之間循環
 const LOOPS = { battle: [12.72, 63.2459] };
 // 每首曲子的音量和高音（野外曲的銅管、鼓比較刺耳，把音量降低、高音削掉一點）
-const MIX = { village: { vol: 1 }, field: { vol: 0.62, shelf: -7 }, battle: { vol: 0.8, shelf: -3 } };
+const MIX = { village: { vol: 1 }, field: { vol: 0.62, shelf: -7 }, battle: { vol: 0.8, shelf: -3 }, victory: { vol: 0.8 } };
 const MUSIC_VOL = 0.42, SFX_VOL = 0.55;
-async function startMusic(name) {
-  if (AUDIO.name === name && AUDIO.src) return;
-  AUDIO.name = name;
+async function loadMusic(name) {
+  if (name in AUDIO.buffers) return AUDIO.buffers[name];
   try {
-    initAudio();
-    if (!AUDIO.buffers[name]) { const r = await fetch(`assets/music/${name}.mp3`); AUDIO.buffers[name] = await AUDIO.ctx.decodeAudioData(await r.arrayBuffer()); }
-    if (AUDIO.name !== name) return;   // 載入期間又換了曲子
-    if (AUDIO.src) AUDIO.src.stop();
-    const s = AUDIO.ctx.createBufferSource(); s.buffer = AUDIO.buffers[name]; s.loop = true;
-    if (LOOPS[name]) { s.loopStart = LOOPS[name][0]; s.loopEnd = LOOPS[name][1]; }
-    const mix = MIX[name] || { vol: 1 };
-    AUDIO.track.gain.value = mix.vol; AUDIO.shelf.gain.value = mix.shelf || 0;
-    s.connect(AUDIO.shelf); s.start(); AUDIO.src = s;
-  } catch (e) { console.warn('音樂無法播放', e); }
+    const r = await fetch(`assets/music/${name}.mp3`);
+    AUDIO.buffers[name] = r.ok ? await AUDIO.ctx.decodeAudioData(await r.arrayBuffer()) : null;
+  } catch (e) { AUDIO.buffers[name] = null; }
+  return AUDIO.buffers[name];
+}
+// 換曲子：舊的慢慢淡出、新的慢慢淡入
+// fadeOut / fadeIn 單位是秒
+async function startMusic(name, fadeOut = 0.8, fadeIn = 1.5) {
+  if (AUDIO.name === name && AUDIO.cur) return;
+  AUDIO.name = name;
+  initAudio();
+  stopMusic(fadeOut, true);
+  const buf = await loadMusic(name);
+  if (AUDIO.name !== name || !buf) return;   // 載入期間又換了曲子
+  const c = AUDIO.ctx, t = c.currentTime, mix = MIX[name] || { vol: 1 };
+  const s = c.createBufferSource(); s.buffer = buf; s.loop = true;
+  if (LOOPS[name]) { s.loopStart = LOOPS[name][0]; s.loopEnd = LOOPS[name][1]; }
+  const sh = c.createBiquadFilter(); sh.type = 'highshelf'; sh.frequency.value = 2200; sh.gain.value = mix.shelf || 0;
+  const g = c.createGain();
+  g.gain.setValueAtTime(fadeIn > 0 ? 0.0001 : mix.vol, t);
+  if (fadeIn > 0) g.gain.exponentialRampToValueAtTime(mix.vol, t + fadeIn);
+  s.connect(sh); sh.connect(g); g.connect(AUDIO.gain); s.start();
+  AUDIO.cur = { s, g };
+}
+function stopMusic(fadeOut = 0.8, keepName = false) {
+  if (!keepName) AUDIO.name = null;
+  const cur = AUDIO.cur; AUDIO.cur = null;
+  if (!cur || !AUDIO.ctx) return;
+  const t = AUDIO.ctx.currentTime;
+  cur.g.gain.cancelScheduledValues(t); cur.g.gain.setValueAtTime(Math.max(0.0001, cur.g.gain.value), t);
+  cur.g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.05, fadeOut));
+  cur.s.stop(t + Math.max(0.05, fadeOut) + 0.05);
+}
+// 勝利的短曲：有 victory.mp3 就播它，沒有就用合成的音效代替；回傳長度（秒）
+async function playJingle(name) {
+  initAudio();
+  const buf = await loadMusic(name);
+  if (!buf) { sfx('win'); return 1.4; }
+  const s = AUDIO.ctx.createBufferSource(), g = AUDIO.ctx.createGain();
+  s.buffer = buf; g.gain.value = (MIX[name] || { vol: 1 }).vol; s.connect(g); g.connect(AUDIO.gain); s.start();
+  return buf.duration;
 }
 function initAudio() {
   if (AUDIO.ctx) return;
   const c = AUDIO.ctx = new (window.AudioContext || window.webkitAudioContext)();
   AUDIO.master = c.createGain(); AUDIO.master.gain.value = AUDIO.on ? 1 : 0; AUDIO.master.connect(c.destination);
   AUDIO.gain = c.createGain(); AUDIO.gain.gain.value = MUSIC_VOL; AUDIO.gain.connect(AUDIO.master);
-  AUDIO.track = c.createGain(); AUDIO.track.connect(AUDIO.gain);
-  AUDIO.shelf = c.createBiquadFilter(); AUDIO.shelf.type = 'highshelf'; AUDIO.shelf.frequency.value = 2200; AUDIO.shelf.connect(AUDIO.track);
   AUDIO.sfx = c.createGain(); AUDIO.sfx.gain.value = SFX_VOL; AUDIO.sfx.connect(AUDIO.master);
   // 白噪音（揮劍、打擊用）
   const nb = c.createBuffer(1, c.sampleRate, c.sampleRate), d = nb.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   AUDIO.noise = nb;
+  // 先把音樂都載好，換曲子時才不會卡
+  for (const n of ['village', 'field', 'battle', 'victory']) loadMusic(n);
 }
 $('btn-sound').onclick = () => {
   AUDIO.on = !AUDIO.on; $('btn-sound').classList.toggle('off', !AUDIO.on);
