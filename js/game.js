@@ -365,3 +365,8 @@ $('btn-start').onclick = () => {
 };
 // 測試用：網址加上 ?hour=21 可以直接跳到那個時間
 { const h = new URLSearchParams(location.search).get('hour'); if (h) S.minutes = parseFloat(h) * 60; }
+
+// 顯示版本號
+document.getElementById('ver').textContent = VERSION;
+document.getElementById('ver-note').textContent = VERSION_NOTE;
+document.getElementById('ver-corner').textContent = VERSION;
