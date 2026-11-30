@@ -15,10 +15,12 @@ const FILES = {
   grassDirt: 'assets/tiles/grass-dirt.png', dirtPath: 'assets/tiles/dirt-path.png', pond: 'assets/tiles/pond.png',
   allen: 'assets/chars/allen-walk.png', chief: 'assets/chars/chief-walk.png', smith: 'assets/chars/smith-walk.png',
   tavernkeeper: 'assets/chars/tavernkeeper-walk.png', priest: 'assets/chars/priest-walk.png', guard: 'assets/chars/guard-walk.png',
+  allen_b: 'assets/chars/allen-battle.png',
 };
+for (const m of ['slime', 'goblin', 'hornwolf']) FILES['mon_' + m] = `assets/monsters/${m}.png`;
 for (const b of ['cottage', 'tavern', 'smith', 'church']) FILES[b] = `assets/buildings/${b}.png`;
 for (const o of ['well', 'lamp', 'barrel', 'crates', 'signpost', 'haybale', 'rock', 'bench', 'market-stall', 'wagon', 'noticeboard',
-  'flowerbed', 'fence', 'campfire', 'oak', 'pine', 'cherry', 'apple', 'bush', 'berry-bush', 'stump']) FILES[o] = `assets/objects/${o}.png`;
+  'flowerbed', 'fence', 'campfire', 'oak', 'pine', 'cherry', 'apple', 'bush', 'berry-bush', 'stump', 'dead-tree']) FILES[o] = `assets/objects/${o}.png`;
 FILES.smith_building = FILES.smith; FILES.smith = 'assets/chars/smith-walk.png';
 
 function loadAll() {
@@ -29,7 +31,8 @@ function loadAll() {
 
 // ---------- 遊戲狀態 ----------
 const S = {
-  map: VILLAGE, ground: null, blocked: null, objects: [], npcs: [],
+  map: VILLAGE, mapId: 'village', ground: null, blocked: null, objects: [], npcs: [], mapCache: {},
+  party: [], bag: { herb: 3 }, gold: 20, encounter: 600, fade: 0, busy: false,
   player: { x: 9.6 * T, y: 9.6 * T, dir: 'down', moving: false, anim: 0 },
   minutes: 8 * 60,           // 從第 1 天 08:00 開始
   day: 0, flags: {},
@@ -38,20 +41,31 @@ const S = {
 };
 
 function setupWorld() {
-  const ts = buildTileset(IMG);
-  const g = bakeGround(S.map, ts);
-  S.ground = g.canvas; S.blocked = g.blocked;
+  S.npcs = NPCS.map(d => ({ ...d, x: d.start[0] * T, y: d.start[1] * T, dir: 'down', moving: false, anim: 0, visible: true, wait: 0, target: null }));
+  S.party = [newHero('allen')];
+  useMap('village');
+}
+function useMap(id) {
+  S.mapId = id; S.map = MAPS[id];
+  if (!S.mapCache[id]) S.mapCache[id] = buildMap(S.map);
+  Object.assign(S, S.mapCache[id]);
+  $('loc').textContent = S.map.name;
+}
+function buildMap(map) {
+  const ts = S.tiles || (S.tiles = buildTileset(IMG));
+  const g = bakeGround(map, ts);
+  const out = { ground: g.canvas, blocked: g.blocked };
   // 物件：算出圖片位置、碰撞範圍
-  const objs = S.map.objects.map(o => ({ ...o }));
+  const objs = map.objects.map(o => ({ ...o }));
   // 地圖邊緣的樹（出口留空）
   const tr = ['oak', 'pine', 'cherry', 'pine', 'oak', 'apple', 'pine'];
-  let n = 0; const op = S.map.border.openings, W = S.map.w, H = S.map.h;
+  let n = 0; const op = map.border.openings, W = map.w, H = map.h;
   const near = (list, v) => list.some(o => Math.abs(o - v) <= 1);
   for (let x = 0.6; x < W; x += 1.7) if (!near(op.top, x)) objs.push({ img: tr[n++ % tr.length], x, y: 1.6 + (n % 2) * 0.6, kind: 'tree' });
   for (let x = 0.8; x < W; x += 1.9) if (!near(op.bottom, x)) objs.push({ img: tr[n++ % tr.length], x, y: H + 0.4, kind: 'tree' });
   for (let y = 3; y < H; y += 1.6) { if (!near(op.left, y)) objs.push({ img: tr[n++ % tr.length], x: 0.2, y, kind: 'tree' });
     if (!near(op.right, y)) objs.push({ img: tr[n++ % tr.length], x: W - 0.2, y, kind: 'tree' }); }
-  S.objects = objs.map(o => {
+  out.objects = objs.map(o => {
     const key = o.img === 'smith' ? 'smith_building' : o.img, im = IMG[key];
     const w = im.width, h = im.height, fx = o.x * T, fy = o.y * T;
     let box;
@@ -63,9 +77,10 @@ function setupWorld() {
     const door = o.kind === 'building' ? { x: fx - w / 2 + w * o.door, y: fy } : null;
     return { ...o, im, w, h, fx, fy, box, door };
   });
-  // NPC
-  S.npcs = NPCS.map(d => ({ ...d, x: d.start[0] * T, y: d.start[1] * T, dir: 'down', moving: false, anim: 0, visible: true, wait: 0, target: null }));
+  return out;
 }
+// NPC 只在村子裡
+const npcsHere = () => S.mapId === 'village' ? S.npcs : [];
 
 // ---------- 碰撞 ----------
 const FOOT = { w: 18, h: 8 };
@@ -75,7 +90,7 @@ function hits(x, y, self) {
   for (let ty = Math.floor(Tp / T); ty <= Math.floor((B - 1) / T); ty++)
     for (let tx = Math.floor(L / T); tx <= Math.floor((R - 1) / T); tx++) if (S.blocked.has(tx + ',' + ty)) return true;
   for (const o of S.objects) { const [bx, by, bw, bh] = o.box; if (R > bx && L < bx + bw && B > by && Tp < by + bh) return true; }
-  for (const c of [S.player, ...S.npcs]) {
+  for (const c of [S.player, ...npcsHere()]) {
     if (c === self || c.visible === false) continue;
     if (R > c.x - 8 && L < c.x + 8 && B > c.y - 6 && Tp < c.y) return true;
   }
@@ -138,7 +153,7 @@ function frontPoint() {
 }
 function findTarget() {
   const [fx, fy] = frontPoint();
-  for (const n of S.npcs) if (n.visible && Math.hypot(n.x - fx, n.y - 4 - fy) < 22) return { npc: n };
+  for (const n of npcsHere()) if (n.visible && Math.hypot(n.x - fx, n.y - 4 - fy) < 22) return { npc: n };
   for (const o of S.objects) {
     if (o.door && Math.abs(fx - o.door.x) < 20 && Math.abs(fy - o.door.y) < 20) return { obj: o };
     if (!o.text || o.door) continue;
@@ -155,6 +170,9 @@ function interact() {
     const n = t.npc, p = S.player;
     n.dir = faceOf(p.x - n.x, p.y - n.y, n.dir);
     openDialog(n.name, n.talk({ hour: hourNow(), flags: S.flags }), n);
+  } else if (t.obj.heal) {
+    for (const m of S.party) { const st = heroStats(m); m.hp = st.hp; m.mp = st.mp; }
+    openDialog(null, [...t.obj.text, '你在教會裡休息了一下，神父為你治好了傷。', '（HP、MP 全部回復）']);
   } else openDialog(null, t.obj.text);
 }
 function openDialog(name, pages, npc) {
@@ -176,6 +194,7 @@ function toast(text) { const t = $('toast'); t.textContent = text; t.classList.r
 // ---------- 更新 ----------
 let lastExit = null;
 function update(dt) {
+  if (B.on || S.busy) return;
   if (!S.dialog) S.minutes += dt * (24 * 60) / DAY_SECONDS;
   if (S.minutes >= 24 * 60) { S.minutes -= 24 * 60; S.day++; }
   const p = S.player;
@@ -186,11 +205,19 @@ function update(dt) {
   const len = Math.hypot(ix, iy);
   p.moving = false;
   if (!S.dialog && len > 0.15) {
-    const m = Math.min(1, len);
+    const m = Math.min(1, len), ox = p.x, oy = p.y;
     moveChar(p, ix / len * SPEED * m * dt, iy / len * SPEED * m * dt);
+    // 野外：走一段距離就會遇到怪物
+    if (S.map.encounter && !NO_ENCOUNTER) {
+      S.encounter -= Math.hypot(p.x - ox, p.y - oy);
+      if (S.encounter <= 0) { S.encounter = 700 + Math.random() * 900; encounterStart(); return; }
+    }
     p.dir = faceOf(ix, iy, p.dir); p.moving = true; p.anim += dt * (0.8 + 0.5 * m);
   }
-  for (const n of S.npcs) updateNPC(n, dt);
+  for (const n of S.npcs) updateNPC(n, dt);   // 不在村子時作息照樣進行
+  // 換地圖
+  const lk = (S.map.links || []).find(e => Math.floor(p.x / T) >= e.x && Math.floor(p.x / T) < e.x + e.w && Math.floor((p.y - 2) / T) >= e.y && Math.floor((p.y - 2) / T) < e.y + e.h);
+  if (lk) { changeMap(lk.to, lk.at); return; }
   // 出口提示
   const tx = Math.floor(p.x / T), ty = Math.floor((p.y - 2) / T);
   const ex = S.map.exits.find(e => tx >= e.x && tx < e.x + e.w && ty >= e.y && ty < e.y + e.h);
@@ -241,7 +268,7 @@ function render() {
     list.push({ y: o.fy, o });
   }
   list.push({ y: p.y, c: p, sheet: 'allen' });
-  for (const n of S.npcs) list.push({ y: n.y, c: n, sheet: n.sheet });
+  for (const n of npcsHere()) list.push({ y: n.y, c: n, sheet: n.sheet });
   list.sort((a, b) => a.y - b.y);
   for (const it of list) {
     if (it.c) { if (it.c.visible !== false) shadowAt(it.c.x, it.c.y, 11); drawChar(it.c, it.sheet); continue; }
@@ -280,6 +307,54 @@ function render() {
   if (t && t.npc) bubble(t.npc.x, t.npc.y - 50);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
+// 畫面淡入淡出、遇敵閃光
+function overlay() {
+  if (S.fade > 0) { ctx.fillStyle = S.fadeColor || '#000'; ctx.globalAlpha = Math.min(1, S.fade); ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; }
+}
+async function fadeTo(v, ms, color = '#000') {
+  S.fadeColor = color; const a = S.fade, t0 = performance.now();
+  while (true) { const k = Math.min(1, (performance.now() - t0) / ms); S.fade = a + (v - a) * k; if (k >= 1) break; await wait(16); }
+}
+async function changeMap(to, at) {
+  S.busy = true; S.keys.clear();
+  await fadeTo(1, 250);
+  useMap(to); S.player.x = at[0] * T; S.player.y = at[1] * T;
+  if (MAPS[to].encounter) S.encounter = 500 + Math.random() * 600;
+  startMusic(S.map.music);
+  lastExit = null;
+  await fadeTo(0, 250);
+  S.busy = false;
+}
+async function encounterStart() {
+  S.busy = true; S.keys.clear(); S.input.x = S.input.y = 0;
+  const pool = FORMATIONS[inSpan(hourNow(), 19, 6) ? 'night' : 'day'];
+  for (let i = 0; i < 3; i++) { S.fade = 0.8; S.fadeColor = '#fff'; await wait(60); S.fade = 0; await wait(60); }
+  await fadeTo(1, 200);
+  startBattle(pick(pool));
+  await fadeTo(0, 250);
+  S.busy = false;
+}
+async function battleFinished(result) {
+  S.busy = true;
+  await fadeTo(1, 300);
+  S.minutes += 3;
+  if (result === 'lose') {
+    // 全滅：在教會醒來，金幣少一半，時間到隔天早上
+    for (const m of S.party) { const st = heroStats(m); m.hp = st.hp; m.mp = st.mp; }
+    const lost = Math.floor(S.gold / 2); S.gold -= lost;
+    if (S.minutes > 7 * 60) S.day++;
+    S.minutes = 7 * 60;
+    useMap('village'); S.player.x = 19 * T; S.player.y = 9.3 * T; S.player.dir = 'down';
+    startMusic(S.map.music);
+    await fadeTo(0, 400); S.busy = false;
+    const elvin = S.npcs.find(n => n.id === 'elvin');
+    openDialog('神父 艾爾文', ['……你醒了。獵人在草原上發現你倒在那裡，把你抬了回來。', '傷我已經治好了。不過……你身上的錢袋好像輕了不少。', `（失去了 ${lost} 金幣）`, '夜裡的草原很危險，別太勉強自己。'], elvin);
+    return;
+  }
+  S.encounter = Math.max(S.encounter, 400);
+  startMusic(S.map.music);
+  await fadeTo(0, 300); S.busy = false;
+}
 function bubble(x, y) {
   const b = Math.sin(performance.now() / 200) * 1.5;
   ctx.fillStyle = '#1b1424'; ctx.fillRect(x - 6, y - 10 + b, 12, 12);
@@ -287,6 +362,8 @@ function bubble(x, y) {
   ctx.fillStyle = '#1b1424'; ctx.fillRect(x - 1, y - 7 + b, 2, 4); ctx.fillRect(x - 1, y - 2 + b, 2, 2);
 }
 function hud() {
+  const hero = S.party[0];
+  if (hero) { const st = heroStats(hero); $('hud-hp').innerHTML = `Lv${hero.lv}　HP <span class="${hero.hp < st.hp * 0.3 ? 'low' : ''}">${hero.hp}/${st.hp}</span>　${S.gold}G`; }
   const m = Math.floor(S.minutes), hh = Math.floor(m / 60), mm = m % 60;
   const season = SEASONS[Math.floor(S.day / 30) % 4], d = S.day % 30 + 1;
   $('date').textContent = `${season} 第${d}日（${WEEKDAYS[S.day % 7]}曜）`;
@@ -295,13 +372,19 @@ function hud() {
 }
 
 // ---------- 音樂 ----------
-const AUDIO = { ctx: null, gain: null, src: null, on: true, buffers: {} };
+const AUDIO = { ctx: null, gain: null, src: null, on: true, buffers: {}, name: null };
+// 戰鬥曲有前奏：播完前奏後在 loopStart～loopEnd 之間循環
+const LOOPS = { battle: [12.72, 63.2459] };
 async function startMusic(name) {
+  if (AUDIO.name === name && AUDIO.src) return;
+  AUDIO.name = name;
   try {
     if (!AUDIO.ctx) { AUDIO.ctx = new (window.AudioContext || window.webkitAudioContext)(); AUDIO.gain = AUDIO.ctx.createGain(); AUDIO.gain.gain.value = 0.5; AUDIO.gain.connect(AUDIO.ctx.destination); }
     if (!AUDIO.buffers[name]) { const r = await fetch(`assets/music/${name}.mp3`); AUDIO.buffers[name] = await AUDIO.ctx.decodeAudioData(await r.arrayBuffer()); }
+    if (AUDIO.name !== name) return;   // 載入期間又換了曲子
     if (AUDIO.src) AUDIO.src.stop();
-    const s = AUDIO.ctx.createBufferSource(); s.buffer = AUDIO.buffers[name]; s.loop = true; s.connect(AUDIO.gain); s.start(); AUDIO.src = s;
+    const s = AUDIO.ctx.createBufferSource(); s.buffer = AUDIO.buffers[name]; s.loop = true;
+    if (LOOPS[name]) { s.loopStart = LOOPS[name][0]; s.loopEnd = LOOPS[name][1]; } s.connect(AUDIO.gain); s.start(); AUDIO.src = s;
   } catch (e) { console.warn('音樂無法播放', e); }
 }
 $('btn-sound').onclick = () => {
@@ -312,6 +395,8 @@ $('btn-sound').onclick = () => {
 // ---------- 輸入 ----------
 addEventListener('keydown', e => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (B.on) { e.preventDefault(); if (!e.repeat || k.startsWith('Arrow')) battleKey(k); return; }
+  if (S.busy) return;
   if ([' ', 'Enter', 'e', 'z'].includes(k)) { e.preventDefault(); if (!e.repeat) interact(); return; }
   S.keys.add(k);
 });
@@ -321,6 +406,7 @@ addEventListener('blur', () => S.keys.clear());
 let stickId = null, stickO = [0, 0];
 cv.addEventListener('touchstart', e => {
   if (!document.body.classList.contains('touch')) { document.body.classList.add('touch'); resize(); }
+  if (B.on) { battleTap(e.changedTouches[0].clientX, e.changedTouches[0].clientY); e.preventDefault(); return; }
   for (const t of e.changedTouches) {
     if (S.dialog) { advanceDialog(); continue; }
     if (t.clientX < innerWidth * 0.6 && stickId === null) {
@@ -344,27 +430,35 @@ cv.addEventListener('touchend', endTouch); cv.addEventListener('touchcancel', en
 $('btn-a').addEventListener('touchstart', e => { e.preventDefault(); interact(); }, { passive: false });
 $('btn-a').addEventListener('click', interact);
 $('dialog').addEventListener('click', () => advanceDialog());
+cv.addEventListener('click', e => { if (B.on) battleTap(e.clientX, e.clientY); });
 
 // ---------- 開始 ----------
 let last = 0;
 function loop(t) {
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t;
-  update(dt); render(); hud();
+  update(dt);
+  if (B.on) renderBattle(dt); else render();
+  overlay(); hud();
   requestAnimationFrame(loop);
 }
 addEventListener('resize', resize);
 loadAll().then(() => {
   setupWorld(); resize();
+  if (Q.get('map') && MAPS[Q.get('map')]) { useMap(Q.get('map')); S.player.x = 24 * T; S.player.y = 9.6 * T; }
   $('loading').classList.add('hidden'); $('btn-start').classList.remove('hidden');
   requestAnimationFrame(loop);
 }).catch(src => { $('loading').textContent = '素材載入失敗：' + src; });
 $('btn-start').onclick = () => {
   $('title').classList.add('hidden');
   startMusic(S.map.music);
+  if (Q.get('map')) return;
   setTimeout(() => openDialog(null, ['……', '（好亮。這裡是……哪裡？）', '（記得最後看到的是卡車的大燈……然後——）', '（總之，先四處看看吧。）']), 400);
 };
 // 測試用：網址加上 ?hour=21 可以直接跳到那個時間
-{ const h = new URLSearchParams(location.search).get('hour'); if (h) S.minutes = parseFloat(h) * 60; }
+const Q = new URLSearchParams(location.search);
+{ const h = Q.get('hour'); if (h) S.minutes = parseFloat(h) * 60; }
+// 測試用：?noenc 關掉遇敵；?map=field 直接從草原開始
+const NO_ENCOUNTER = Q.has('noenc');
 
 // 顯示版本號
 document.getElementById('ver').textContent = VERSION;

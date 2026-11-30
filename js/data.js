@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.1.3';
-const VERSION_NOTE = '新增：衛兵 洛克（白天巡邏、晚上守東邊路口）';
+const VERSION = 'v0.2.0';
+const VERSION_NOTE = '新增：戰鬥系統、村外草原（從村子西邊出去）';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -20,18 +20,19 @@ const VILLAGE = {
   pond: [15, 11, 19, 13],
   // 走到地圖邊緣時的提示
   exits: [
-    { x: 0, y: 8, w: 1, h: 3, text: '往西是野外（還沒開放）' },
     { x: 23, y: 8, w: 1, h: 3, text: '往東是通往王都的大路（還沒開放）' },
     { x: 10, y: 15, w: 3, h: 1, text: '往南是草原（還沒開放）' },
     { x: 0, y: 12, w: 1, h: 1, text: '往西的小路通往森林（還沒開放）' },
     { x: 23, y: 4, w: 1, h: 1, text: '這條小路通往山丘（還沒開放）' },
   ],
+  // 走進這些範圍就換地圖
+  links: [{ x: 0, y: 8, w: 1, h: 3, to: 'field', at: [26.2, 9.6] }],
   objects: [
     // 建築：door 是門在圖片中的水平位置（0～1）
     { img: 'cottage', x: 4.6, y: 8.15, kind: 'building', door: 0.5, text: ['村長的家。門關著。', '（室內還沒做好）'] },
     { img: 'tavern', x: 8.6, y: 8.15, kind: 'building', door: 0.43, text: ['酒館「醉月亭」。裡面傳來熱鬧的笑聲……', '（室內還沒做好）'] },
     { img: 'smith', x: 13.6, y: 8.15, kind: 'building', door: 0.45, text: ['葛倫的鐵匠鋪。爐火燒得正旺。', '（商店還沒做好）'] },
-    { img: 'church', x: 19.0, y: 8.15, kind: 'building', door: 0.5, text: ['小小的教會。門口刻著「願光指引迷途之人」。', '（存檔和復活功能還在做）'] },
+    { img: 'church', x: 19.0, y: 8.15, kind: 'building', door: 0.5, heal: true, text: ['小小的教會。門口刻著「願光指引迷途之人」。'] },
     { img: 'well', x: 15.5, y: 6.9, kind: 'prop', text: ['井水清澈見底，映著藍天。'] },
     { img: 'lamp', x: 6.4, y: 8.1, kind: 'lamp' },
     { img: 'lamp', x: 11.9, y: 8.1, kind: 'lamp' },
@@ -154,6 +155,99 @@ const NPCS = [
     },
   },
 ];
+
+// ============================================================
+// 村外草原（第一張野外地圖，會遇到怪物）
+// ============================================================
+const FIELD = {
+  name: '村外草原',
+  w: 28, h: 18,
+  music: 'field',
+  encounter: true,
+  wide: [[18, 8, 27, 10], [12, 4, 20, 7]],
+  path: [
+    ...range(0, 11).map(x => [x, 5]),
+    ...range(11, 17).map(y => [22, y]),
+  ],
+  pond: [3, 11, 7, 14],
+  exits: [
+    { x: 0, y: 5, w: 1, h: 1, text: '往西的小路通往迷霧森林（還沒開放）' },
+    { x: 22, y: 17, w: 1, h: 1, text: '往南是古代遺跡，聽說裡面是地下城（還沒開放）' },
+  ],
+  links: [{ x: 27, y: 8, w: 1, h: 3, to: 'village', at: [1.4, 9.6] }],
+  objects: [
+    { img: 'signpost', x: 20.6, y: 11.6, kind: 'thin', text: ['路標：', '東 →　艾爾菲村', '↓ 南　古代遺跡'] },
+    { img: 'oak', x: 9.5, y: 9.5, kind: 'tree' },
+    { img: 'pine', x: 14.2, y: 13.2, kind: 'tree' },
+    { img: 'oak', x: 25.0, y: 14.6, kind: 'tree' },
+    { img: 'pine', x: 4.0, y: 3.8, kind: 'tree' },
+    { img: 'cherry', x: 23.6, y: 4.2, kind: 'tree' },
+    { img: 'dead-tree', x: 16.8, y: 15.4, kind: 'tree', text: ['枯死的老樹。樹幹上有很深的爪痕……'] },
+    { img: 'rock', x: 11.0, y: 13.0, kind: 'prop' },
+    { img: 'rock', x: 26.0, y: 6.2, kind: 'prop' },
+    { img: 'bush', x: 8.6, y: 7.6, kind: 'prop' },
+    { img: 'bush', x: 18.6, y: 13.6, kind: 'prop' },
+    { img: 'berry-bush', x: 2.0, y: 9.0, kind: 'prop', text: ['野莓叢。莓果還沒熟。'] },
+    { img: 'stump', x: 6.4, y: 8.4, kind: 'prop' },
+    { img: 'stump', x: 25.4, y: 12.2, kind: 'prop' },
+    { img: 'haybale', x: 14.6, y: 10.6, kind: 'prop' },
+  ],
+  border: { openings: { top: [], left: [5], right: [8, 9, 10], bottom: [22] } },
+};
+const MAPS = { village: VILLAGE, field: FIELD };
+
+// ============================================================
+// 戰鬥資料
+// 數值：hp mp atk(物攻) matk(魔攻) def(物防) mdef(魔防) spd(速度)
+//       dr(減傷比例) crit(爆擊率) critDmg(爆擊傷害) taunt(嘲諷值)
+// ============================================================
+// 主角的成長：base = 1 級數值，grow = 每升一級增加多少
+const HEROES = {
+  allen: {
+    name: '艾倫', sheet: 'allen_b', job: '劍士',
+    base: { hp: 80, mp: 12, atk: 16, matk: 6, def: 8, mdef: 6, spd: 10 },
+    grow: { hp: 10, mp: 2, atk: 2.2, matk: 1, def: 1.5, mdef: 1, spd: 1 },
+    skills: ['slash', 'provoke'],
+  },
+};
+// 升級需要的經驗值
+const expToNext = lv => Math.round(18 * Math.pow(lv, 1.6));
+
+const SKILLS = {
+  slash: { name: '強力斬', mp: 3, type: 'phys', power: 1.7, target: 'enemy', desc: '用力砍一刀，物攻 ×1.7' },
+  provoke: { name: '挑釁', mp: 2, type: 'taunt', target: 'self', desc: '三回合內嘲諷值 ×3，敵人更容易打你' },
+};
+const ITEMS = {
+  herb: { name: '藥草', desc: '回復 35 HP', heal: 35, target: 'ally' },
+};
+
+// 怪物：img 是戰鬥圖，fw/fh 是每格大小（4 格：待機1、待機2、攻擊、受傷）
+// weak/resist：屬性弱點與抗性（倍率）
+const ENEMIES = {
+  slime: {
+    name: '史萊姆', img: 'slime', fw: 40, fh: 40,
+    hp: 16, atk: 5, matk: 4, def: 2, mdef: 8, spd: 6, exp: 5, gold: 4,
+    elem: { fire: 1.5, water: 0.5 },
+    moves: [{ w: 8, name: null, power: 1 }, { w: 2, name: '黏液衝撞', power: 1.4 }],
+  },
+  goblin: {
+    name: '哥布林', img: 'goblin', fw: 64, fh: 48,
+    hp: 26, atk: 9, matk: 2, def: 5, mdef: 3, spd: 9, exp: 9, gold: 9,
+    elem: {},
+    moves: [{ w: 7, name: null, power: 1 }, { w: 3, name: '棍棒猛擊', power: 1.6 }],
+  },
+  hornwolf: {
+    name: '角狼', img: 'hornwolf', fw: 64, fh: 48,
+    hp: 38, atk: 12, matk: 2, def: 6, mdef: 4, spd: 14, exp: 15, gold: 6,
+    elem: { fire: 1.3 },
+    moves: [{ w: 6, name: null, power: 1 }, { w: 4, name: '撕咬', power: 1.45 }],
+  },
+};
+// 遇敵組合：白天和晚上不一樣（晚上角狼會出來）
+const FORMATIONS = {
+  day: [['slime'], ['slime'], ['slime', 'slime'], ['slime', 'slime'], ['goblin'], ['slime', 'goblin'], ['slime', 'slime', 'slime'], ['goblin', 'goblin']],
+  night: [['hornwolf'], ['hornwolf'], ['hornwolf', 'slime'], ['goblin', 'goblin'], ['slime', 'slime', 'goblin'], ['hornwolf', 'goblin']],
+};
 
 const SEASONS = ['春', '夏', '秋', '冬'];
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
