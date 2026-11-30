@@ -569,9 +569,12 @@ function renderBattle(dt) {
   if (B.bgName) {
     const im = IMG['bg_' + B.bgName], info = BATTLE_BGS[B.bgName];
     // 手機很寬：不硬放大，左右接鏡像的背景補滿
-    const k = Math.max((h + 16) / im.height, (w + 16) / (im.width * 1.7)), iw = im.width * k, ih = im.height * k;
-    const oy = Math.max(h + 8 - ih, Math.min(-8, horizon + 30 - info.ground * ih));
-    horizon = Math.round(Math.min(oy + info.ground * ih - 30, uiTop - 100));   // 戰場至少留 70 像素高
+    // 角色站的那條線（泥土地的開始）：一般在畫面 30% 再往下一點，手機畫面矮的話往上提，留空間給下方選單
+    const g = info.ground, yD = Math.min(h * 0.3 + 30, uiTop - 70);
+    // 放大到：泥土地剛好對齊 yD，而且圖的上下都蓋得住畫面
+    const k = Math.max((h + 16) / im.height, (w + 16) / (im.width * 1.7), (h + 8 - yD) / ((1 - g) * im.height), (yD + 8) / (g * im.height));
+    const iw = im.width * k, ih = im.height * k, oy = yD - g * ih;
+    horizon = Math.round(yD - 30);
     bgDraw = [im, (w - iw) / 2, oy, iw, ih];
   }
   if (!bgDraw && (!B.bg || B.bg.width !== Math.ceil(w) + 16 || B.bg.height !== Math.ceil(h) + 16)) B.bg = battleBackground(Math.ceil(w) + 16, Math.ceil(h) + 16, horizon + 8);
