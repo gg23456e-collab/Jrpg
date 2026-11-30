@@ -99,6 +99,41 @@ const NPCS = [
       }
       return pick(['別擋著我的光，我在看刀刃。', '矮人的鍛造技術，可是大陸第一。', '村長那老頭又跟你說我壞話了？']);
     },
+  },  {
+    id: 'martha', name: '酒館老闆娘 瑪莎', sheet: 'tavernkeeper', speed: 32,
+    schedule: [
+      { from: 7, to: 11, act: 'stand', at: [8.1, 8.8], face: 'down' },
+      { from: 11, to: 17, act: 'wander', area: [7, 8.6, 10.5, 9.8] },
+      { from: 17, to: 23, act: 'stand', at: [7.7, 8.75], face: 'down' },
+      { from: 23, to: 7, act: 'home', at: [8.2, 8.6] },
+    ],
+    start: [8.1, 8.8],
+    talk(ctx) {
+      if (!ctx.flags.metMartha) {
+        ctx.flags.metMartha = true;
+        return ['哎呀，新面孔！你就是村長撿回來的那個孩子吧？', '我是瑪莎，「醉月亭」的老闆娘。', '肚子餓了、想聽消息、想找人一起冒險，都來酒館就對了！（酒館還沒開門，室內還在做）'];
+      }
+      if (ctx.hour >= 17) return pick([['晚上是酒館最熱鬧的時候！', '冒險者們喝了酒，什麼消息都會說出來喔。'], ['今天的燉肉特別好吃，要不要來一碗？']]);
+      return pick([['聽說北邊的地下城最近有怪聲……', '前陣子進去的兩個冒險者，到現在都還沒回來。'], ['葛倫又賒帳了，下次見到他幫我提醒一下。'], ['旅行商人大概下個禮拜會來村子喔。']]);
+    },
+  },
+  {
+    id: 'elvin', name: '神父 艾爾文', sheet: 'priest', speed: 24,
+    schedule: [
+      { from: 6, to: 12, act: 'stand', at: [19.0, 8.75], face: 'down' },
+      { from: 12, to: 17, act: 'wander', area: [16.5, 9.2, 21.5, 10.5] },
+      { from: 17, to: 21, act: 'stand', at: [19.6, 8.8], face: 'down' },
+      { from: 21, to: 6, act: 'home', at: [19.0, 8.6] },
+    ],
+    start: [19.0, 8.75],
+    talk(ctx) {
+      if (!ctx.flags.metElvin) {
+        ctx.flags.metElvin = true;
+        return ['……你的靈魂，有種不屬於這個世界的氣息。', '別緊張，我是這座教會的神父，艾爾文。', '精靈活得久，偶爾會見到像你這樣的人。', '受了傷、或是同伴倒下了，就帶來教會吧。光會指引迷途之人。（教會功能還在做）'];
+      }
+      if (ctx.hour >= 17) return ['夕陽很美呢。', '在這個世界，每一天都可能是最後一天……所以要好好珍惜。'];
+      return pick([['願光指引你。'], ['上一個轉生者……不，沒什麼。'], ['冒險者的命很輕，但不要讓它變得更輕。']]);
+    },
   },
 ];
 

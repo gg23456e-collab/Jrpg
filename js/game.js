@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
 const cv = $('game'), ctx = cv.getContext('2d');
 const IMG = {};
-const SPEED = 92;            // 主角每秒走幾像素
+const SPEED = 132;           // 主角每秒走幾像素
 const DAY_SECONDS = 30 * 60; // 遊戲裡一天 = 現實 30 分鐘
 const FRAME = [0, 1, 2, 1];  // 走路動畫順序（1 是站著）
 const DIR_ROW = { down: 0, left: 1, right: 2, up: 3 };
@@ -14,6 +14,7 @@ const DIR_ROW = { down: 0, left: 1, right: 2, up: 3 };
 const FILES = {
   grassDirt: 'assets/tiles/grass-dirt.png', dirtPath: 'assets/tiles/dirt-path.png', pond: 'assets/tiles/pond.png',
   allen: 'assets/chars/allen-walk.png', chief: 'assets/chars/chief-walk.png', smith: 'assets/chars/smith-walk.png',
+  tavernkeeper: 'assets/chars/tavernkeeper-walk.png', priest: 'assets/chars/priest-walk.png',
 };
 for (const b of ['cottage', 'tavern', 'smith', 'church']) FILES[b] = `assets/buildings/${b}.png`;
 for (const o of ['well', 'lamp', 'barrel', 'crates', 'signpost', 'haybale', 'rock', 'bench', 'market-stall', 'wagon', 'noticeboard',
@@ -181,7 +182,7 @@ function update(dt) {
   if (!S.dialog && len > 0.15) {
     const m = Math.min(1, len);
     moveChar(p, ix / len * SPEED * m * dt, iy / len * SPEED * m * dt);
-    p.dir = faceOf(ix, iy, p.dir); p.moving = true; p.anim += dt * (0.6 + 0.4 * m);
+    p.dir = faceOf(ix, iy, p.dir); p.moving = true; p.anim += dt * (0.8 + 0.5 * m);
   }
   for (const n of S.npcs) updateNPC(n, dt);
   // 出口提示
