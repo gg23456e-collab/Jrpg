@@ -18,6 +18,7 @@ const FILES = {
   merchant: 'assets/chars/merchant-walk.png', foxgirl: 'assets/chars/foxgirl-walk.png', granny: 'assets/chars/granny-walk.png',
   allen_b: 'assets/chars/allen-battle.png', lia: 'assets/chars/lia-walk.png', lia_b: 'assets/chars/lia-battle.png',
   bro: 'assets/chars/bro-walk.png', bro_b: 'assets/chars/bro-battle.png', fei: 'assets/chars/fei-walk.png', fei_b: 'assets/chars/fei-battle.png',
+  guard_b: 'assets/chars/guard-battle.png', smith_b: 'assets/chars/smith-battle.png',
 };
 for (const m of ['slime', 'goblin', 'hornwolf']) FILES['mon_' + m] = `assets/monsters/${m}.png`;
 for (const b in BATTLE_BGS) FILES['bg_' + b] = `assets/battle/${b}.png`;

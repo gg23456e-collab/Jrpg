@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.5.2';
-const VERSION_NOTE = '所有道具都有圖示了；上等、極上的素材和精良以上的裝備會發光；鐵匠鋪新增鐵盾、鎖子甲、法師帽';
+const VERSION = 'v0.5.3';
+const VERSION_NOTE = '洛克、葛倫有戰鬥圖了（Lv5 以上可以邀請他們加入）';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -377,13 +377,13 @@ const HEROES = {
     skills: ['double', 'steal'], taunt: 80,
   },
   guard: {
-    name: '洛克', walk: 'guard', job: '槍兵', race: '人類', aff: 45, joinLv: 5,
+    name: '洛克', sheet: 'guard_b', walk: 'guard', job: '槍兵', race: '人類', aff: 45, joinLv: 5,
     base: { hp: 95, mp: 8, atk: 15, matk: 3, def: 12, mdef: 6, spd: 9 },
     grow: { hp: 11, mp: 1, atk: 2, matk: 0.5, def: 1.8, mdef: 1, spd: 0.8 },
     skills: ['pierce', 'guardAll'], taunt: 130,
   },
   smith: {
-    name: '葛倫', walk: 'smith', job: '鐵匠', race: '矮人', aff: 18, joinLv: 5,
+    name: '葛倫', sheet: 'smith_b', walk: 'smith', job: '鐵匠', race: '矮人', aff: 18, joinLv: 5,
     base: { hp: 100, mp: 10, atk: 19, matk: 2, def: 10, mdef: 5, spd: 6 },
     grow: { hp: 12, mp: 1, atk: 2.6, matk: 0.3, def: 1.5, mdef: 0.8, spd: 0.6 },
     skills: ['smash'], taunt: 110,
