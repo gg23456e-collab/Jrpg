@@ -28,13 +28,15 @@ for r in range(R):
         L = lum[y0:int(y0 + ch), x0:int(x0 + cw)]
         _, px, py = min((cost(L, S, px, py), px, py) for px in np.arange(0, S, 0.5) for py in np.arange(0, S, 0.5))
         # 格子中心對到輸出的 x=32，地面線對到 y=60
+        # 每格的偏移只算一次（逐點四捨五入會遇到 .5 時跳格，產生條紋）
+        ox = int(np.floor((x0 + px + S / 2 - (x0 + cw / 2)) / S + 0.5)) + F // 2; oy = int(np.floor((y0 + py + S / 2 - (y0 + ground)) / S + 0.5)) + 60
         for j in range(int(ch / S)):
             for i in range(int(cw / S)):
                 sx = x0 + px + i * S; sy = y0 + py + j * S
                 blk = qi[int(sy + S * .2):int(sy + S * .8) + 1, int(sx + S * .2):int(sx + S * .8) + 1].ravel()
                 if blk.size == 0 or (blk == -1).sum() * 2 >= blk.size: continue
                 v = np.bincount(blk[blk >= 0], minlength=64).argmax()
-                X = int(round((sx + S / 2 - (x0 + cw / 2)) / S + F / 2)); Y = int(round((sy + S / 2 - (y0 + ground)) / S + 60))
+                X = ox + i; Y = oy + j
                 if 0 <= X < F and 0 <= Y < F: sheet[r * F + Y, c * F + X] = [*pal[v], 255]
 Image.fromarray(sheet).save(out + '_sheet.png')
 bg = Image.new('RGBA', (F * Cc, F * R), (90, 154, 60, 255)); bg.alpha_composite(Image.fromarray(sheet))
