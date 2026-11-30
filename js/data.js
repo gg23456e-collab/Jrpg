@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.2.5';
-const VERSION_NOTE = '戰鬥背景：草原、森林邊緣（隨機）';
+const VERSION = 'v0.2.6';
+const VERSION_NOTE = '戰鬥背景：草原、森林邊緣、岩石丘陵（隨機）';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -250,8 +250,9 @@ const MAPS = { village: VILLAGE, field: FIELD };
 const BATTLE_BGS = {
   meadow: { ground: 0.49 },
   forest: { ground: 0.42 },
+  hills: { ground: 0.45 },
 };
-FIELD.battleBgs = ['meadow', 'forest'];
+FIELD.battleBgs = ['meadow', 'forest', 'hills'];
 
 // ============================================================
 // 戰鬥資料
