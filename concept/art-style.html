@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>畫風範例</title>
+<style>
+  body { margin: 0; background: #111; color: #ddd; font-family: sans-serif; }
+  h2 { font-weight: normal; margin: 24px 16px 8px; }
+  canvas { display: block; max-width: 100%; image-rendering: pixelated; margin: 0 16px; }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+// ============================================================
+// 程式畫像素圖範例：邏輯解析度 480×272，每格 32×32，輸出放大 3 倍
+// ============================================================
+const W = 480, H = 272, T = 32, SCALE = 3;
+const FONT = '12px "WenQuanYi Zen Hei Sharp", "WenQuanYi Zen Hei", monospace';
+
+const C = {
+  outline: '#1b1424',
+  grass: ['#4b8434', '#5a9a3c', '#6db44a', '#3d6e2c'],
+  dirt: ['#b38d56', '#c8a46a', '#dbbb82', '#8f6d40'],
+  water: ['#2f63a8', '#3a7bc8', '#7fc0ee', '#cfe8f5'],
+  stone: ['#5d6070', '#80839a', '#a6a9bc', '#c9cbd8'],
+  wood: ['#4a3020', '#6b4a2f', '#8c6440', '#a97f52'],
+  leaf: ['#2c5a2a', '#3f7a33', '#58a040', '#86c95a'],
+  plaster: ['#c9b994', '#e8dcc0', '#f5efe0'],
+  roofRed: ['#7a2c28', '#a43e34', '#c65a45', '#e07d5c'],
+  roofBlue: ['#2e3d5c', '#3f5579', '#56709a', '#7891bb'],
+  glass: ['#4f87b0', '#7fb8d8', '#cfe8f5'],
+  glow: ['#e09a3a', '#ffd27a', '#fff3c4'],
+  win: { bg: '#1d2340', bg2: '#252c52', border: '#e8e0c8', border2: '#6b6f9a' },
+  text: '#f2efe4', textDim: '#a8a6c0', gold: '#ffd75a', red: '#ff6b5a',
+};
+
+// ---------- 小工具 ----------
+function rng(seed) { // mulberry32
+  let a = seed >>> 0;
+  return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false; return [c, g]; }
+function R(g, x, y, w, h, col) { g.fillStyle = col; g.fillRect(x | 0, y | 0, w | 0, h | 0); }
+function P(g, x, y, col) { g.fillStyle = col; g.fillRect(x | 0, y | 0, 1, 1); }
+function disc(g, cx, cy, r, col) {
+  for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++)
+    if (x * x + y * y <= r * r + r * 0.8) P(g, cx + x, cy + y, col);
+}
+function ellipse(g, cx, cy, rx, ry, col) {
+  for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++)
+    if ((x * x) / (rx * rx + 0.5) + (y * y) / (ry * ry + 0.5) <= 1) P(g, cx + x, cy + y, col);
+}
+// 在不透明像素外圍加一圈深色描邊
+function outline(c, col = C.outline) {
+  const g = c.getContext('2d'), w = c.width, h = c.height;
+  const d = g.getImageData(0, 0, w, h), a = d.data, src = new Uint8ClampedArray(a);
+  const [r, gg, b] = hex(col);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4; if (src[i + 3]) continue;
+    const n = (xx, yy) => xx >= 0 && yy >= 0 && xx < w && yy < h && src[(yy * w + xx) * 4 + 3] > 0;
+    if (n(x - 1, y) || n(x + 1, y) || n(x, y - 1) || n(x, y + 1)) { a[i] = r; a[i + 1] = gg; a[i + 2] = b; a[i + 3] = 255; }
+  }
+  g.putImageData(d, 0, 0); return c;
+}
+function hex(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function sprite(w, h, fn, ol = true) { const [c, g] = canvas(w, h); fn(g); if (ol) outline(c); return c; }
+function flip(c) { const [o, g] = canvas(c.width, c.height); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(c, 0, 0); return o; }
+function shadow(g, cx, cy, rx, ry) { g.save(); g.globalAlpha = 0.28; ellipse(g, cx, cy, rx, ry, '#10201a'); g.restore(); }
+
+// 像素字：畫完後把半透明的邊緣砍掉，保持銳利
+function text(g, str, x, y, col = C.text, opt = {}) {
+  const [tc, tg] = canvas(Math.ceil(str.length * 13 + 8), 18);
+  tg.font = opt.font || FONT; tg.textBaseline = 'top'; tg.fillStyle = col; tg.fillText(str, 2, 2);
+  const d = tg.getImageData(0, 0, tc.width, tc.height);
+  for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 110 ? 255 : 0;
+  tg.putImageData(d, 0, 0);
+  if (opt.outline) outline(tc, opt.outline);
+  g.drawImage(tc, (x - 2) | 0, (y - 2) | 0);
+  return tg.measureText ? (tg.font = opt.font || FONT, tg.measureText(str).width) : 0;
+}
+function bigDigits(g, str, x, y, col) { // 2 倍大的傷害數字
+  const [tc, tg] = canvas(str.length * 8 + 6, 18);
+  tg.font = 'bold 12px monospace'; tg.textBaseline = 'top'; tg.fillStyle = col; tg.fillText(str, 2, 2);
+  const d = tg.getImageData(0, 0, tc.width, tc.height);
+  for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 110 ? 255 : 0;
+  tg.putImageData(d, 0, 0); outline(tc);
+  const [bc, bg] = canvas(tc.width * 2, tc.height * 2); bg.drawImage(tc, 0, 0, bc.width, bc.height);
+  g.drawImage(bc, x | 0, y | 0);
+}
+
+// ---------- 對話框、視窗 ----------
+function panel(g, x, y, w, h) {
+  R(g, x + 1, y, w - 2, h, C.win.border); R(g, x, y + 1, w, h - 2, C.win.border);
+  R(g, x + 1, y + 1, w - 2, h - 2, C.outline);
+  R(g, x + 2, y + 2, w - 4, h - 4, C.win.border2);
+  R(g, x + 3, y + 3, w - 6, h - 6, C.win.bg);
+  R(g, x + 3, y + 3, w - 6, ((h - 6) / 2) | 0, C.win.bg2);
+}
+function bar(g, x, y, w, frac, col, colDark) {
+  R(g, x, y, w, 4, C.outline); R(g, x + 1, y + 1, w - 2, 2, '#0e1020');
+  const f = Math.max(0, Math.round((w - 2) * frac));
+  R(g, x + 1, y + 1, f, 2, col); R(g, x + 1, y + 2, f, 1, colDark);
+}
+
+// ============================================================
+// 角色產生器：種族 × 職業 × 髮型 × 配色，正面 / 側面
+// ============================================================
+const RACE = {
+  human:  { skin: ['#f2c79b', '#d9a477'] },
+  elf:    { skin: ['#f8dcc0', '#e0b896'] },
+  dwarf:  { skin: ['#e0a57a', '#c0835a'], short: true },
+  beast:  { skin: ['#f0c290', '#d29f6c'] },
+  demon:  { skin: ['#bfaedd', '#9a88bd'] },
+  goblin: { skin: ['#8cbf52', '#699a38'], short: true },
+};
+function shade(col, k) { const [r, g, b] = hex(col);
+  const f = v => Math.max(0, Math.min(255, Math.round(v * k)));
+  return '#' + [f(r), f(g), f(b)].map(v => v.toString(16).padStart(2, '0')).join(''); }
+
+function makeChar(o, dir = 'down') {
+  const race = RACE[o.race], [sk, skD] = race.skin, short = race.short;
+  const hair = o.hair, hairD = shade(hair, 0.72), hairL = shade(hair, 1.25);
+  const m = o.main, mD = shade(m, 0.7), mL = shade(m, 1.2), trim = o.trim || '#d8b04a';
+  const pants = o.pants || '#4a4060', boots = o.boots || C.wood[0];
+  const hy = short ? 8 : 4, ty = short ? 19 : 16, ly = short ? 25 : 24;
+  const robe = o.robe, armor = o.armor;
+  const side = dir !== 'down';
+  const c = sprite(32, 32, g => {
+    if (!side) drawFront(g); else drawSide(g);
+  });
+  return dir === 'right' ? flip(c) : c;
+
+  function hairBlock(g, x, y, w, h) { R(g, x, y, w, h, hair); R(g, x + 1, y, w - 2, 1, hairL); }
+
+  function drawFront(g) {
+    // 背後的東西
+    if (o.race === 'beast') { R(g, 22, ly - 5, 2, 4, hair); R(g, 24, ly - 7, 2, 4, hair); R(g, 25, ly - 9, 2, 3, hairL); }
+    if (o.hairStyle === 'long') { hairBlock(g, 8, hy + 2, 16, ty - hy + 6); R(g, 8, ty + 2, 16, 4, hairD); }
+    if (o.cls === 'archer') { for (let i = 0; i < 16; i++) P(g, 23 + Math.round(Math.sin(i / 15 * Math.PI) * 3), ty - 5 + i, C.wood[2]); }
+    // 腿
+    if (!robe) {
+      R(g, 11, ly, 4, 29 - ly, pants); R(g, 17, ly, 4, 29 - ly, pants); R(g, 19, ly, 2, 29 - ly, shade(pants, 0.75));
+      R(g, 11, 28, 4, 2, boots); R(g, 17, 28, 4, 2, boots);
+    }
+    // 身體
+    if (robe) {
+      for (let y = ty; y < 29; y++) { const s = Math.floor((y - ty) / 4); R(g, 10 - s, y, 12 + s * 2, 1, m); R(g, 19 + s, y, 3, 1, mD); }
+      R(g, 15, ty, 2, 29 - ty, trim);
+      R(g, 11, 29, 3, 1, boots); R(g, 18, 29, 3, 1, boots);
+    } else {
+      R(g, 10, ty, 12, ly - ty, m); R(g, 19, ty, 3, ly - ty, mD); R(g, 10, ty, 12, 1, mL);
+      R(g, 10, ly - 2, 12, 1, trim);
+    }
+    if (armor) { R(g, 7, ty, 4, 3, C.stone[2]); R(g, 21, ty, 4, 3, C.stone[1]); R(g, 7, ty, 4, 1, C.stone[3]); R(g, 21, ty, 4, 1, C.stone[2]); R(g, 13, ty + 2, 6, 3, C.stone[3]); }
+    // 手臂
+    R(g, 8, ty + 1, 2, 6, robe ? m : mD); R(g, 22, ty + 1, 2, 6, mD);
+    R(g, 8, ty + 7, 2, 2, sk); R(g, 22, ty + 7, 2, 2, skD);
+    if (o.apron) { R(g, 11, ty + 2, 10, ly - ty, '#7a5a3a'); R(g, 11, ty + 2, 10, 1, '#94704a'); }
+    // 頭
+    R(g, 9, hy + 1, 14, 10, sk); R(g, 10, hy, 12, 12, sk); R(g, 21, hy + 1, 2, 10, skD); R(g, 10, hy + 11, 12, 1, skD);
+    // 種族特徵
+    if (o.race === 'elf') { [[8, 6], [7, 5], [6, 4], [8, 7]].forEach(([x, y]) => { P(g, x, hy + y, sk); P(g, 31 - x, hy + y, skD); }); }
+    if (o.race === 'goblin') { for (let i = 0; i < 5; i++) { R(g, 8 - i, hy + 4 + (i >> 1), 1, 3 - (i >> 1), sk); R(g, 23 + i, hy + 4 + (i >> 1), 1, 3 - (i >> 1), skD); } }
+    // 眼睛、嘴
+    if (dir === 'down') {
+      R(g, 12, hy + 6, 2, 3, '#2a1e30'); R(g, 18, hy + 6, 2, 3, '#2a1e30'); P(g, 12, hy + 6, '#ffffff'); P(g, 18, hy + 6, '#ffffff');
+      if (o.eye) { P(g, 13, hy + 8, o.eye); P(g, 19, hy + 8, o.eye); }
+      P(g, 11, hy + 9, shade(sk, 0.9)); P(g, 20, hy + 9, shade(sk, 0.9));
+      R(g, 15, hy + 10, 2, 1, skD);
+    }
+    // 頭髮
+    const hs = o.hairStyle;
+    if (hs !== 'none') {
+      hairBlock(g, 9, hy - 1, 14, 4); R(g, 8, hy + 1, 2, 7, hair); R(g, 22, hy + 1, 2, 7, hairD);
+      [10, 11, 13, 14, 17, 18, 20].forEach((x, i) => R(g, x, hy + 3, 1, 1 + (i % 3 === 0 ? 1 : 0), hair));
+      if (hs === 'spiky') { [[10, 2], [13, 3], [16, 3], [19, 2]].forEach(([x, h]) => R(g, x, hy - 1 - h, 2, h, hair)); }
+      if (hs === 'long') { R(g, 8, hy + 7, 2, 8, hair); R(g, 22, hy + 7, 2, 8, hairD); }
+    }
+    if (o.race === 'beast') { [[9, 0], [19, 0]].forEach(([x]) => { R(g, x, hy - 4, 4, 3, hair); R(g, x + 1, hy - 6, 2, 2, hair); P(g, x + 1, hy - 3, '#f0a0a8'); P(g, x + 2, hy - 3, '#f0a0a8'); }); }
+    if (o.race === 'demon') { [[10, -1], [21, 1]].forEach(([x, s]) => { R(g, x, hy - 2, 2, 2, '#3b2d4a'); R(g, x - s, hy - 4, 2, 2, '#3b2d4a'); R(g, x - 2 * s, hy - 6, 1, 2, '#5a4870'); }); }
+    if (o.race === 'dwarf' && o.beard !== false) { R(g, 10, hy + 9, 12, 5, hair); R(g, 11, hy + 14, 10, 2, hair); R(g, 13, hy + 16, 6, 1, hairD); R(g, 12, hy + 8, 3, 1, hairD); R(g, 17, hy + 8, 3, 1, hairD); }
+    // 帽子、兜帽、頭盔
+    if (o.hat === 'wizard') { R(g, 6, hy + 1, 20, 2, m); R(g, 6, hy + 2, 20, 1, mD); for (let i = 0; i < 9; i++) R(g, 10 + i * 0.4 + (i > 6 ? 1 : 0), hy - 1 - i, 12 - i * 1.2, 1, i % 4 === 0 ? mL : m); R(g, 9, hy, 14, 1, trim); }
+    if (o.hat === 'hood') { R(g, 8, hy - 1, 16, 4, m); R(g, 8, hy + 1, 2, 9, m); R(g, 22, hy + 1, 2, 9, mD); R(g, 9, hy - 1, 14, 1, mL); }
+    if (o.hat === 'helm') { R(g, 9, hy - 1, 14, 5, C.stone[2]); R(g, 9, hy - 1, 14, 1, C.stone[3]); R(g, 8, hy + 2, 2, 6, C.stone[1]); R(g, 22, hy + 2, 2, 6, C.stone[1]); R(g, 15, hy - 3, 2, 2, C.roofRed[2]); }
+    if (o.hat === 'merchant') { R(g, 5, hy + 1, 22, 2, '#7a5a3a'); R(g, 9, hy - 4, 14, 5, '#94704a'); R(g, 9, hy - 1, 14, 1, '#c0484a'); }
+    if (o.scarf) { R(g, 10, hy + 9, 12, 3, o.scarf); R(g, 10, hy + 9, 12, 1, shade(o.scarf, 1.25)); }
+    // 武器
+    const wp = o.weapon;
+    if (wp === 'sword') { R(g, 4, ty - 4, 2, 11, C.stone[3]); R(g, 5, ty - 4, 1, 11, C.stone[2]); R(g, 2, ty + 7, 6, 1, trim); R(g, 4, ty + 8, 2, 2, C.wood[1]); }
+    if (wp === 'staff') { R(g, 25, ty - 9, 1, 29 - ty + 9, C.wood[2]); disc(g, 25, ty - 10, 2, o.orb || '#6fd0ff'); P(g, 24, ty - 11, '#ffffff'); }
+    if (wp === 'holy') { R(g, 25, ty - 8, 1, 29 - ty + 8, trim); R(g, 23, ty - 10, 5, 1, trim); R(g, 25, ty - 12, 1, 5, trim); }
+    if (wp === 'dagger') { R(g, 23, ty + 6, 1, 5, C.stone[3]); R(g, 22, ty + 6, 3, 1, trim); }
+    if (wp === 'spear') { R(g, 25, 0, 1, 30, C.wood[2]); R(g, 24, 0, 3, 3, C.stone[3]); P(g, 25, 0, '#ffffff'); }
+    if (wp === 'hammer') { R(g, 24, ty + 2, 1, 9, C.wood[2]); R(g, 22, ty + 1, 5, 3, C.stone[1]); }
+    if (wp === 'club') { R(g, 24, ty + 1, 2, 9, C.wood[2]); R(g, 23, ty - 1, 4, 4, C.wood[3]); }
+    if (o.pack) { R(g, 6, ty, 3, 8, '#94704a'); R(g, 23, ty, 3, 8, '#7a5a3a'); }
+  }
+
+  function drawSide(g) { // 面向左
+    if (o.race === 'beast') { R(g, 21, ly - 4, 3, 2, hair); R(g, 23, ly - 6, 2, 3, hair); R(g, 24, ly - 8, 2, 3, hairL); }
+    if (o.hairStyle === 'long') { hairBlock(g, 16, hy + 2, 8, ty - hy + 6); }
+    if (o.cls === 'archer' && o.weapon !== 'bow') { for (let i = 0; i < 14; i++) P(g, 22 + Math.round(Math.sin(i / 13 * Math.PI) * 2), ty - 4 + i, C.wood[2]); }
+    // 後腳、前腳
+    if (!robe) {
+      R(g, 17, ly, 3, 29 - ly, shade(pants, 0.7)); R(g, 17, 28, 4, 2, shade(boots, 0.8));
+      R(g, 12, ly, 3, 29 - ly, pants); R(g, 11, 28, 4, 2, boots);
+    }
+    // 後手臂
+    R(g, 19, ty + 1, 2, 6, mD);
+    // 身體
+    if (robe) {
+      for (let y = ty; y < 29; y++) { const s = Math.floor((y - ty) / 4); R(g, 12 - s, y, 9 + s * 2, 1, m); R(g, 18 + s, y, 3, 1, mD); }
+      R(g, 13, ty + 1, 1, 29 - ty - 1, trim); R(g, 11, 29, 4, 1, boots);
+    } else {
+      R(g, 12, ty, 8, ly - ty, m); R(g, 18, ty, 2, ly - ty, mD); R(g, 12, ty, 8, 1, mL); R(g, 12, ly - 2, 8, 1, trim);
+    }
+    if (o.apron) { R(g, 11, ty + 2, 4, ly - ty, '#7a5a3a'); }
+    if (armor) { R(g, 14, ty - 1, 6, 4, C.stone[2]); R(g, 14, ty - 1, 6, 1, C.stone[3]); R(g, 11, ty + 2, 2, 4, C.stone[3]); }
+    // 頭
+    R(g, 10, hy + 1, 12, 10, sk); R(g, 11, hy, 10, 12, sk); R(g, 11, hy + 11, 9, 1, skD); P(g, 9, hy + 7, sk);
+    if (dir !== 'down') {
+      R(g, 12, hy + 5, 2, 3, '#2a1e30'); P(g, 12, hy + 5, '#ffffff'); if (o.eye) P(g, 13, hy + 7, o.eye);
+      P(g, 11, hy + 9, skD);
+    }
+    if (o.race === 'goblin') { for (let i = 0; i < 6; i++) R(g, 21 + i, hy + 3 + (i >> 1), 1, 3 - (i >> 1), skD); }
+    // 頭髮（蓋住後腦）
+    if (o.hairStyle !== 'none') {
+      hairBlock(g, 10, hy - 1, 13, 4); R(g, 16, hy + 1, 7, 8, hair); R(g, 21, hy + 1, 2, 8, hairD);
+      R(g, 10, hy + 3, 2, 2, hair);
+      if (o.hairStyle === 'spiky') { [[12, 2], [15, 3], [18, 3], [21, 2]].forEach(([x, h]) => R(g, x, hy - 1 - h, 2, h, hair)); R(g, 23, hy + 1, 2, 2, hair); }
+      if (o.hairStyle === 'long') { R(g, 17, hy + 8, 6, 8, hair); }
+    }
+    if (o.race === 'elf') { [[19, 5], [20, 4], [21, 3], [22, 2], [20, 5]].forEach(([x, y]) => P(g, x, hy + y, sk)); }
+    if (o.race === 'beast') { R(g, 15, hy - 4, 4, 3, hair); R(g, 16, hy - 6, 2, 2, hair); P(g, 16, hy - 3, '#f0a0a8'); }
+    if (o.race === 'demon') { R(g, 15, hy - 2, 2, 2, '#3b2d4a'); R(g, 17, hy - 4, 2, 2, '#3b2d4a'); R(g, 19, hy - 5, 2, 1, '#5a4870'); }
+    if (o.race === 'dwarf' && o.beard !== false) { R(g, 9, hy + 8, 8, 6, hair); R(g, 10, hy + 14, 6, 2, hair); R(g, 9, hy + 8, 4, 1, hairD); }
+    if (o.hat === 'wizard') { R(g, 7, hy + 1, 18, 2, m); R(g, 7, hy + 2, 18, 1, mD); for (let i = 0; i < 9; i++) R(g, 11 + i * 0.9, hy - 1 - i, 11 - i * 1.1, 1, i % 4 === 0 ? mL : m); R(g, 10, hy, 13, 1, trim); }
+    if (o.hat === 'hood') { R(g, 11, hy - 1, 13, 4, m); R(g, 18, hy + 1, 6, 10, m); R(g, 22, hy + 1, 2, 10, mD); }
+    if (o.hat === 'helm') { R(g, 10, hy - 1, 13, 5, C.stone[2]); R(g, 10, hy - 1, 13, 1, C.stone[3]); R(g, 17, hy + 2, 6, 6, C.stone[1]); }
+    if (o.scarf) { R(g, 10, hy + 8, 10, 3, o.scarf); R(g, 18, hy + 9, 5, 2, shade(o.scarf, 0.8)); }
+    // 前手臂、武器（往前伸）
+    const wp = o.weapon;
+    if (o.shield) { R(g, 8, ty + 1, 6, 9, C.roofBlue[2]); R(g, 8, ty + 1, 6, 1, C.roofBlue[3]); R(g, 10, ty + 3, 2, 4, C.glow[1]); }
+    R(g, 13, ty + 1, 3, 5, robe ? m : mL); R(g, 11, ty + 5, 3, 2, sk);
+    if (wp === 'sword') { for (let i = 0; i < 10; i++) { P(g, 10 - i * 0.6, ty + 4 - i, C.stone[3]); P(g, 11 - i * 0.6, ty + 4 - i, C.stone[2]); } R(g, 9, ty + 5, 4, 1, trim); }
+    if (wp === 'staff' || wp === 'holy') { R(g, 10, ty - 8, 1, 29 - ty + 8, wp === 'holy' ? trim : C.wood[2]); if (wp === 'staff') { disc(g, 10, ty - 9, 2, o.orb || '#6fd0ff'); P(g, 9, ty - 10, '#ffffff'); } else { R(g, 8, ty - 9, 5, 1, trim); R(g, 10, ty - 11, 1, 4, trim); } }
+    if (wp === 'dagger') { R(g, 6, ty + 5, 5, 1, C.stone[3]); R(g, 10, ty + 4, 1, 3, trim); }
+    if (wp === 'bow') { for (let i = 0; i < 16; i++) P(g, 9 - Math.round(Math.sin(i / 15 * Math.PI) * 4), ty - 5 + i, C.wood[2]); R(g, 9, ty - 5, 1, 16, '#e8e0c8'); }
+    if (wp === 'spear') { R(g, 2, ty + 4, 14, 1, C.wood[2]); R(g, 0, ty + 3, 3, 3, C.stone[3]); }
+    if (wp === 'club') { for (let i = 0; i < 8; i++) R(g, 10 - i * 0.5, ty + 4 - i, 2, 1, C.wood[2]); R(g, 5, ty - 6, 4, 4, C.wood[3]); }
+    if (wp === 'hammer') { R(g, 10, ty - 2, 1, 8, C.wood[2]); R(g, 8, ty - 4, 5, 3, C.stone[1]); }
+  }
+}
+
+// ---------- 角色資料 ----------
+const CAST = {
+  allen: { name: '艾倫', race: 'human', cls: 'warrior', hair: '#2a2530', hairStyle: 'spiky', main: '#3f6fb5', armor: true, weapon: 'sword', shield: true, pants: '#3b3550', eye: '#4a6fd0' },
+  lia:   { name: '莉雅', race: 'elf', cls: 'mage', hair: '#c8e0b0', hairStyle: 'long', main: '#6a4a9a', robe: true, hat: 'wizard', weapon: 'staff', trim: '#e8c860', eye: '#3fa070' },
+  bro:   { name: '布洛', race: 'dwarf', cls: 'priest', hair: '#b85a2a', hairStyle: 'short', main: '#ece6d6', robe: true, weapon: 'holy', trim: '#d8a830' },
+  fei:   { name: '菲', race: 'beast', cls: 'rogue', hair: '#e88a3a', hairStyle: 'short', main: '#3f6a48', hat: null, scarf: '#2f4a38', weapon: 'dagger', pants: '#3a3a3a', eye: '#d8b020' },
+  zar:   { name: '薩爾', race: 'demon', cls: 'archer', hair: '#e8e8f0', hairStyle: 'long', main: '#5a2a3a', weapon: 'bow', pants: '#2a2030', eye: '#d03040' },
+  smith: { name: '葛倫', race: 'dwarf', cls: 'smith', hair: '#8a8a90', hairStyle: 'short', main: '#8a5a3a', apron: true, weapon: 'hammer' },
+  guard: { name: '衛兵', race: 'human', cls: 'guard', hair: '#5a3a20', hairStyle: 'short', main: '#a43e34', armor: true, hat: 'helm', weapon: 'spear' },
+  merch: { name: '旅商', race: 'human', cls: 'merchant', hair: '#6a4a30', hairStyle: 'short', main: '#c88a3a', hat: 'merchant', pack: true },
+  elfw:  { name: '路人', race: 'elf', cls: 'villager', hair: '#f0d070', hairStyle: 'long', main: '#4a8a9a', robe: true, trim: '#e8e0c8' },
+  kid:   { name: '孩子', race: 'beast', cls: 'villager', hair: '#6a5040', hairStyle: 'short', main: '#c8a050', pants: '#5a4a3a' },
+  gob:   { name: '哥布林', race: 'goblin', cls: 'monster', hair: '#3a2a20', hairStyle: 'none', main: '#7a5a3a', weapon: 'club', pants: '#5a4030', eye: '#ffd040' },
+};
+
+// ---------- 怪物 ----------
+function makeSlime(col, el) {
+  const d = shade(col, 0.7), l = shade(col, 1.3);
+  return sprite(32, 32, g => {
+    const rows = [[18, 6], [17, 9], [16, 11], [15, 12], [14, 13], [13, 13], [12, 14], [11, 14], [10, 14], [9, 13], [8, 13]];
+    // 用寬度表畫出水滴形
+    for (let y = 9; y <= 29; y++) {
+      const t = (y - 9) / 20, hw = Math.round(3 + Math.sin(Math.min(1, t * 1.25) * Math.PI / 2) * 11);
+      R(g, 16 - hw, y, hw * 2, 1, col); R(g, 16 + hw - 4, y, 4, 1, d);
+    }
+    R(g, 11, 29, 10, 1, d); R(g, 13, 7, 6, 2, col); R(g, 15, 5, 3, 2, col);
+    R(g, 8, 15, 3, 4, l); R(g, 9, 13, 2, 2, '#ffffff');
+    R(g, 12, 18, 2, 4, '#1b1424'); R(g, 19, 18, 2, 4, '#1b1424'); P(g, 12, 18, '#ffffff'); P(g, 19, 18, '#ffffff');
+    R(g, 15, 24, 3, 1, d);
+  });
+}
+function makeWolf() {
+  const f = '#7d7f8f', d = '#5a5c6c', l = '#a6a8b8';
+  return sprite(48, 32, g => {
+    // 尾巴
+    for (let i = 0; i < 8; i++) R(g, 2 + i, 12 + (i < 4 ? 4 - i : 0), 2, 3, i < 3 ? l : f);
+    // 後腳
+    R(g, 10, 22, 3, 8, d); R(g, 32, 22, 3, 8, d);
+    // 身體
+    ellipse(g, 21, 18, 12, 6, f); R(g, 12, 21, 22, 2, d); R(g, 14, 12, 16, 2, l);
+    R(g, 14, 22, 3, 8, f); R(g, 28, 22, 3, 8, f); R(g, 13, 29, 4, 1, d); R(g, 27, 29, 4, 1, d);
+    // 頭
+    ellipse(g, 36, 13, 6, 5, f); R(g, 40, 13, 7, 4, f); R(g, 40, 16, 6, 1, d); P(g, 46, 13, '#1b1424');
+    R(g, 32, 5, 3, 4, f); R(g, 36, 4, 3, 5, f); P(g, 33, 7, '#f0a0a8'); P(g, 37, 6, '#f0a0a8');
+    R(g, 38, 11, 2, 2, '#ffd040'); P(g, 39, 11, '#1b1424');
+    // 角
+    R(g, 35, 1, 1, 4, '#e8e0c8'); P(g, 34, 0, '#e8e0c8');
+    R(g, 41, 17, 1, 2, '#ffffff'); R(g, 44, 17, 1, 2, '#ffffff');
+  });
+}
+
+// ============================================================
+// 地圖元件
+// ============================================================
+function grassTile(g, x0, y0, r, night) {
+  R(g, x0, y0, T, T, C.grass[1]);
+  for (let i = 0; i < 40; i++) P(g, x0 + r() * T, y0 + r() * T, C.grass[0]);
+  for (let i = 0; i < 18; i++) P(g, x0 + r() * T, y0 + r() * T, C.grass[2]);
+  for (let i = 0; i < 3; i++) { const x = x0 + 2 + (r() * 27 | 0), y = y0 + 2 + (r() * 27 | 0);
+    P(g, x, y, C.grass[3]); P(g, x + 2, y, C.grass[3]); P(g, x + 1, y + 1, C.grass[3]); P(g, x, y - 1, C.grass[2]); P(g, x + 2, y - 1, C.grass[2]); }
+  if (r() < 0.35) { const x = x0 + 3 + (r() * 25 | 0), y = y0 + 3 + (r() * 25 | 0), col = ['#f4f0e0', '#ffd75a', '#f08aa0', '#9ad0ff'][r() * 4 | 0];
+    P(g, x, y, col); P(g, x - 1, y, col); P(g, x + 1, y, col); P(g, x, y - 1, col); P(g, x, y + 1, col); P(g, x, y, '#ffe080'); }
+}
+function dirtTile(g, x0, y0, r) {
+  R(g, x0, y0, T, T, C.dirt[1]);
+  for (let i = 0; i < 30; i++) P(g, x0 + r() * T, y0 + r() * T, C.dirt[0]);
+  for (let i = 0; i < 14; i++) P(g, x0 + r() * T, y0 + r() * T, C.dirt[2]);
+  for (let i = 0; i < 2; i++) { const x = x0 + (r() * 29 | 0), y = y0 + (r() * 30 | 0); R(g, x, y, 2, 1, C.stone[2]); R(g, x, y + 1, 2, 1, C.dirt[3]); }
+}
+function waterTile(g, x0, y0, r) {
+  R(g, x0, y0, T, T, C.water[1]);
+  for (let i = 0; i < 4; i++) { const x = x0 + (r() * 26 | 0), y = y0 + (r() * 30 | 0); R(g, x, y, 4 + (r() * 3 | 0), 1, C.water[2]); }
+  for (let i = 0; i < 4; i++) { const x = x0 + (r() * 26 | 0), y = y0 + (r() * 30 | 0); R(g, x, y, 5, 1, C.water[0]); }
+}
+// 草地邊緣「長進」泥土／水裡，讓接縫不死板
+function edges(g, map) {
+  const at = (x, y) => (map[y] && map[y][x]) || 'g';
+  for (let y = 0; y < map.length; y++) for (let x = 0; x < map[0].length; x++) {
+    const t = at(x, y); if (t === 'g') continue;
+    const r = rng(x * 131 + y * 71 + 7), x0 = x * T, y0 = y * T;
+    const lip = t === 'w' ? [C.water[3], C.grass[3]] : [C.grass[1], C.grass[0]];
+    const sides = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+    sides.forEach(([dx, dy]) => {
+      if (at(x + dx, y + dy) !== 'g') return;
+      for (let i = 0; i < T; i++) {
+        const depth = 1 + (r() * 3 | 0);
+        for (let k = 0; k < depth; k++) {
+          const col = k === depth - 1 ? lip[1] : (t === 'w' ? C.grass[1] : lip[0]);
+          let px, py;
+          if (dy === -1) { px = x0 + i; py = y0 + k; } if (dy === 1) { px = x0 + i; py = y0 + T - 1 - k; }
+          if (dx === -1) { px = x0 + k; py = y0 + i; } if (dx === 1) { px = x0 + T - 1 - k; py = y0 + i; }
+          P(g, px, py, col);
+        }
+        if (t === 'w') { let px, py; const k = depth;
+          if (dy === -1) { px = x0 + i; py = y0 + k; } if (dy === 1) { px = x0 + i; py = y0 + T - 1 - k; }
+          if (dx === -1) { px = x0 + k; py = y0 + i; } if (dx === 1) { px = x0 + T - 1 - k; py = y0 + i; }
+          if (i % 3) P(g, px, py, C.water[3]); }
+      }
+    });
+  }
+}
+function makeTree(seed) {
+  const r = rng(seed);
+  return sprite(36, 52, g => {
+    R(g, 15, 34, 6, 16, C.wood[1]); R(g, 18, 34, 3, 16, C.wood[0]); R(g, 13, 48, 3, 2, C.wood[1]); R(g, 20, 48, 3, 2, C.wood[0]);
+    const blobs = [[18, 11, 10], [10, 21, 9], [26, 21, 9], [18, 25, 10], [18, 18, 11]];
+    blobs.forEach(([x, y, rr]) => disc(g, x, y, rr, C.leaf[0]));
+    blobs.forEach(([x, y, rr]) => disc(g, x - 1, y - 2, rr - 2, C.leaf[1]));
+    blobs.forEach(([x, y, rr]) => disc(g, x - 3, y - 4, rr - 5, C.leaf[2]));
+    for (let i = 0; i < 10; i++) P(g, 6 + r() * 24, 6 + r() * 20, C.leaf[3]);
+    if (seed % 3 === 0) { [[10, 18], [24, 14], [16, 27]].forEach(([x, y]) => { R(g, x, y, 2, 2, '#d04040'); P(g, x, y, '#ff9080'); }); }
+  });
+}
+function makeBush() {
+  return sprite(26, 18, g => { [[7, 10, 6], [18, 10, 6], [13, 7, 6]].forEach(([x, y, r]) => disc(g, x, y, r, C.leaf[1]));
+    [[6, 8, 3], [12, 5, 3], [17, 8, 3]].forEach(([x, y, r]) => disc(g, x, y, r, C.leaf[2])); R(g, 3, 15, 20, 2, C.leaf[0]); });
+}
+function makeHouse(wTiles, roof, night, opt = {}) {
+  const w = wTiles * T, h = 4 * T, rf = roof;
+  return sprite(w + 8, h + 8, g => {
+    const ox = 4, oy = 6;
+    // 牆
+    const wx = ox + 6, ww = w - 12, wy = oy + 62, wh = h - 62;
+    R(g, wx, wy, ww, wh, C.plaster[1]); R(g, wx, wy, ww, 2, C.plaster[0]);
+    R(g, wx, wy + wh - 5, ww, 5, C.stone[1]); for (let x = wx; x < wx + ww; x += 7) R(g, x, wy + wh - 5, 1, 5, C.stone[0]); R(g, wx, wy + wh - 5, ww, 1, C.stone[2]);
+    [wx, wx + ww - 4].forEach(x => R(g, x, wy, 4, wh - 5, C.wood[1]));
+    R(g, wx, wy + 2, ww, 3, C.wood[1]); R(g, wx, wy + 2, ww, 1, C.wood[2]);
+    // 門
+    const dx = ox + (w / 2 | 0) - 10, dh = 30;
+    R(g, dx - 2, wy + wh - dh - 7, 24, dh + 2, C.wood[1]);
+    R(g, dx, wy + wh - dh - 5, 20, dh, C.wood[2]); for (let x = dx + 4; x < dx + 20; x += 5) R(g, x, wy + wh - dh - 5, 1, dh, C.wood[1]);
+    P(g, dx + 15, wy + wh - 20, C.glow[1]);
+    if (night) R(g, dx + 2, wy + wh - dh - 3, 16, 3, C.glow[0]);
+    // 窗戶
+    const wins = []; for (let x = wx + 12; x < wx + ww - 20; x += 32) if (Math.abs(x + 9 - (dx + 10)) > 22) wins.push(x);
+    wins.forEach(x => { const y = wy + 14; R(g, x - 2, y - 2, 22, 20, C.wood[1]);
+      R(g, x, y, 18, 16, night ? C.glow[1] : C.glass[1]); R(g, x, y, 18, 6, night ? C.glow[2] : C.glass[2]);
+      R(g, x + 8, y, 2, 16, C.wood[1]); R(g, x, y + 7, 18, 2, C.wood[1]); R(g, x - 3, y + 16, 24, 3, C.wood[2]);
+      if (opt.flowers) { [2, 7, 13, 17].forEach((fx, i) => P(g, x + fx, y + 15, ['#f08aa0', '#ffd75a', '#f4f0e0', '#f08aa0'][i])); } });
+    // 屋頂
+    const ry = oy, rh = 66;
+    for (let y = 0; y < rh; y++) {
+      const inset = Math.max(0, 8 - y);
+      const row = Math.floor(y / 7), col = y % 7 === 6 ? rf[0] : (y < 8 ? rf[2] : rf[1]);
+      R(g, ox + inset, ry + y, w - inset * 2, 1, col);
+      if (y % 7 !== 6) for (let x = ox + inset + (row % 2) * 6; x < ox + w - inset; x += 12) P(g, x, ry + y, rf[0]);
+    }
+    for (let y = 8; y < rh - 4; y += 7) R(g, ox + 2, ry + y + 1, w - 4, 1, rf[3]);
+    R(g, ox, ry + rh - 3, w, 3, rf[0]);
+    R(g, ox + 8, ry, w - 16, 2, rf[3]);
+    // 煙囪
+    if (opt.chimney) { const cx = ox + w - 40; R(g, cx, ry - 6, 12, 22, C.stone[1]); R(g, cx, ry - 6, 12, 3, C.stone[2]); R(g, cx + 9, ry - 3, 3, 19, C.stone[0]); }
+    // 招牌
+    if (opt.sign) { const sx = dx + 26, sy = wy + 8; R(g, sx, sy - 4, 1, 4, C.wood[0]); R(g, sx + 15, sy - 4, 1, 4, C.wood[0]); R(g, sx - 2, sy - 5, 20, 1, C.wood[0]);
+      R(g, sx - 2, sy, 20, 14, C.wood[2]); R(g, sx - 2, sy, 20, 1, C.wood[3]);
+      if (opt.sign === 'mug') { R(g, sx + 4, sy + 3, 7, 8, C.glow[1]); R(g, sx + 4, sy + 3, 7, 2, '#ffffff'); R(g, sx + 11, sy + 5, 2, 4, C.glow[0]); }
+      if (opt.sign === 'anvil') { R(g, sx + 2, sy + 4, 12, 3, C.stone[0]); R(g, sx + 5, sy + 7, 6, 4, C.stone[0]); R(g, sx + 1, sy + 4, 2, 2, C.stone[0]); } }
+  });
+}
+function makeWell() {
+  return sprite(34, 44, g => {
+    R(g, 5, 4, 2, 24, C.wood[1]); R(g, 27, 4, 2, 24, C.wood[1]);
+    for (let y = 0; y < 8; y++) R(g, 1 + Math.abs(y - 0) * 0, y, 32, 1, y % 3 === 2 ? C.roofRed[0] : C.roofRed[1]); R(g, 1, 0, 32, 1, C.roofRed[3]);
+    R(g, 8, 12, 18, 1, C.wood[2]); R(g, 16, 12, 1, 6, '#c8b890'); R(g, 14, 18, 5, 4, C.wood[2]);
+    ellipse(g, 17, 30, 14, 5, C.stone[1]); ellipse(g, 17, 29, 11, 3, '#1d3050'); R(g, 3, 30, 29, 10, C.stone[1]);
+    for (let x = 3; x < 32; x += 6) R(g, x, 30, 1, 10, C.stone[0]); R(g, 3, 35, 29, 1, C.stone[0]); R(g, 22, 30, 10, 10, C.stone[0]);
+  });
+}
+function makeWagon() {
+  return sprite(70, 52, g => {
+    R(g, 4, 30, 58, 10, C.wood[2]); R(g, 4, 30, 58, 2, C.wood[3]); R(g, 4, 38, 58, 2, C.wood[0]);
+    for (let x = 10; x < 60; x += 10) R(g, x, 32, 1, 6, C.wood[1]);
+    for (let y = 0; y < 24; y++) { const inset = Math.round(5 - Math.sin(y / 23 * Math.PI / 2) * 5) * 0 + (y < 6 ? 6 - y : 0);
+      R(g, 6 + inset, 6 + y, 54 - inset * 2, 1, y < 4 ? '#f5efe0' : '#e8dcc0'); }
+    for (let x = 14; x < 56; x += 10) R(g, x, 8, 2, 22, '#c9b994');
+    R(g, 58, 10, 2, 20, '#c9b994');
+    [[16, 42], [50, 42]].forEach(([x, y]) => { disc(g, x, y, 8, C.wood[0]); disc(g, x, y, 6, C.wood[2]); disc(g, x, y, 2, C.wood[0]);
+      R(g, x - 6, y, 13, 1, C.wood[1]); R(g, x, y - 6, 1, 13, C.wood[1]); });
+    R(g, 62, 34, 8, 2, C.wood[1]);
+    R(g, 20, 22, 10, 8, '#94704a'); R(g, 20, 22, 10, 1, '#b88a5a'); R(g, 34, 24, 8, 6, '#c88a3a'); R(g, 34, 24, 8, 1, '#e0a050');
+  });
+}
+function makeLamp(night) {
+  return sprite(12, 44, g => { R(g, 5, 10, 2, 32, '#2a2a36'); R(g, 3, 41, 6, 2, '#2a2a36'); R(g, 2, 2, 8, 9, '#2a2a36');
+    R(g, 3, 4, 6, 6, night ? C.glow[2] : C.glass[1]); R(g, 1, 1, 10, 2, '#3a3a48'); R(g, 5, 0, 2, 1, '#3a3a48'); });
+}
+function makeFence(n) {
+  return sprite(n * T, 20, g => { for (let i = 0; i <= n * 2; i++) { const x = i * 16; R(g, x, 2, 3, 17, C.wood[2]); R(g, x, 2, 3, 1, C.wood[3]); }
+    R(g, 0, 6, n * T, 2, C.wood[2]); R(g, 0, 13, n * T, 2, C.wood[1]); });
+}
+function makeAnvil() {
+  return sprite(34, 24, g => { R(g, 4, 6, 18, 5, '#45465a'); R(g, 0, 6, 5, 3, '#45465a'); R(g, 4, 6, 18, 1, '#6a6c80'); R(g, 9, 11, 8, 5, '#3a3b4c'); R(g, 6, 16, 14, 3, '#45465a');
+    R(g, 24, 4, 9, 18, C.wood[2]); R(g, 24, 4, 9, 2, C.wood[3]); R(g, 24, 10, 9, 1, C.wood[0]); R(g, 24, 16, 9, 1, C.wood[0]); });
+}
+
+// ============================================================
+// 村莊場景
+// ============================================================
+const VMAP = [
+  'ggggggppgggggww',
+  'ggggggppggggwww',
+  'ggggggppgggggww',
+  'ggggggppggggggw',
+  'ppppppppppppppp',
+  'ggggggppggggggg',
+  'ggggggppggggggg',
+  'ggggggppggggggg',
+  'ggggggppggggggg',
+];
+function drawVillage(night) {
+  const [c, g] = canvas(W, H);
+  VMAP.forEach((row, y) => [...row].forEach((t, x) => {
+    const r = rng(x * 97 + y * 389 + 1);
+    if (t === 'g') grassTile(g, x * T, y * T, r); else if (t === 'p') dirtTile(g, x * T, y * T, r); else waterTile(g, x * T, y * T, r);
+  }));
+  edges(g, VMAP);
+  // 物件（依 y 排序畫，越下面越前面）
+  const objs = [];
+  const add = (img, x, y, base, sh) => objs.push({ img, x, y, base: base ?? y + img.height, sh });
+  add(makeHouse(5, C.roofRed, night, { sign: 'mug', chimney: true, flowers: true }), -4, -6);
+  add(makeHouse(4, C.roofBlue, night, { sign: 'anvil', chimney: true }), 9 * T - 4, -6);
+  add(makeAnvil(), 12 * T + 18, 3 * T + 6, null, true);
+  add(makeWell(), 9 * T + 4, 5 * T + 6, null, true);
+  add(makeWagon(), 1 * T - 6, 5 * T + 12, null, true);
+  add(makeLamp(night), 5 * T + 10, 2 * T + 22, null, true);
+  add(makeLamp(night), 8 * T + 10, 4 * T + 22, null, true);
+  add(makeFence(3), 11 * T + 4, 5 * T + 26);
+  add(makeTree(3), 13 * T, 4 * T + 34, null, true);
+  add(makeTree(7), 14 * T + 8, 6 * T - 4, null, true);
+  add(makeTree(12), -14, 6 * T + 20, null, true);
+  add(makeBush(), 4 * T + 4, 6 * T + 26);
+  add(makeBush(), 12 * T + 10, 6 * T + 30);
+  add(makeBush(), 5 * T + 4, 3 * T + 14);
+  // 人
+  const ppl = [
+    [CAST.allen, 'right', 8 * T - 6, 4 * T - 6],
+    [CAST.smith, 'left', 9 * T + 6, 4 * T - 6],
+    [CAST.elfw, 'down', 3 * T + 2, 4 * T],
+    [CAST.kid, 'down', 10 * T + 22, 6 * T + 8],
+    [CAST.merch, 'down', 3 * T + 14, 5 * T + 14],
+    [CAST.guard, night ? 'left' : 'down', 13 * T, 4 * T + 2],
+  ];
+  if (night) ppl.splice(1, 4, [CAST.guard, 'right', 5 * T - 4, 4 * T + 4]);
+  if (night) ppl[0] = [CAST.allen, 'down', 7 * T - 10, 5 * T + 6];
+  ppl.forEach(([o, d, x, y]) => add(makeChar(o, d), x, y, null, true));
+  objs.sort((a, b) => a.base - b.base);
+  objs.forEach(o => { if (o.sh) shadow(g, o.x + o.img.width / 2, o.y + o.img.height - 2, Math.min(14, o.img.width / 2.6), 3); g.drawImage(o.img, o.x, o.y); });
+  if (night) nightPass(g, [
+    [5 * T + 16, 2 * T + 30, 46], [8 * T + 16, 4 * T + 30, 46],
+    [27, 86, 28], [123, 86, 28], [80, 108, 24], [315, 86, 28], [379, 86, 28],
+  ]);
+  // UI
+  hud(g, night);
+  if (!night) dialog(g);
+  else {
+    panel(g, 112, 204, 256, 30);
+    text(g, '酒館裡有人在談論失蹤的獵人……', 126, 213, C.text);
+  }
+  return c;
+}
+
+// 夜晚：整體壓暗偏藍，燈附近分三階亮起（不做平滑漸層，保持像素感）
+function nightPass(g, lights) {
+  const d = g.getImageData(0, 0, W, H), a = d.data;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let L = 0;
+    for (const [lx, ly, lr] of lights) { const dd = Math.hypot(x - lx, (y - ly) * 1.2) / lr; if (dd < 1) L = Math.max(L, 1 - dd); }
+    const dither = ((x + y) & 1) ? 0.06 : 0;
+    const lv = L + dither > 0.66 ? 1 : L + dither > 0.4 ? 0.66 : L + dither > 0.16 ? 0.33 : 0;
+    const i = (y * W + x) * 4;
+    const nr = a[i] * 0.32 + 8, ng = a[i + 1] * 0.38 + 12, nb = a[i + 2] * 0.55 + 38;
+    const wr = Math.min(255, a[i] * 1.05 + 20), wg = Math.min(255, a[i + 1] * 0.95 + 8), wb = a[i + 2] * 0.7;
+    a[i] = nr + (wr - nr) * lv; a[i + 1] = ng + (wg - ng) * lv; a[i + 2] = nb + (wb - nb) * lv;
+  }
+  g.putImageData(d, 0, 0);
+}
+
+function hud(g, night) {
+  // 左上：地點與通緝度
+  panel(g, 4, 4, 128, 36);
+  text(g, '邊境村 艾爾菲', 12, 9, C.text);
+  text(g, '通緝度', 12, 23, C.textDim);
+  for (let i = 0; i < 5; i++) { const on = night && i < 1; const x = 52 + i * 12, y = 25;
+    R(g, x + 3, y, 3, 9, on ? C.red : '#3a3e60'); R(g, x, y + 3, 9, 3, on ? C.red : '#3a3e60'); R(g, x + 1, y + 1, 7, 7, on ? C.red : '#3a3e60'); R(g, x + 3, y + 3, 3, 3, on ? '#ffb0a0' : '#2a2e50'); }
+  // 右上：時鐘
+  panel(g, 334, 4, 142, 36);
+  const cx = 354, cy = 22;
+  disc(g, cx, cy, 12, C.outline); disc(g, cx, cy, 11, night ? '#1a2550' : '#7fc0ee');
+  for (let y = 0; y <= 11; y++) for (let x = -11; x <= 11; x++) if (x * x + y * y <= 121 + 9) P(g, cx + x, cy + y, night ? '#2a2030' : '#4b8434');
+  if (night) { disc(g, cx + 4, cy - 5, 4, '#f5efe0'); disc(g, cx + 6, cy - 6, 3, '#1a2550'); P(g, cx - 6, cy - 4, '#ffffff'); P(g, cx - 2, cy - 8, '#ffffff'); }
+  else { disc(g, cx - 3, cy - 5, 4, '#ffd75a'); P(g, cx - 4, cy - 6, '#fff3c4'); }
+  text(g, '春 第12日（土曜）', 372, 9, C.text);
+  text(g, night ? '21:40  夜' : '14:20  午後', 372, 23, night ? '#9ab0ff' : C.gold);
+}
+
+function portrait(o) { // 把 32×32 的頭部放大當頭像
+  const s = makeChar(o, 'down');
+  const [c, g] = canvas(48, 48); R(g, 0, 0, 48, 48, '#3a4270'); R(g, 0, 24, 48, 24, '#323a66');
+  const sy = RACE[o.race].short ? 4 : 0;
+  g.drawImage(s, 4, sy, 24, 24, 0, 2, 48, 48); return c;
+}
+function dialog(g) {
+  panel(g, 6, 200, 468, 68);
+  const pc = portrait(CAST.smith);
+  R(g, 13, 207, 52, 52, C.win.border); R(g, 14, 208, 50, 50, C.outline); g.drawImage(pc, 15, 209);
+  text(g, '鐵匠 葛倫', 74, 207, C.gold);
+  text(g, '矮人', 134, 207, C.textDim);
+  text(g, '好感', 400, 207, C.textDim);
+  for (let i = 0; i < 5; i++) heart(g, 426 + i * 9, 209, i < 3);
+  text(g, '喲，轉生來的小子。北邊的地下城最近不太平靜，', 74, 224, C.text);
+  text(g, '冒險者公會那邊也死了兩個人。要不要先打把像樣的劍？', 74, 240, C.text);
+  R(g, 458, 256, 5, 1, C.text); R(g, 459, 257, 3, 1, C.text); P(g, 460, 258, C.text);
+}
+function heart(g, x, y, on) { const col = on ? '#ff6b8a' : '#3a3e60';
+  R(g, x, y + 1, 3, 3, col); R(g, x + 4, y + 1, 3, 3, col); R(g, x + 1, y, 2, 1, col); R(g, x + 4, y, 2, 1, col); R(g, x + 1, y + 4, 5, 1, col); R(g, x + 2, y + 5, 3, 1, col); P(g, x + 3, y + 6, col); if (on) P(g, x + 1, y + 1, '#ffd0dc'); }
+
+// ============================================================
+// 戰鬥場景（側面視角）
+// ============================================================
+function drawBattle() {
+  const [c, g] = canvas(W, H), r = rng(42);
+  // 天空
+  const sky = ['#9fd4f0', '#86c4ea', '#6fb2e0', '#5a9fd4'];
+  for (let y = 0; y < 100; y++) { const b = Math.min(3, Math.floor((100 - y) / 25)); const col = sky[3 - b];
+    R(g, 0, y, W, 1, col); if (y % 25 < 3 && b < 3) for (let x = (y & 1); x < W; x += 2) P(g, x, y, sky[3 - b - 1] || col); }
+  // 雲
+  [[60, 22], [300, 14], [400, 40]].forEach(([x, y]) => { [[0, 4, 7], [9, 0, 9], [20, 4, 7]].forEach(([dx, dy, rr]) => disc(g, x + dx, y + dy, rr, '#f5f8ff')); R(g, x - 6, y + 8, 34, 4, '#dde8f5'); });
+  // 遠山
+  let hgt = 70;
+  for (let x = 0; x < W; x++) { hgt += (r() - 0.5) * 3 + Math.sin(x / 40) * 0.6; hgt = Math.max(55, Math.min(85, hgt));
+    R(g, x, hgt, 1, 110 - hgt, '#7e9cc0'); R(g, x, hgt, 1, 2, '#a5bdd8'); }
+  // 樹林
+  for (let x = -10; x < W + 10; x += 13) { const y = 100 + (r() * 8 | 0), rr = 10 + (r() * 5 | 0);
+    disc(g, x, y, rr, C.leaf[0]); disc(g, x - 2, y - 3, rr - 4, C.leaf[1]); }
+  R(g, 0, 108, W, 12, C.leaf[0]);
+  // 地面
+  for (let y = 118; y < H; y++) { const band = ((y - 118) / 22) | 0; R(g, 0, y, W, 1, band % 2 ? C.grass[1] : C.grass[0]); }
+  for (let i = 0; i < 400; i++) P(g, r() * W, 120 + r() * 150, r() < 0.5 ? C.grass[2] : C.grass[3]);
+  ellipse(g, 240, 160, 200, 30, C.dirt[1]); ellipse(g, 240, 162, 180, 24, C.dirt[2]);
+  for (let i = 0; i < 120; i++) P(g, 60 + r() * 360, 140 + r() * 40, C.dirt[0]);
+  [[40, 140], [430, 175], [120, 190]].forEach(([x, y]) => { ellipse(g, x, y, 7, 4, C.stone[1]); ellipse(g, x - 1, y - 1, 5, 2, C.stone[2]); });
+
+  // 敵人（左，面向右）
+  const ens = [
+    [makeWolf(), 46, 112, 48],
+    [flip(makeChar(CAST.gob, 'left')), 120, 100, 32],
+    [makeSlime('#58b848'), 70, 150, 32],
+    [makeSlime('#4a8ae0'), 140, 142, 32],
+  ];
+  ens.forEach(([img, x, y]) => { shadow(g, x + img.width / 2, y + img.height - 2, 12, 3); g.drawImage(img, x, y); });
+  // 屬性標記
+  elemTag(g, 151, 132, '水', '#4a8ae0');
+  // 隊伍（右，面向左）
+  const party = [
+    [CAST.allen, 330, 96], [CAST.fei, 352, 124], [CAST.lia, 388, 100], [CAST.bro, 408, 132],
+  ];
+  party.forEach(([o, x, y]) => { const s = makeChar(o, 'left'); shadow(g, x + 16, y + 30, 11, 3); g.drawImage(s, x, y); });
+  // 嘲諷光環
+  for (let a = 0; a < 40; a++) { const ang = a / 40 * Math.PI * 2; if (a % 2) continue; P(g, 346 + Math.cos(ang) * 16, 126 + Math.sin(ang) * 4, '#ff7050'); }
+  // 斬擊特效與傷害
+  for (let i = 0; i < 14; i++) { P(g, 124 + i, 100 + i, '#ffffff'); P(g, 125 + i, 100 + i, '#fff3c4'); P(g, 122 + i, 102 + i, '#ffd27a'); }
+  bigDigits(g, '184', 118, 78, C.gold);
+  text(g, '爆擊！', 124, 68, C.red, { outline: C.outline });
+
+  // 上方：訊息與行動順序
+  panel(g, 4, 4, 236, 24);
+  text(g, '艾倫 的攻擊！哥布林 受到 184 點傷害', 12, 10, C.text);
+  panel(g, 246, 4, 230, 24);
+  text(g, '順序', 254, 10, C.textDim);
+  const order = [CAST.lia, CAST.gob, CAST.fei, 'slime', CAST.bro, 'wolf'];
+  order.forEach((o, i) => { const x = 284 + i * 30, y = 8;
+    R(g, x - 1, y - 1, 18, 18, i === 0 ? C.gold : C.win.border2); R(g, x, y, 16, 16, '#323a66');
+    if (o === 'slime') g.drawImage(makeSlime('#58b848'), 6, 8, 20, 20, x, y, 16, 16);
+    else if (o === 'wolf') g.drawImage(makeWolf(), 30, 0, 18, 18, x - 1, y - 1, 18, 18);
+    else { const s = makeChar(o, 'down'), sy = RACE[o.race].short ? 6 : 1; g.drawImage(s, 8, sy, 16, 16, x, y, 16, 16); } });
+
+  // 下方：指令與隊伍狀態
+  panel(g, 4, 194, 92, 74);
+  ['攻擊', '技能', '道具', '防禦', '逃跑'].forEach((s, i) => text(g, s, 30, 201 + i * 13, i === 1 ? C.gold : C.text));
+  R(g, 14, 216, 2, 7, C.text); R(g, 16, 217, 2, 5, C.text); R(g, 18, 218, 2, 3, C.text);
+  panel(g, 98, 194, 378, 74);
+  const st = [
+    ['艾倫', '戰士', 412, 520, 38, 60, ['taunt']],
+    ['菲', '盜賊', 186, 340, 52, 80, ['poison']],
+    ['莉雅', '法師', 228, 260, 96, 180, []],
+    ['布洛', '神官', 301, 330, 140, 150, []],
+  ];
+  st.forEach(([n, job, hp, mhp, mp, mmp, fx], i) => { const y = 201 + i * 16, cur = i === 2;
+    if (cur) { R(g, 104, y - 2, 366, 15, '#3a4680'); }
+    text(g, n, 108, y, cur ? C.gold : C.text); text(g, job, 146, y, C.textDim);
+    text(g, 'HP', 184, y, C.textDim); bar(g, 202, y + 4, 70, hp / mhp, hp / mhp < 0.6 ? '#e8b040' : '#5cc85c', hp / mhp < 0.6 ? '#b88020' : '#3f9a3f');
+    text(g, `${hp}/${mhp}`, 276, y, C.text);
+    text(g, 'MP', 344, y, C.textDim); bar(g, 362, y + 4, 50, mp / mmp, '#4c9be8', '#3070b8'); text(g, `${mp}`, 416, y, C.text);
+    fx.forEach((f, k) => statusIcon(g, 444 + k * 12, y + 1, f)); });
+  return c;
+}
+function elemTag(g, x, y, ch, col) { R(g, x - 1, y - 1, 14, 14, C.outline); R(g, x, y, 12, 12, col); text(g, ch, x, y, '#ffffff'); }
+function statusIcon(g, x, y, k) {
+  R(g, x - 1, y - 1, 12, 12, C.outline);
+  if (k === 'taunt') { R(g, x, y, 10, 10, '#a83a30'); R(g, x + 2, y + 2, 6, 6, '#ff7050'); R(g, x + 4, y + 1, 2, 8, '#ffd0a0'); }
+  if (k === 'poison') { R(g, x, y, 10, 10, '#4a2a6a'); disc(g, x + 5, y + 6, 2, '#b060e0'); R(g, x + 4, y + 2, 2, 2, '#b060e0'); }
+}
+
+// ============================================================
+// 角色表
+// ============================================================
+function drawSheet() {
+  const [c, g] = canvas(W, H);
+  R(g, 0, 0, W, H, '#262b4a'); for (let y = 0; y < H; y += 8) R(g, 0, y, W, 1, '#2a3050');
+  text(g, '種族 × 職業（32×32，放大 2 倍）', 10, 6, C.gold);
+  const heroes = [CAST.allen, CAST.lia, CAST.bro, CAST.fei, CAST.zar];
+  const label = [['艾倫', '人類 戰士'], ['莉雅', '精靈 法師'], ['布洛', '矮人 神官'], ['菲', '獸人 盜賊'], ['薩爾', '魔族 弓手']];
+  heroes.forEach((o, i) => {
+    const x = 12 + i * 94;
+    R(g, x, 22, 88, 156, '#1d2340'); R(g, x, 22, 88, 1, '#3a4270');
+    const f = makeChar(o, 'down'), s = makeChar(o, 'left');
+    g.drawImage(f, 0, 0, 32, 32, x + 12, 24, 64, 64);
+    g.drawImage(s, 0, 0, 32, 32, x + 12, 88, 64, 64);
+    text(g, label[i][0], x + 6, 150, C.text); text(g, label[i][1], x + 6, 163, C.textDim);
+  });
+  text(g, '地圖上的 NPC 與怪物（原尺寸）', 10, 182, C.gold);
+  const row = [
+    [makeChar(CAST.smith, 'down'), '鐵匠'], [makeChar(CAST.guard, 'down'), '衛兵'], [makeChar(CAST.merch, 'down'), '旅商'],
+    [makeChar(CAST.elfw, 'down'), '村民'], [makeChar(CAST.kid, 'down'), '孩子'],
+    [makeSlime('#58b848'), '史萊姆'], [makeSlime('#4a8ae0'), '水史萊姆'], [makeChar(CAST.gob, 'down'), '哥布林'], [makeWolf(), '角狼'],
+  ];
+  let x = 12;
+  row.forEach(([img, n]) => { R(g, x, 196, img.width + 12, 40, '#1d2340'); g.drawImage(img, x + 6, 200 + (32 - img.height)); text(g, n, x + 2, 242, C.textDim); x += img.width + 18; });
+  return c;
+}
+
+// ---------- 輸出 ----------
+function up(c) { const [o, g] = canvas(c.width * SCALE, c.height * SCALE); g.drawImage(c, 0, 0, o.width, o.height); return o; }
+window.renderAll = () => {
+  const res = {
+    '1-village-day': up(drawVillage(false)),
+    '2-village-night': up(drawVillage(true)),
+    '3-battle': up(drawBattle()),
+    '4-characters': up(drawSheet()),
+  };
+  const out = document.getElementById('out');
+  const titles = { '1-village-day': '村莊（白天）', '2-village-night': '村莊（夜晚）', '3-battle': '戰鬥（側面視角）', '4-characters': '角色表' };
+  Object.entries(res).forEach(([k, c]) => { const h = document.createElement('h2'); h.textContent = titles[k]; out.append(h, c); });
+  return Object.fromEntries(Object.entries(res).map(([k, c]) => [k, c.toDataURL('image/png')]));
+};
+document.fonts.load(FONT).then(() => { if (!window.__noAuto) window.renderAll(); });
+</script>
+</body>
+</html>
