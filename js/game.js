@@ -15,6 +15,7 @@ const FILES = {
   grassDirt: 'assets/tiles/grass-dirt.png', dirtPath: 'assets/tiles/dirt-path.png', pond: 'assets/tiles/pond.png',
   allen: 'assets/chars/allen-walk.png', chief: 'assets/chars/chief-walk.png', smith: 'assets/chars/smith-walk.png',
   tavernkeeper: 'assets/chars/tavernkeeper-walk.png', priest: 'assets/chars/priest-walk.png', guard: 'assets/chars/guard-walk.png',
+  merchant: 'assets/chars/merchant-walk.png', foxgirl: 'assets/chars/foxgirl-walk.png', granny: 'assets/chars/granny-walk.png',
   allen_b: 'assets/chars/allen-battle.png',
 };
 for (const m of ['slime', 'goblin', 'hornwolf']) FILES['mon_' + m] = `assets/monsters/${m}.png`;
