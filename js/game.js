@@ -497,6 +497,7 @@ function sfx(name) {
 addEventListener('keydown', e => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (B.on) { e.preventDefault(); if (!e.repeat || k.startsWith('Arrow')) battleKey(k); return; }
+  if (S.choice && S.choice.codebox) return;   // 存檔碼的文字框：讓鍵盤正常打字、貼上
   if (S.choice) { e.preventDefault(); if (!e.repeat || k.startsWith('Arrow')) choiceKey(k); return; }
   if (S.busy) return;
   if ([' ', 'Enter', 'e', 'z'].includes(k)) { e.preventDefault(); if (!e.repeat) interact(); return; }

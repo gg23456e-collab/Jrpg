@@ -79,7 +79,7 @@ async function churchMenu(obj) {
   const elvin = S.npcs.find(n => n.id === 'elvin');
   await say(null, obj.text);
   while (true) {
-    const i = await choose('教會', ['休息（回復 HP、MP）', '存檔', '離開']);
+    const i = await choose('教會', ['休息（回復 HP、MP）', '存檔', '存檔碼（匯出／匯入）', '離開']);
     if (i === 0) {
       for (const m of S.party) { const st = heroStats(m); m.hp = st.hp; m.mp = st.mp; }
       sfx('heal');
@@ -93,6 +93,17 @@ async function churchMenu(obj) {
       }
       if (writeSave(slot + 1)) { sfx('levelup'); await say(null, [`已經存在「存檔 ${slot + 1}」。`, '願光指引你的旅途。']); }
       else await say(null, ['存檔失敗了……（瀏覽器可能關閉了儲存功能，例如無痕模式）']);
+    } else if (i === 2) {
+      const j = await choose('存檔碼', ['匯出存檔碼', '匯入存檔碼']);
+      if (j === 0) await exportCode();
+      if (j === 1) {
+        const d = await importCode(); if (!d) continue;
+        const slot = await choose('匯入的存檔要放在哪一格？', [1, 2, 3].map(slotLabel));
+        if (slot < 0) continue;
+        if (readSave(slot + 1) && await choose(`存檔 ${slot + 1} 已經有資料了，要覆蓋嗎？`, ['覆蓋', '取消']) !== 0) continue;
+        try { localStorage.setItem(saveKey(slot + 1), JSON.stringify(d)); await say(null, [`匯入完成，放在「存檔 ${slot + 1}」。`, '（要讀取的話：重新整理網頁，在標題畫面選「繼續」）']); }
+        catch (e) { await say(null, ['存檔失敗了……']); }
+      }
     } else return;
   }
 }
@@ -101,11 +112,13 @@ async function churchMenu(obj) {
 async function titleStart() {
   initAudio();
   let load = null;
-  if (hasAnySave()) {
-    $('btn-start').classList.add('hidden');
-    while (true) {
-      const i = await choose(null, ['繼續（讀取存檔）', '新的遊戲'], false);
-      if (i === 1) break;
+  $('btn-start').classList.add('hidden');
+  while (true) {
+    const has = hasAnySave();
+    const i = await choose(null, [{ label: '繼續（讀取存檔）', disabled: !has }, '新的遊戲', '輸入存檔碼'], false);
+    if (i === 1) break;
+    if (i === 2) { const d = await importCode(); if (d) { load = d; break; } continue; }
+    {
       const slot = await choose('讀取哪一個存檔？', [1, 2, 3].map(n => ({ ...slotLabel(n), disabled: !readSave(n) })));
       if (slot >= 0) { load = readSave(slot + 1); break; }
     }
@@ -120,4 +133,63 @@ async function titleStart() {
   startMusic(S.map.music);
   if (Q.get('map')) return;
   setTimeout(() => openDialog(null, ['……', '（好亮。這裡是……哪裡？）', '（記得最後看到的是卡車的大燈……然後——）', '（總之，先四處看看吧。）']), 400);
+}
+
+// ---------- 存檔碼：把存檔變成一段文字，可以貼到別的裝置，或自己留著備份 ----------
+function encodeSave(d) {
+  const bytes = new TextEncoder().encode(JSON.stringify(d));
+  let bin = ''; for (const b of bytes) bin += String.fromCharCode(b);
+  return 'JRPG1:' + btoa(bin);
+}
+function decodeSave(code) {
+  try {
+    code = code.trim().replace(/\s+/g, '');
+    if (!code.startsWith('JRPG1:')) return null;
+    const bin = atob(code.slice(6)), bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+    const d = JSON.parse(new TextDecoder().decode(bytes));
+    return d && d.v && d.party && MAPS[d.mapId] ? d : null;
+  } catch (e) { return null; }
+}
+// 顯示文字框：mode = 'export'（顯示存檔碼）或 'import'（貼上存檔碼），回傳貼上的文字（取消 = null）
+function codeBox(mode, text = '') {
+  return new Promise(done => {
+    const el = $('codebox'), ta = $('code-text');
+    $('code-title').textContent = mode === 'export' ? '存檔碼（複製起來，貼到別的裝置就能接著玩）' : '把存檔碼貼在這裡';
+    ta.value = text; ta.readOnly = mode === 'export';
+    $('code-copy').classList.toggle('hidden', mode !== 'export');
+    $('code-dl').classList.toggle('hidden', mode !== 'export');
+    $('code-ok').textContent = mode === 'export' ? '關閉' : '讀取';
+    $('code-cancel').classList.toggle('hidden', mode === 'export');
+    $('code-msg').textContent = '';
+    S.choice = { items: [], codebox: true };   // 擋住其他按鍵
+    el.classList.remove('hidden');
+    if (mode === 'import') setTimeout(() => ta.focus(), 50);
+    const close = v => { el.classList.add('hidden'); S.choice = null; done(v); };
+    $('code-ok').onclick = () => { sfx('ok'); close(mode === 'export' ? '' : ta.value); };
+    $('code-cancel').onclick = () => { sfx('back'); close(null); };
+    $('code-copy').onclick = async () => {
+      try { await navigator.clipboard.writeText(ta.value); $('code-msg').textContent = '已經複製了！'; }
+      catch (e) { ta.select(); $('code-msg').textContent = '請長按或按 Ctrl+C 手動複製'; }
+    };
+    $('code-dl').onclick = () => {
+      const a = document.createElement('a'), d = new Date();
+      a.href = URL.createObjectURL(new Blob([ta.value], { type: 'text/plain' }));
+      a.download = `jrpg-存檔-${d.getMonth() + 1}${String(d.getDate()).padStart(2, '0')}.txt`; a.click();
+      $('code-msg').textContent = '已經下載了';
+    };
+  });
+}
+async function exportCode() {
+  const slot = await choose('要匯出哪一格？', [{ label: '目前的進度', sub: '（現在這一刻）' }, ...[1, 2, 3].map(n => ({ ...slotLabel(n), disabled: !readSave(n) }))]);
+  if (slot < 0) return;
+  await codeBox('export', encodeSave(slot === 0 ? makeSave() : readSave(slot)));
+}
+async function importCode() {
+  while (true) {
+    const text = await codeBox('import');
+    if (text === null) return null;
+    const d = decodeSave(text);
+    if (d) return d;
+    await say(null, ['這段存檔碼讀不出來……', '請確認有沒有完整複製（開頭是「JRPG1:」）。']);
+  }
 }
