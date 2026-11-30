@@ -5,4 +5,4 @@
 - 企劃書：[DESIGN.md](DESIGN.md)
 - 畫風範例：[concept/](concept/)
 
-目前進度：決定畫風中。
+目前進度：畫風已選定，測試中。
