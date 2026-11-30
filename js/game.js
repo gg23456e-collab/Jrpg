@@ -377,9 +377,9 @@ function hud() {
 // ---------- 音樂 ----------
 const AUDIO = { ctx: null, gain: null, src: null, on: true, buffers: {}, name: null };
 // 戰鬥曲有前奏：播完前奏後在 loopStart～loopEnd 之間循環
-const LOOPS = { battle: [12.72, 63.2459] };
-// 每首曲子的音量和高音（野外曲的銅管、鼓比較刺耳，把音量降低、高音削掉一點）
-const MIX = { village: { vol: 1 }, field: { vol: 0.62, shelf: -7 }, battle: { vol: 0.8, shelf: -3 }, victory: { vol: 0.8 } };
+const LOOPS = { battle: [12.72, 63.2459], field: [22.66, 62.64857] };
+// 每首曲子的音量和高音（shelf：削掉刺耳的高音，單位 dB）
+const MIX = { village: { vol: 1 }, field: { vol: 1.1 }, battle: { vol: 0.8, shelf: -3 }, victory: { vol: 0.8 } };
 const MUSIC_VOL = 0.42, SFX_VOL = 0.55;
 async function loadMusic(name) {
   if (name in AUDIO.buffers) return AUDIO.buffers[name];
