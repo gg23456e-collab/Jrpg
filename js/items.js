@@ -42,6 +42,8 @@ const ITEMS = {
   potion: { name: '回復藥水', type: 'use', price: 40, heal: 90, target: 'ally', desc: '回復 90 HP' },
   carrot: { name: '紅蘿蔔', type: 'use', cat: '食材', price: 5, heal: 15, target: 'ally', desc: '羅莎婆婆種的。回復 15 HP' },
   stew: { name: '醉月亭燉肉', type: 'use', price: 28, heal: 60, mpHeal: 5, target: 'ally', desc: '回復 60 HP、5 MP' },
+  antidote: { name: '解毒藥', type: 'use', price: 15, cure: ['poison'], target: 'ally', desc: '解除中毒' },
+  panacea: { name: '萬能藥', type: 'use', price: 90, cure: 'all', heal: 20, target: 'ally', desc: '解除所有負面狀態，回復 20 HP' },
   cider: { name: '蘋果汁', type: 'use', price: 20, mpHeal: 15, target: 'ally', desc: '用村裡的蘋果榨的。回復 15 MP' },
   // ---- 卷軸（一次性的魔法，誰都能用，不花 MP）----
   // pow：卷軸本身的威力（相當於魔攻）；實際威力 ＝ pow×70% ＋ 使用者魔攻×30%，再乘魔法親和度
@@ -117,6 +119,10 @@ const DROPS = {
     loot: [[['silverring', 'oldcoin', 'feather', 'crackedgem'], 0.10]],
     common: [['goblinear', 0.45], ['ironscrap', 0.4], ['rag', 0.4], ['bone', 0.3]],
   },
+  goldslime: {
+    rare: [['slimecore', 1]],
+    loot: [[['oldcoin', 'glassbead', 'crackedgem'], 0.6]],
+  },
   hornwolf: {
     rare: [['horn', 0.05], ['wolfeye', 0.05]],
     common: [['pelt', 0.5], ['meat', 0.4], ['fang', 0.35], ['claw', 0.3]],
@@ -132,7 +138,7 @@ const SHOPS = {
     sells: ['club', 'shortsword', 'ironsword', 'dagger', 'staff', 'buckler', 'ironshield', 'leathercap', 'wizardhat', 'leatherarmor', 'chainmail', 'robe', 'boots'],
     buys: ['金屬', '骨牙', '裝備'], funds: [500, 100], services: ['repair', 'salvage'],
   },
-  church: { npc: 'elvin', name: '教會', hours: [6, 21], sells: ['herb', 'potion', 'curescroll'] },
+  church: { npc: 'elvin', name: '教會', hours: [6, 21], sells: ['herb', 'potion', 'antidote', 'curescroll'] },
   rosa: { npc: 'rosa', name: '羅莎的蔬果攤', hours: [10, 16], sells: ['carrot', 'herb'], buys: ['食材', '液體', '黏液'], funds: [200, 50] },
   tavern: { npc: 'martha', name: '酒館「醉月亭」', hours: [7, 23], sells: ['stew', 'cider'] },
   marco: { npc: 'marco', name: '馬可的篷車', hours: [7, 19], sells: [], marco: true, funds: [1000, 200] },
@@ -142,7 +148,7 @@ const SELL_RATE = 0.4, MARCO_RATE = 0.45, MARCO_RARE_RATE = 0.6, HOT_RATE = 1.3;
 const MARCO_CYCLE = 10, MARCO_STAY = 5;
 // 馬可每次帶來的貨（隨機挑幾樣，數量有限）
 const MARCO_POOL = [
-  ['potion', 4], ['curescroll', 2], ['firescroll', 2], ['thunderscroll', 1], ['silverore', 3], ['firecrystal', 1],
+  ['potion', 4], ['panacea', 2], ['antidote', 4], ['curescroll', 2], ['firescroll', 2], ['thunderscroll', 1], ['silverore', 3], ['firecrystal', 1],
   ['bag60', 1], ['luckycharm', 1], ['dagger', 1, 2], ['leatherarmor', 1, 2], ['staff', 1, 2],   // 第三個數字：品級（精良）
 ];
 // 以物易物（give：要給的、get：換到的；choose：可以自己選一樣）
@@ -156,6 +162,7 @@ const MARCO_TRADES = [
   { give: [['wolfeye', 1]], choose: [['silverore', 2], ['curescroll', 2], ['potion', 3]] },
 ];
 const MARCO_INFO = [
+  ['草原上偶爾會有金色的史萊姆。', '那傢伙很硬，一般的攻擊只能打一點點，但爆擊和魔法有用。', '跑得很快，要趁牠逃走前解決喔。', { lore: 'goldslime' }],
   ['角狼只在晚上出現。', '牠們的角帶著雷的魔力，是很值錢的稀有素材。'],
   ['哥布林偶爾會掉能用的裝備。', '破掉的別急著丟，拿去給葛倫修，說不定會修出好東西。'],
   ['史萊姆很怕火。', '沒有法師的話，帶幾張火球卷軸就輕鬆多了。'],
@@ -168,8 +175,9 @@ const MARCO_INFO = [
 const ICON_SHEETS = {
   a: ['gel', 'water', 'ore', 'slimecore', 'ironscrap', 'rag', 'bone', 'charm', 'pelt', 'fang', 'claw', 'meat', 'horn', 'wolfeye', 'silverore', 'firecrystal'],
   b: ['herb', 'potion', 'carrot', 'stew', 'cider', 'curescroll', 'firescroll', 'thunderscroll', 'rustycoin', 'glassbead', 'pebble', 'silverring', 'oldcoin', 'feather', 'crackedgem', 'goblinear'],
+  d: ['antidote', 'panacea'],
   c: ['club', 'shortsword', 'ironsword', 'dagger', 'staff', 'buckler', 'leathercap', 'leatherarmor', 'robe', 'boots', 'luckycharm', 'bag60', 'bag80', 'ironshield', 'chainmail', 'wizardhat'],
 };
-const ICON_READY = ['a', 'b', 'c'];   // 已經有圖的那幾張
+const ICON_READY = ['a', 'b', 'c', 'd'];   // 已經有圖的那幾張
 const ICON_OF = {};
 for (const k in ICON_SHEETS) ICON_SHEETS[k].forEach((id, i) => ICON_OF[id] = [k, i]);

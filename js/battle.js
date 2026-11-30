@@ -26,17 +26,19 @@ function newHero(id, lv = 1) {
 function startBattle(list) {
   const B_ = B;
   B_.on = true; B_.over = false; B_.turn = 0; B_.popups = []; B_.parts = []; B_.projs = []; B_.bolts = []; B_.flashScreen = 0; B_.slashes = []; B_.quake = 0; B_.freeze = 0; B_.hurtFlash = 0; B_.msgText = ''; B_.target = null;
-  B_.enemies = list.map((id, i) => {
-    const d = ENEMIES[id];
-    return { side: 'enemy', id, def: d, name: d.name, hp: d.hp, maxhp: d.hp, st: { ...d, dr: 0, crit: 0.05, critDmg: 1.5 },
-      img: IMG['mon_' + d.img], fw: d.fw, fh: d.fh, alive: true, alpha: 1, ox: -260, oy: 0, pose: 'idle', flash: 0, shake: 0, phase: Math.random() * 2 };
-  });
-  // 同名的怪加上 A、B、C
-  const cnt = {}; for (const e of B_.enemies) cnt[e.id] = (cnt[e.id] || 0) + 1;
-  const seen = {}; for (const e of B_.enemies) if (cnt[e.id] > 1) e.name += 'ＡＢＣＤ'[seen[e.id] = (seen[e.id] || 0) + 1, seen[e.id] - 1];
+  // 偶爾史萊姆會換成金色史萊姆
+  list = list.map(id => id === 'slime' && Math.random() < GOLDSLIME_RATE ? 'goldslime' : id);
+  B_.enemies = list.map(id => makeEnemy(id, -260));
+  nameEnemies();
   B_.party = S.party.map(m => ({ side: 'party', m, name: HEROES[m.id].name, get hp() { return m.hp; }, set hp(v) { m.hp = v; },
-    st: heroStats(m), alive: m.hp > 0, alpha: 1, ox: 160, oy: 0, fw: 30, fh: 46, pose: m.hp > 0 ? 'idle' : 'ko', flash: 0, shake: 0, phase: 0, buffs: {} }));
-  for (const p of B_.party) p.maxhp = p.st.hp;
+    st: heroStats(m), alive: m.hp > 0, alpha: 1, ox: 160, oy: 0, fw: 30, fh: 46, pose: m.hp > 0 ? 'idle' : 'ko', flash: 0, shake: 0, phase: 0, sts: {}, cool: {} }));
+  for (const p of B_.party) {
+    p.maxhp = p.st.hp;
+    if (p.m.poison && p.alive) { p.sts.poison = { pow: p.m.poison.pow, turns: 3, src: p.m.poison.src }; }   // 帶進戰鬥的毒
+    delete p.m.poison;
+  }
+  B_.spareExp = 0; B_.events = [];
+  for (const e of B_.enemies) bookSee(e.id);
   B_.bg = null;
   const bgs = (S.map.battleBgs || []).filter(n => IMG['bg_' + n]);
   B_.bgName = B_.forceBg || (bgs.length ? pick(bgs) : null); B_.forceBg = null;   // forceBg：測試用
@@ -49,11 +51,27 @@ function startBattle(list) {
   // 登場：怪物從左邊、隊伍從右邊滑進來
   (async () => {
     await tween(420, k => { for (const e of B_.enemies) e.ox = -260 * (1 - ease(k)); for (const p of B_.party) p.ox = 160 * (1 - ease(k)); });
-    await wait(500); battleLoop();
+    await wait(500);
+    await sparedEvent();
+    battleLoop();
   })();
 }
 
 function msg(t) { B.msgText = t; $('b-msg').textContent = t; }
+// 建立一隻怪物（prefix：個體差異）
+function makeEnemy(id, ox = 0) {
+  const d = ENEMIES[id];
+  const prefix = !d.noPrefix && Math.random() < PREFIX_RATE ? pick(Object.keys(PREFIXES)) : null, P = prefix ? PREFIXES[prefix] : {};
+  const hp = Math.round(d.hp * (P.hp || 1));
+  return { side: 'enemy', id, def: d, prefix, baseName: (prefix ? P.name : '') + d.name, name: '', hp, maxhp: hp, st: { ...d, dr: 0, crit: 0.05, critDmg: 1.5 },
+    img: IMG['mon_' + d.img], fw: d.fw, fh: d.fh, alive: true, alpha: 1, ox, oy: 0, pose: 'idle', flash: 0, shake: 0, phase: Math.random() * 2, sts: {}, cool: {}, scale: 1 };
+}
+// 同名的怪加上 Ａ、Ｂ、Ｃ
+function nameEnemies() {
+  const cnt = {}; for (const e of B.enemies) cnt[e.baseName] = (cnt[e.baseName] || 0) + 1;
+  const seen = {};
+  for (const e of B.enemies) { if (e.named) continue; e.name = e.baseName + (cnt[e.baseName] > 1 ? 'ＡＢＣＤＥＦ'[seen[e.baseName] = (seen[e.baseName] || 0) + 1, seen[e.baseName] - 1] : ''); }
+}
 
 // ---------- 主流程 ----------
 async function battleLoop() {
@@ -65,6 +83,7 @@ async function battleLoop() {
     for (let i = 0; i < alive.length; i++) {
       const p = alive[i];
       p.guard = false;
+      if (hasSt(p, 'sleep')) { orders.push({ actor: p, type: 'sleep' }); continue; }   // 睡著了：不用下指令
       const o = await chooseCommand(p);
       if (o === 'back') { if (i > 0) { orders.pop(); i -= 2; } else i--; continue; }
       orders.push(o);
@@ -79,21 +98,22 @@ async function battleLoop() {
       if (await tryEscape(esc.actor)) return endBattle('escape');
       acts.splice(acts.indexOf(esc), 1);
     }
-    for (const a of acts) { a.r = a.actor.st.spd + Math.random() * 0.9; if (a.type === 'guard') a.r += 1000; }
+    for (const a of acts) { a.r = eff(a.actor).spd + Math.random() * 0.9; if (a.type === 'guard') a.r += 1000; if (a.actor.downed) { a.r -= 1000; a.actor.downed = false; } }
     acts.sort((a, b) => b.r - a.r);
     // 防禦在回合一開始就生效
     for (const a of acts) if (a.type === 'guard') a.actor.guard = true;
     // 3. 依序行動
     for (const a of acts) {
       if (!a.actor.alive) continue;
-      await doAction(a);
+      if (a.type === 'guard' || await canAct(a.actor)) await doAction(a);
       renderParty();
-      if (B.enemies.every(e => !e.alive)) return endBattle('win');
+      if (await onlyBeggars() || B.enemies.every(e => !e.alive)) return endBattle('win');
       if (B.party.every(p => !p.alive)) return endBattle('lose');
     }
-    // 回合結束：持續效果倒數
-    for (const p of B.party) for (const k in p.buffs) if (--p.buffs[k].turns <= 0) delete p.buffs[k];
-    renderParty();
+    // 回合結束：中毒扣血、狀態倒數
+    await tickStatuses();
+    if (B.enemies.every(e => !e.alive)) return endBattle('win');
+    if (B.party.every(p => !p.alive)) return endBattle('lose');
   }
 }
 
@@ -109,12 +129,13 @@ function chooseCommand(p) {
         { label: '技能', pick: skills },
         { label: '防禦', hint: '這回合受到的傷害減少 50%', pick: () => done({ actor: p, type: 'guard' }) },
         { label: '道具', pick: items },
+        { label: '查看', hint: '看大家身上的狀態（不花回合）', pick: () => inspect(main) },
         { label: '逃跑', pick: () => done({ actor: p, type: 'escape' }) },
       ], () => done('back'));
     };
     const skills = () => {
       msg('選擇技能');
-      menu('技能', sk.map(s => ({ label: s.name, sub: `MP ${s.mp}`, hint: s.desc, disabled: p.m.mp < s.mp,
+      menu('技能', sk.map(s => ({ label: s.name, sub: hasSt(p, 'silence') && s.mp > 0 ? '沉默' : `MP ${s.mp}`, hint: s.desc, disabled: p.m.mp < s.mp || hasSt(p, 'silence') && s.mp > 0,
         pick: () => s.target === 'enemy' ? pickEnemy(t => done({ actor: p, type: 'skill', skill: s, target: t }), skills)
           : s.target === 'ally' ? pickAlly(t => done({ actor: p, type: 'skill', skill: s, target: t }), skills)
           : done({ actor: p, type: 'skill', skill: s, target: s.target === 'self' ? p : null }) })), main);
@@ -132,26 +153,52 @@ function chooseCommand(p) {
     main();
   });
 }
+// 敵人的 HP：認識的怪（打倒 8 次）顯示數字，不認識的只顯示血條
+function enemyHpText(e) {
+  if (knows(e.id) && !e.def.boss) return `${e.hp}/${e.maxhp}`;
+  const n = Math.ceil(e.hp / e.maxhp * 5);
+  return '▰'.repeat(n) + '▱'.repeat(5 - n);
+}
 function pickEnemy(ok, back) {
   const list = B.enemies.filter(e => e.alive);
   msg('選擇目標');
   B.pickFrom = list;
-  menu('目標', list.map(e => ({ label: e.name, sub: `${Math.ceil(e.hp / e.maxhp * 100)}%`, focus: () => B.target = e,
-    pick: () => { B.target = null; B.pickFrom = null; ok(e); } })), () => { B.target = null; B.pickFrom = null; back(); });
+  menu('目標', list.map(e => ({ label: e.name, sub: enemyHpText(e), focus: () => B.target = e,
+    pick: () => { B.target = null; B.pickFrom = null; ok(e); } })), () => { B.target = null; B.pickFrom = null; back(); }, { cols: 1 });
 }
 function pickAlly(ok, back) {
   const list = B.party;
   if (list.length === 1) return ok(list[0]);
   msg('對誰使用？');
   menu('對象', list.map(p => ({ label: p.name, sub: `${p.hp}/${p.maxhp}`, focus: () => B.target = p,
-    pick: () => { B.target = null; ok(p); } })), () => { B.target = null; back(); });
+    pick: () => { B.target = null; ok(p); } })), () => { B.target = null; back(); }, { cols: 1 });
 }
+// 查看：看任何人身上的狀態（不花回合）
+function inspect(back) {
+  const list = [...B.party, ...B.enemies.filter(e => e.alive)];
+  msg('要看誰？');
+  menu('查看', list.map(u => ({ label: u.name, sub: u.side === 'enemy' ? enemyHpText(u) : `${u.hp}/${u.maxhp}`, focus: () => { B.target = u; showInfo(u); },
+    pick: () => { B.target = u; showInfo(u); } })), () => { B.target = null; hideInfo(); back(); }, { cols: 1 });
+}
+function showInfo(u) {
+  const el = $('b-info'), lines = statusLines(u).map(x => x.html);
+  if (u.charging) lines.unshift('<b style="color:#ff9a6a">正在蓄力！</b>　下一次行動會打出強力攻擊');
+  if (u.downed) lines.unshift('<b>被撲倒了</b>　這回合排到最後');
+  if (u.begging) lines.unshift('<b>正在求饒</b>');
+  const traits = u.side === 'enemy' ? Object.keys(TRAITS).filter(k => u.def[k] && knows(u.id)).map(k => `<span class="dim">${TRAITS[k]}</span>`) : [];
+  const hp = u.side === 'enemy' ? enemyHpText(u) : `HP ${u.hp}/${u.maxhp}　MP ${u.m.mp}/${heroStats(u.m).mp}`;
+  el.innerHTML = `<div class="bi-name">${u.name}　<small>${hp}</small></div>${[...lines, ...traits].map(l => `<div>${l}</div>`).join('') || '<div class="dim">沒有任何狀態</div>'}`;
+  el.classList.remove('hidden');
+}
+function hideInfo() { $('b-info').classList.add('hidden'); }
 
 // 通用選單：items = [{label, sub, hint, disabled, pick, focus}]
-function menu(title, items, back) {
+function menu(title, items, back, opt = {}) {
   const el = $('b-menu');
-  B.menu = items ? { items, back, sel: Math.max(0, items.findIndex(i => !i.disabled)) } : null;
+  B.menu = items ? { items, back, sel: Math.max(0, items.findIndex(i => !i.disabled)), cols: opt.cols || 2 } : null;
   el.innerHTML = '';
+  el.classList.toggle('one-col', (opt.cols || 2) === 1);
+  if (title !== '查看') hideInfo();
   if (!items) return;
   el.insertAdjacentHTML('beforeend', `<div class="b-title">${title}${back && !document.body.classList.contains('touch') ? '　<span class="dim">（Esc 返回）</span>' : ''}</div>`);
   items.forEach((it, i) => {
@@ -179,8 +226,9 @@ function battleKey(k) {
   const m = B.menu; if (!m) return;
   const n = m.items.length, step = d => { if (!n) return; let i = m.sel; do { i = (i + d + n) % n; } while (m.items[i].disabled && i !== m.sel); m.sel = i; menuSel(); sfx('cursor'); };
   // 選單排成兩欄：上下一次跳兩格，左右一次一格
-  if (['ArrowUp', 'w'].includes(k)) step(n > 2 ? -2 : -1);
-  else if (['ArrowDown', 's'].includes(k)) step(n > 2 ? 2 : 1);
+  const two = m.cols === 2 && n > 2;
+  if (['ArrowUp', 'w'].includes(k)) step(two ? -2 : -1);
+  else if (['ArrowDown', 's'].includes(k)) step(two ? 2 : 1);
   else if (['ArrowLeft', 'a'].includes(k)) step(-1);
   else if (['ArrowRight', 'd'].includes(k)) step(1);
   else if ([' ', 'Enter', 'z', 'e'].includes(k)) { const it = m.items[m.sel]; if (it && !it.disabled) { sfx('ok'); it.pick(); } }
@@ -202,26 +250,39 @@ function waitConfirm() { return new Promise(r => B.waitKey = r); }
 // ---------- 行動 ----------
 // matk：指定魔攻（卷軸用）；我方的魔法會乘上魔法親和度
 function calcDamage(a, t, power, kind = 'phys', elem = null, matk = null) {
-  let atk = kind === 'phys' ? a.st.atk : (matk ?? a.st.matk);
+  const A = eff(a), D = eff(t);
+  let atk = kind === 'phys' ? A.atk : (matk ?? A.matk);
   if (kind !== 'phys') atk *= a.st.affMul || 1;
-  const def = kind === 'phys' ? t.st.def : t.st.mdef;
+  const def = kind === 'phys' ? D.def : D.mdef;
   let dr = t.st.dr || 0;
   if (t.guard) dr += 0.5;
   dr = Math.min(0.75, dr);                       // 減傷上限 75%
   const el = elem && t.st.elem && t.st.elem[elem] || 1;
-  const crit = Math.random() < a.st.crit;
+  const blind = kind === 'phys' && hasSt(a, 'blind');
+  const crit = !blind && Math.random() < a.st.crit;
   let d = atk * power * 100 / (100 + def) * (1 - dr) * el * (crit ? a.st.critDmg : 1);
+  if (blind) d *= 1 - stPow(a, 'blind');
   d *= 0.92 + Math.random() * 0.16;              // 一點點浮動
+  if (t.def && t.def.hard && kind === 'phys' && !crit) d = 1;   // 很硬：只有爆擊、魔法打得動
   return { dmg: Math.max(1, Math.round(d)), crit, el };
 }
-function tauntOf(p) { return p.st.taunt * (p.buffs.provoke ? 3 : 1) * (p.guard ? 0.8 : 1); }
-function pickTarget() {
-  // 依嘲諷值加權抽選
-  const list = B.party.filter(p => p.alive), sum = list.reduce((s, p) => s + tauntOf(p), 0);
+function tauntOf(p) { return p.st.taunt * (hasSt(p, 'taunt') ? stPow(p, 'taunt') : 1) * (p.guard ? 0.8 : 1); }
+// 敵人選目標：one＝照嘲諷加權　back＝打後排（不受嘲諷）　random＝隨機
+function pickTarget(e, how = 'one') {
+  const list = B.party.filter(p => p.alive);
+  if (e && e.def.hunt && how === 'one') {   // 獵殺本能：優先咬快倒的人
+    const weak = list.filter(p => p.hp < p.maxhp * 0.3).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp);
+    if (weak.length) return weak[0];
+  }
+  if (how === 'random') return pick(list);
+  if (how === 'back' && list.length > 1) { const top = list.reduce((a, b) => tauntOf(a) >= tauntOf(b) ? a : b); return pick(list.filter(p => p !== top)); }
+  const sum = list.reduce((s, p) => s + tauntOf(p), 0);
   let r = Math.random() * sum;
   for (const p of list) if ((r -= tauntOf(p)) <= 0) return p;
   return list[list.length - 1];
 }
+// 被打到：睡著的會醒
+function onHit(t) { if (hasSt(t, 'sleep')) { clearStatus(t, 'sleep'); popup(t.x, t.y - (t.fh || 46) - 14, '醒了！', '#7ab8ff', 0.8); } }
 function popup(x, y, text, color = '#fff', size = 1) { B.popups.push({ x, y, text, color, size, t: 0 }); }
 
 // ---------- 動作與特效 ----------
@@ -275,6 +336,7 @@ async function cast(a, targets, power, elem, label, matk = null) {
     const r = calcDamage(a, t, power, 'magic', elem, matk);
     t.hp = Math.max(0, t.hp - r.dmg);
     hitFx(a, t, r, 'magic', col);
+    onHit(t);
   }
   renderParty();
   await wait(420);
@@ -283,7 +345,7 @@ async function cast(a, targets, power, elem, label, matk = null) {
   await wait(150);
 }
 
-async function strike(a, t, power, kind, label) {
+async function strike(a, t, power, kind, label, status = null) {
   const dir = a.side === 'party' ? -1 : 1;
   msg(label ? `${a.name}的${label}！` : `${a.name}的攻擊！`);
   if (label) { a.flash = 0.7; a.glow = 1; sfx('buff'); await wait(300); }      // 技能：先蓄力
@@ -301,6 +363,8 @@ async function strike(a, t, power, kind, label) {
   const r = calcDamage(a, t, power, kind);
   t.hp = Math.max(0, t.hp - r.dmg);
   hitFx(a, t, r, style);
+  onHit(t);
+  if (status && t.hp > 0) applyStatus(t, status, label ? `${a.name}的${label}` : a.name);
   renderParty();
   await wait(r.crit ? 170 : 90);
   // 目標被擊退
@@ -316,9 +380,13 @@ async function strike(a, t, power, kind, label) {
   else t.pose = t.guard ? 'guard' : 'idle';
 }
 async function knockOut(t) {
-  t.alive = false;
+  t.alive = false; t.sts = {}; t.charging = null; t.downed = false;
   if (t.side === 'enemy') {
+    t.killed = true;
+    bookOf(t.id).kills++;
+    if (t.begging) { S.rep = S.rep || {}; S.rep.ruthless = (S.rep.ruthless || 0) + 1; }
     msg(`打倒了${t.name}！`);
+    if (t.stolen) { S.gold += t.stolen; popup(t.x, t.y - 40, '+' + t.stolen + 'G', '#ffd75a', 0.9); }
     sfx('die');
     for (let i = 0; i < 6; i++) { t.flash = i % 2 ? 0 : 1; await wait(50); }
     // 化成光點消散
@@ -326,6 +394,8 @@ async function knockOut(t) {
     for (let i = 0; i < 26; i++) B.parts.push({ x: t.x + (Math.random() - 0.5) * t.fw * 0.7, y: t.y - Math.random() * h, vx: (Math.random() - 0.5) * 40, vy: -30 - Math.random() * 60, t: 0, life: 0.5 + Math.random() * 0.5, c: ['#fff', '#e8e0ff', '#c8b8ff'][i % 3], s: Math.random() < 0.4 ? 2 : 1, g: -20 });
     await tween(380, k => { t.alpha = 1 - k; t.sink = k * 6; t.flash = 1 - k; });
     t.alpha = 0;
+    if (t.stolen) { msg(`拿回了被偷走的 ${t.stolen} 金幣！`); t.stolen = 0; await wait(500); }
+    await allyReact(t);
   } else {
     sfx('down'); t.pose = 'ko'; msg(`${t.name}倒下了……`); await wait(700);
   }
@@ -334,12 +404,12 @@ async function knockOut(t) {
 
 async function doAction(a) {
   const p = a.actor;
-  if (a.type === 'enemy') {
-    const t = pickTarget();
-    const moves = p.def.moves, sum = moves.reduce((s, m) => s + m.w, 0);
-    let r = Math.random() * sum, mv = moves[0];
-    for (const m of moves) if ((r -= m.w) <= 0) { mv = m; break; }
-    return strike(p, t, mv.power, 'phys', mv.name);
+  if (a.type === 'enemy') return enemyAct(p);
+  if (a.type === 'sleep') return;
+  // 混亂：可能打到隨機的人（包括自己人）
+  if (hasSt(p, 'confuse') && (a.type === 'attack' || a.type === 'skill' && a.skill.target === 'enemy') && Math.random() < stPow(p, 'confuse')) {
+    a.target = pick([...B.party, ...B.enemies].filter(u => u.alive && u !== p));
+    msg(`${p.name}混亂了，搞不清楚方向！`); popup(p.x, p.y - 56, '混亂', STATUS.confuse.col, 0.85); await wait(500);
   }
   if (a.type === 'guard') { p.pose = 'guard'; sfx('guard'); p.flash = 0.5; msg(`${p.name}擺出防禦姿勢。`); await wait(550); return; }
   // 回復魔法
@@ -371,6 +441,7 @@ async function doAction(a) {
       const commons = (DROPS[t.id] && DROPS[t.id].common) || [];
       if (Math.random() < 0.5 && commons.length) {
         const s = makeStack(pick(commons)[0]), left = addItem(s);
+        bookOf(t.id).drops[s.id] = true;
         msg(left ? `偷到了${itemName(s)}……可是背包滿了。` : `偷到了${itemName(s)}！`); popup(t.x, t.y - 50, ITEMS[s.id].name, '#7fe07a', 0.9);
       }
       else { const g = t.def.gold * 2 + 3; S.gold += g; msg(`偷到了 ${g} 金幣！`); popup(t.x, t.y - 50, g + 'G', '#ffd75a', 0.9); }
@@ -401,9 +472,9 @@ async function doAction(a) {
     return;
   }
   if (a.type === 'skill' && a.skill.type === 'taunt') {
-    p.m.mp -= a.skill.mp; p.buffs.provoke = { turns: 3 };
-    msg(`${p.name}使出挑釁！敵人的目光集中過來了。`);
-    p.flash = 1; sfx('buff'); B.quake = 2; popup(p.x, p.y - 56, '嘲諷↑', '#ff9a6a', 0.9);
+    p.m.mp -= a.skill.mp;
+    msg(`${p.name}使出${a.skill.name}！敵人的目光集中過來了。`);
+    p.flash = 1; sfx('buff'); B.quake = 2; applyStatus(p, { type: 'taunt', pow: 3, turns: 3 }, a.skill.name);
     renderParty(); await wait(800); return;
   }
   if (a.type === 'item') {
@@ -419,6 +490,7 @@ async function doAction(a) {
     if (!t.alive) { msg(`${t.name}倒下了，${d.name}沒有效果……`); await wait(800); return; }
     removeFrom(s, 1);
     const r = useItemOn(s, p.m, t.m);
+    if (d.cure) cureUnit(t, d.cure);
     t.maxhp = heroStats(t.m).hp;
     msg(`${p.name}使用了${d.name}。`);
     if (r.hp) popup(t.x, t.y - 50, '+' + r.hp, '#7fe07a');
@@ -442,16 +514,205 @@ async function tryEscape(p) {
   msg('逃不掉！'); await wait(700); return false;
 }
 
+// ============================================================
+// 怪物的行動：看狀況出招
+// ============================================================
+function condOk(e, c) {
+  if (c === 'slimes3') return !B.merged && B.enemies.filter(x => x.alive && x.id === 'slime' && !x.big).length >= 3;
+  if (c === 'gold') return S.gold > 0 && !e.stolen;
+  if (c === 'aloneLow') return !e.called && B.enemies.filter(x => x.alive).length === 1 && e.hp < e.maxhp * 0.4 && B.enemies.length < 6;
+  return true;
+}
+async function enemyAct(e) {
+  const d = e.def, P = e.prefix ? PREFIXES[e.prefix] : {};
+  if (e.begging) { msg(`${e.name}縮成一團，發著抖……`); await wait(600); return; }
+  // 逃跑：偷了錢的、很會逃的、嚇壞的
+  if (e.fleeNext || (d.flee && Math.random() < d.flee) || (e.scared && Math.random() < 0.5)) return enemyFlee(e);
+  // 蓄力完成：打出強力攻擊
+  if (e.charging) { const mv = e.charging; e.charging = null; e.glow = 0; return strike(e, pickTarget(e), mv.power, 'phys', mv.name); }
+  // 快輸了：有智慧的會求饒
+  if (d.smart && !e.begged && e.hp < e.maxhp * 0.25 && Math.random() < 0.7) return enemyBeg(e);
+  const night = inSpan(hourNow(), 19, 6);
+  const ok = d.moves.filter(m => !m.cond || condOk(e, m.cond));
+  const wOf = m => {
+    let w = (night && m.nightW) || m.w;
+    if (P.fierce && (m.power > 1 || m.special === 'charge')) w *= 2;
+    if (P.sly && (m.special === 'steal' || m.special === 'call' || m.target === 'random')) w *= 2;
+    if (m.special === 'howl' && B.enemies.some(x => x.alive && hasSt(x, 'atkUp'))) w *= 0.15;
+    return w;
+  };
+  const sum = ok.reduce((s, m) => s + wOf(m), 0);
+  let r = Math.random() * sum, mv = ok[0];
+  for (const m of ok) if ((r -= wOf(m)) <= 0) { mv = m; break; }
+  if (mv.name) bookOf(e.id).moves[mv.name] = true;
+  let target = null;
+  if (hasSt(e, 'confuse') && Math.random() < stPow(e, 'confuse')) {
+    target = pick([...B.party, ...B.enemies].filter(u => u.alive && u !== e));
+    msg(`${e.name}混亂了！`); await wait(400);
+  }
+  if (mv.special === 'charge') {
+    e.charging = mv; e.glow = 1; sfx('charge');
+    msg(`${e.name}高高舉起棍子……！`); popup(e.x, e.y - e.fh - 6, '蓄力', '#ff9a6a', 0.9);
+    await wait(900); return;
+  }
+  if (mv.special === 'steal') return enemySteal(e);
+  if (mv.special === 'call') return enemyCall(e);
+  if (mv.special === 'howl') return enemyHowl(e, mv);
+  if (mv.special === 'merge') return enemyMerge(e);
+  target = target || pickTarget(e, mv.target || 'one');
+  await strike(e, target, mv.power, 'phys', mv.name, mv.status);
+  if (mv.special === 'down' && target.alive) { target.downed = true; popup(target.x, target.y - 62, '撲倒', '#ffb0a0', 0.85); }
+}
+async function enemyFlee(e) {
+  msg(`${e.name}逃走了！`); sfx('run'); e.pose = 'idle';
+  await tween(380, k => { e.ox = -280 * ease(k); e.alpha = 1 - k; });
+  e.alive = false; e.fled = true; e.alpha = 0;
+  if (e.stolen) { await wait(300); msg(`被偷走的 ${e.stolen} 金幣也被帶走了……`); await wait(700); }
+  await wait(200);
+}
+async function enemySteal(e) {
+  const t = pickTarget(e, 'random'), amt = Math.min(S.gold, Math.max(3, Math.min(30, Math.round(S.gold * 0.1))));
+  msg(`${e.name}偷偷摸摸地靠近${t.name}……`);
+  const dx = t.x - 20 - e.x, dy = t.y - e.y;
+  sfx('swing'); await tween(160, k => { e.ox = dx * ease(k); e.oy = dy * ease(k); });
+  S.gold -= amt; e.stolen = (e.stolen || 0) + amt; e.fleeNext = true;
+  sfx('coin'); popup(t.x, t.y - 50, '-' + amt + 'G', '#ffd75a', 0.95);
+  await wait(250);
+  await tween(200, k => { e.ox = dx * (1 - ease(k)); e.oy = dy * (1 - ease(k)); });
+  e.ox = 0; e.oy = 0;
+  msg(`${e.name}偷走了 ${amt} 金幣！牠想逃跑！`); await wait(900);
+}
+function addEnemy(id) {
+  const n = makeEnemy(id, -260);
+  const same = B.enemies.filter(x => x.baseName === n.baseName);
+  if (same.length === 1 && !/[Ａ-Ｆ]$/.test(same[0].name)) same[0].name = same[0].baseName + 'Ａ';
+  n.name = n.baseName + (same.length ? 'ＡＢＣＤＥＦ'[same.length] : '');
+  n.named = true; B.enemies.push(n); bookSee(id);
+  tween(380, k => n.ox = -260 * (1 - ease(k)));
+  return n;
+}
+async function enemyCall(e) {
+  e.called = true;
+  msg(`${e.name}大聲呼叫同伴！`); sfx('encounter'); e.shake = 1; await wait(700);
+  const n = addEnemy(e.id); await wait(450);
+  msg(`${n.name}跑過來了！`); await wait(700);
+}
+async function enemyHowl(e, mv) {
+  msg(`${e.name}仰天長嚎！`); sfx('howl'); B.quake = 3; await wait(500);
+  for (const x of B.enemies) if (x.alive && x.def.pack) applyStatus(x, mv.status, `${e.name}的嚎叫`);
+  bookLore('hornwolf');
+  await wait(700);
+}
+async function enemyMerge(e) {
+  const o = B.enemies.find(x => x.alive && x.id === 'slime' && x !== e && !x.big);
+  if (!o) return strike(e, pickTarget(e), 1, 'phys', null);
+  B.merged = true;
+  msg(`${e.name}和${o.name}黏在一起……合體了！`); sfx('charge');
+  const dx = e.x - o.x, dy = e.y - o.y;
+  await tween(500, k => { o.ox = dx * ease(k); o.oy = dy * ease(k); o.alpha = 1 - k * 0.8; });
+  o.alive = false; o.merged = true; o.alpha = 0;
+  e.big = true; e.flash = 1; e.scale = 1.5; e.baseName = e.name = '大史萊姆'; e.named = true;
+  e.maxhp += o.maxhp; e.hp += o.hp; e.st.atk = Math.round(e.st.atk * 1.3); e.st.def += 3; e.expBonus = (e.expBonus || 0) + o.def.exp;
+  B.quake = 3; sfx('thud'); popup(e.x, e.y - 50, '合體！', '#b8f060', 1.1);
+  await wait(800);
+}
+// 求饒：玩家選放過或不理
+async function enemyBeg(e) {
+  e.begged = true; e.begging = true; e.pose = 'hurt'; e.charging = null;
+  msg(`${e.name}丟下武器，跪在地上求饒……`); sfx('back'); await wait(900);
+  const choice = await new Promise(res => menu(`${e.name}在求饒`, [
+    { label: '放過牠', hint: '經驗值只拿一半、沒有掉落。牠會記得你', pick: () => res(0) },
+    { label: '不理牠', hint: '繼續戰鬥。牠不會再攻擊', pick: () => res(1) },
+  ], null, { cols: 1 }));
+  menu(null);
+  if (choice === 0) await spareEnemy(e);
+  else { msg(`${e.name}還在發抖……`); await wait(600); }
+}
+const MERCY_REACT = {
+  bro: '布羅：「做得好。慈悲也是一種力量。」',
+  fei: '菲：「……真是天真喵。牠下次說不定會帶同伴回來喔。」',
+  guard: '洛克：「放走魔物……我不太贊成。至少該抓起來。」',
+  lia: '莉雅：「……你真是個奇怪的人類呢。」',
+  smith: '葛倫：「哼，隨你吧。」',
+};
+async function spareEnemy(e) {
+  S.rep = S.rep || {}; S.rep.mercy = (S.rep.mercy || 0) + 1;
+  S.spared = S.spared || []; S.spared.push({ id: e.id, sly: e.prefix === 'sly' });
+  B.spareExp += Math.round(e.def.exp / 2);
+  e.spared = true; e.begging = false;
+  msg(`你放過了${e.name}。`); sfx('ok');
+  if (Math.random() < 0.45) {   // 贖命的東西
+    await wait(500);
+    const loot = DROPS[e.id] && DROPS[e.id].loot && DROPS[e.id].loot[0];
+    if (loot && Math.random() < 0.5) { const s = makeStack(pick(loot[0])); addItem(s); msg(`${e.name}留下了${itemName(s)}，頭也不回地跑了。`); }
+    else { const g = 5 + Math.floor(Math.random() * 16); S.gold += g; msg(`${e.name}丟下 ${g} 金幣，頭也不回地跑了。`); }
+  }
+  e.pose = 'idle';
+  await tween(500, k => { e.ox = -300 * ease(k); e.alpha = 1 - k; });
+  e.alive = false; e.alpha = 0;
+  bookLore(e.id);
+  await wait(400);
+  for (const p of B.party) if (p.alive && MERCY_REACT[p.m.id] && p !== B.party[0]) { msg(MERCY_REACT[p.m.id]); await wait(300); await waitConfirm(); }
+}
+// 剩下的都在求饒：牠們趁機逃走，戰鬥結束
+async function onlyBeggars() {
+  const left = B.enemies.filter(e => e.alive);
+  if (!left.length || !left.every(e => e.begging)) return false;
+  for (const e of left) { e.alive = false; e.fled = true; e.begging = false; }
+  msg('剩下的怪物趁機逃走了。'); await tween(400, k => { for (const e of left) { e.ox = -300 * k; e.alpha = 1 - k; } });
+  await wait(400);
+  return true;
+}
+// 同伴倒下：膽小的會想逃，其他的可能會生氣
+async function allyReact(dead) {
+  for (const e of B.enemies) {
+    if (!e.alive || e.begging || e === dead) continue;
+    if (e.prefix === 'timid' && !e.scared) { e.scared = true; msg(`${e.name}嚇得發抖，想要逃跑！`); await wait(600); }
+    else if (!e.angry && (e.def.smart || e.def.pack) && Math.random() < 0.3) {
+      e.angry = true; msg(`${e.name}看到同伴倒下，生氣了！`);
+      applyStatus(e, { type: 'atkUp', pow: 0.2, turns: 2 }, '憤怒'); await wait(700);
+    }
+  }
+}
+// 之前放過的哥布林再出現：報恩或背叛
+async function sparedEvent() {
+  if (!S.spared || !S.spared.length || !B.enemies.some(e => e.id === 'goblin') || Math.random() > 0.15) return;
+  const ev = S.spared.shift();
+  if (ev.sly && Math.random() < 0.6) {
+    msg('……是之前被你放過的哥布林！牠帶著同伴回來報仇了！'); sfx('encounter'); await wait(400); await waitConfirm();
+    for (let i = 0; i < 2 && B.enemies.filter(e => e.alive).length < 4; i++) { addEnemy('goblin'); await wait(300); }
+  } else {
+    msg('之前被你放過的哥布林跑過來了！'); await wait(400); await waitConfirm();
+    if (Math.random() < 0.5) {
+      const t = pick(B.enemies.filter(e => e.alive)), dmg = 15 + Math.floor(Math.random() * 10);
+      t.hp = Math.max(1, t.hp - dmg); t.flash = 1; sfx('thud'); popup(t.x, t.y - 40, String(dmg), '#fff', 1.1);
+      msg(`牠朝${t.name}丟了一顆大石頭，然後跑掉了！`);
+    } else {
+      const s = makeStack(pick(['herb', 'herb', 'potion'])); addItem(s); sfx('ok');
+      msg(`牠塞給你${itemName(s)}，然後跑掉了。`);
+    }
+    await wait(400); await waitConfirm();
+  }
+}
+// 解除狀態（道具、技能）：types 是陣列，或 'all'（全部負面狀態）
+function cureUnit(u, types) {
+  for (const t of Object.keys(u.sts || {})) if (types === 'all' ? STATUS[t].bad : types.includes(t)) { delete u.sts[t]; popup(u.x, u.y - 60, STATUS[t].name + '解除', '#7fe07a', 0.8); }
+}
+
 // ---------- 戰鬥結束 ----------
 async function endBattle(result) {
   menu(null); B.active = null; renderParty();
   if (result === 'win') {
-    const exp = B.enemies.reduce((s, e) => s + e.def.exp, 0), gold = B.enemies.reduce((s, e) => s + e.def.gold, 0);
+    const killed = B.enemies.filter(e => e.killed);
+    const exp = killed.reduce((s, e) => s + e.def.exp + (e.expBonus || 0), 0) + B.spareExp;
+    const gold = killed.reduce((s, e) => s + Math.round(e.def.gold * (e.prefix === 'strong' ? 1.5 : 1)), 0);
     for (const p of B.party) if (p.alive) p.pose = 'win';
     S.gold += gold;
     stopMusic(0.5);
-    wait(350).then(() => playJingle('victory'));
-    msg(`勝利！獲得 ${exp} 經驗值、${gold} 金幣。`);
+    if (killed.length || exp) {
+      wait(350).then(() => playJingle('victory'));
+      msg(`勝利！獲得 ${exp} 經驗值、${gold} 金幣。`);
+    } else msg('敵人都離開了。');
     await wait(500); await waitConfirm();
     for (const p of B.party) {
       if (!p.alive) continue;
@@ -467,7 +728,7 @@ async function endBattle(result) {
     }
     // 掉落物
     const got = [];
-    for (const e of B.enemies) got.push(...rollDrops(e.id));
+    for (const e of killed) { const ds = rollDrops(e.id, e.prefix === 'strong' ? 1 : 0); for (const d of ds) bookOf(e.id).drops[d.id] = true; got.push(...ds); }
     if (got.length) {
       const over = [];
       for (const s of got) { const left = addItem(s); if (left) over.push({ ...s, n: left }); }
@@ -482,7 +743,9 @@ async function endBattle(result) {
     stopMusic(2.0);
     msg('艾倫一行人全滅了……'); await wait(900); await waitConfirm();
   }
-  B.on = false; B.menu = null; B.pickFrom = null;
+  // 中毒會帶出戰鬥：在地圖上持續一段時間（每剩 1 回合 = 遊戲裡 12 分鐘）
+  for (const p of B.party) if (p.alive && hasSt(p, 'poison')) p.m.poison = { pow: p.sts.poison.pow, min: p.sts.poison.turns * 12, src: p.sts.poison.src };
+  B.on = false; B.menu = null; B.pickFrom = null; hideInfo();
   $('battle-ui').classList.add('hidden'); msg('');
   for (const id of ['hud-left', 'hud-right', 'btn-a', 'btn-menu']) $(id).classList.remove('b-hide');
   battleFinished(result);
@@ -494,11 +757,10 @@ function renderParty() {
   // 每個隊員一行：名字、HP 條、MP 條
   $('b-party').innerHTML = B.party.map(p => {
     const m = p.m, st = heroStats(m), hpPct = p.hp / p.maxhp * 100, mpPct = m.mp / st.mp * 100;
-    const buffs = Object.keys(p.buffs).map(k => SKILLS[k] ? SKILLS[k].name : k).concat(p.guard ? ['防禦'] : []).join(' ');
     return `<div class="pm ${B.active === p ? 'active' : ''} ${p.alive ? '' : 'ko'}">
-      <div class="pm-name"><span>${p.name}</span><small>${p.alive ? 'Lv' + m.lv : '瀕死'}${buffs ? '・' + buffs : ''}</small></div>
+      <div class="pm-name"><span>${p.name}</span><small>${p.alive ? 'Lv' + m.lv : '瀕死'}${p.guard ? '・防禦' : ''}${statusIcons(p)}</small></div>
       <div class="bar hp ${hpPct < 30 ? 'low' : ''}"><i style="width:${hpPct}%"></i><span>${p.hp}/${p.maxhp}</span></div>
-      <div class="bar mp"><i style="width:${mpPct}%"></i><span>${m.mp}</span></div>
+      <div class="bar mp"><i style="width:${mpPct}%"></i><span>${m.mp}/${st.mp}</span></div>
     </div>`;
   }).join('');
 }
@@ -613,7 +875,9 @@ function renderBattle(dt) {
     // 技能蓄力：腳下的光
     if (a.glow) { ctx.globalAlpha = 0.5 + Math.sin(performance.now() / 40) * 0.2; ctx.fillStyle = '#ffe9a0'; ctx.beginPath(); ctx.ellipse(fx, fy, 18, 5, 0, 0, Math.PI * 2); ctx.fill(); }
     ctx.globalAlpha = a.alpha * (a.side === 'party' && !a.alive && !HEROES[a.m.id].sheet ? 0.45 : 1);
-    ctx.drawImage(im, sx, sy, sw, sh, x, y, sw, sh);
+    const sc2 = a.scale || 1;
+    if (sc2 !== 1) { const dw = sw * sc2, dh = sh * sc2; ctx.drawImage(im, sx, sy, sw, sh, Math.round(fx - dw / 2), Math.round(fy - dh + 2), dw, dh); }
+    else ctx.drawImage(im, sx, sy, sw, sh, x, y, sw, sh);
     if (a.flash > 0) {   // 被打中時閃白
       const [fc, fg] = B.flashC || (B.flashC = makeCanvas(96, 96));
       fg.clearRect(0, 0, 96, 96); fg.globalCompositeOperation = 'source-over'; fg.drawImage(im, sx, sy, sw, sh, 0, 0, sw, sh);
@@ -622,6 +886,22 @@ function renderBattle(dt) {
     }
     ctx.globalAlpha = 1;
     a.flash = Math.max(0, a.flash - dt * 5);
+    // 敵人腳下的血條（會魔法的怪多一條 MP 條）
+    if (a.side === 'enemy' && a.alive && a.alpha > 0.5) {
+      const bw = Math.max(22, Math.min(40, sw * (a.scale || 1) * 0.6)), bx = Math.round(fx - bw / 2), by = Math.round(fy + 4), k = Math.max(0, a.hp / a.maxhp);
+      ctx.fillStyle = '#11152b'; ctx.fillRect(bx - 1, by - 1, bw + 2, a.def.mp ? 7 : 5);
+      ctx.fillStyle = k < 0.3 ? '#ff6a4a' : k < 0.6 ? '#ffd75a' : '#7fe07a'; ctx.fillRect(bx, by, Math.round(bw * k), 3);
+      if (a.def.mp) { ctx.fillStyle = '#7ab8ff'; ctx.fillRect(bx, by + 4, Math.round(bw * (a.mp ?? a.def.mp) / a.def.mp), 1); }
+    }
+    // 頭上的狀態圖示
+    const sts = a.alive ? Object.keys(a.sts || {}) : [];
+    if (sts.length && IMG.status) {
+      const top = Math.round(fy - (a.side === 'party' ? 50 : sh * (a.scale || 1) + 4)) - 10, n = sts.length;
+      ctx.imageSmoothingEnabled = true;
+      sts.forEach((t, i) => ctx.drawImage(IMG.status, STATUS[t].icon * 24, 0, 24, 24, Math.round(fx - n * 5.5 + i * 11), top, 10, 10));
+      ctx.imageSmoothingEnabled = false;
+    }
+    if (a.charging && a.alive) { ctx.fillStyle = `rgba(255,154,106,${0.4 + Math.sin(performance.now() / 90) * 0.3})`; ctx.beginPath(); ctx.ellipse(fx, fy, sw * 0.4, 5, 0, 0, Math.PI * 2); ctx.fill(); }
   }
   // 劍光／爪痕／衝擊
   for (const s of B.slashes) {
@@ -708,3 +988,4 @@ function renderBattle(dt) {
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
+

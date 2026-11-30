@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.5.5';
-const VERSION_NOTE = '修正：不能跟 NPC 說話的問題；莉雅的膚色改回正常（之前臉偏綠）';
+const VERSION = 'v0.6.0';
+const VERSION_NOTE = '怪物會用技能、會求饒了；地圖上看得到怪物，碰到才開打；新增狀態異常、怪物筆記本（選單裡）';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -267,6 +267,10 @@ const NPCS = [
     start: [14.0, 13.95],
     recruit() { return { ok: false, lines: ['我這把老骨頭，就不跟你們年輕人跑了。', '田裡的紅蘿蔔可不會自己長大。'] }; },
     talk(ctx) {
+      if (ctx.flags.metRosa && ctx.book.slime && !ctx.book.slime.lore) {
+        ctx.lore('slime');
+        return ['史萊姆？哎呀，你在草原上遇到了啊。', '那些傢伙最愛吃剛冒芽的菜，整隻就是一個胃。', '不過火一燒就縮成一團，所以老人家都在田邊點火堆。'];
+      }
       if (!ctx.flags.metRosa) {
         ctx.flags.metRosa = true;
         return ['哎呀，年輕人。你就是村長撿回來的那個孩子吧？', '我是羅莎，在村子西邊種田。', '那個狐狸耳朵的丫頭叫小葵，是我撿回來養的。', '她要是給你添麻煩，多擔待些啊。'];
@@ -334,6 +338,7 @@ const FIELD = {
   border: { openings: { top: [], left: [5], right: [8, 9, 10], bottom: [22] } },
 };
 const MAPS = { village: VILLAGE, field: FIELD };
+FIELD.lv = [1, 4];
 // 戰鬥背景：每個地區幾張，每場隨機挑一張
 // ground = 圖裡泥土地（角色站的地方）從圖片高度的多少開始
 const BATTLE_BGS = {
@@ -407,31 +412,80 @@ const SKILLS = {
 };
 
 // 怪物：img 是戰鬥圖，fw/fh 是每格大小（4 格：待機1、待機2、攻擊、受傷）
-// weak/resist：屬性弱點與抗性（倍率）
+// elem：屬性倍率（>1 是弱點）　resist：狀態抗性（0～1）
+// moves：招式。w＝權重　power＝倍率　target：one（照嘲諷）／back（打後排）／random
+//   status：附帶狀態 { type, pow, turns, chance }　special：特殊行為（charge 蓄力、steal 偷錢、call 叫同伴、howl 嚎叫、merge 合體、down 撲倒）
+//   cond：使用條件　nightW：晚上的權重
+// smart：有智慧，HP 低時會求饒　pack：狼群（同伴越多越強）　hunt：獵殺本能（優先咬 HP < 30% 的人）
+// hard：很硬（不爆擊的物理攻擊只有 1 點）　flee：每回合逃跑的機率
 const ENEMIES = {
   slime: {
     name: '史萊姆', img: 'slime', fw: 48, fh: 24,
     hp: 16, atk: 5, matk: 4, def: 2, mdef: 8, spd: 6, exp: 5, gold: 4,
     elem: { fire: 1.5, water: 0.5 },
-    moves: [{ w: 8, name: null, power: 1 }, { w: 2, name: '黏液衝撞', power: 1.4 }],
+    moves: [
+      { w: 6, name: null, power: 1 },
+      { w: 3, name: '黏液', power: 0.6, status: { type: 'slow', pow: 0.3, turns: 2, chance: 0.7 }, desc: '黏糊糊的黏液，讓目標速度下降' },
+      { w: 2, name: '彈跳', power: 1.1, target: 'back', desc: '跳過前排，打後面的人（不受嘲諷影響）' },
+      { w: 5, name: '合體', special: 'merge', cond: 'slimes3', desc: '史萊姆有 3 隻以上時，兩隻合成大史萊姆' },
+    ],
+  },
+  goldslime: {
+    name: '金色史萊姆', img: 'goldslime', fw: 48, fh: 24,
+    hp: 10, atk: 4, matk: 4, def: 4, mdef: 4, spd: 18, exp: 45, gold: 160,
+    elem: {}, hard: true, flee: 0.4, noPrefix: true,
+    moves: [{ w: 1, name: null, power: 1 }],
   },
   goblin: {
     name: '哥布林', img: 'goblin', fw: 56, fh: 48,
     hp: 26, atk: 9, matk: 2, def: 5, mdef: 3, spd: 9, exp: 9, gold: 9,
-    elem: {},
-    moves: [{ w: 7, name: null, power: 1 }, { w: 3, name: '棍棒猛擊', power: 1.6 }],
+    elem: {}, smart: true,
+    moves: [
+      { w: 6, name: null, power: 1 },
+      { w: 2, name: '蓄力猛擊', special: 'charge', power: 2.0, desc: '高高舉起棍子，下一回合打出 2 倍傷害' },
+      { w: 2, name: '丟石頭', power: 0.8, target: 'random', ranged: true, desc: '隨便朝一個人丟石頭（不受嘲諷影響）' },
+      { w: 1.5, name: '偷錢', special: 'steal', cond: 'gold', desc: '偷走一點金幣，下一回合逃跑；逃走前打倒就拿得回來' },
+      { w: 6, name: '叫同伴', special: 'call', cond: 'aloneLow', desc: '只剩自己又快打不過時，叫另一隻哥布林來' },
+    ],
   },
   hornwolf: {
     name: '角狼', img: 'hornwolf', fw: 64, fh: 40,
     hp: 38, atk: 12, matk: 2, def: 6, mdef: 4, spd: 14, exp: 15, gold: 6,
-    elem: { fire: 1.3 },
-    moves: [{ w: 6, name: null, power: 1 }, { w: 4, name: '撕咬', power: 1.45 }],
+    elem: { fire: 1.3 }, pack: true, hunt: true,
+    moves: [
+      { w: 6, name: null, power: 1 },
+      { w: 1.5, nightW: 3, name: '嚎叫', special: 'howl', status: { type: 'atkUp', pow: 0.25, turns: 3, chance: 1 }, desc: '全部的狼攻擊力提升' },
+      { w: 2, name: '撲倒', power: 0.9, special: 'down', desc: '把目標撲倒，目標下一回合排到最後才能行動' },
+    ],
   },
 };
-// 遇敵組合：白天和晚上不一樣（晚上角狼會出來）
-const FORMATIONS = {
-  day: [['slime'], ['slime'], ['slime', 'slime'], ['slime', 'slime'], ['goblin'], ['slime', 'goblin'], ['slime', 'slime', 'slime'], ['goblin', 'goblin']],
-  night: [['hornwolf'], ['hornwolf'], ['hornwolf', 'slime'], ['goblin', 'goblin'], ['slime', 'slime', 'goblin'], ['hornwolf', 'goblin']],
+// 被動特性的說明（圖鑑、查看用）
+const TRAITS = {
+  pack: '狼群：場上的狼越多，每隻都越強', hunt: '獵殺本能：有人 HP 低於 30% 時優先咬他', smart: '有智慧：快輸時會求饒',
+  hard: '很硬：不爆擊的物理攻擊只能打 1 點，爆擊和魔法有效', flee: '很會逃跑',
+};
+// 個體差異：偶爾出現帶前綴的怪物
+const PREFIXES = {
+  strong: { name: '強壯的', hp: 1.5, atk: 1.2, drops: 1 },
+  timid: { name: '膽小的', timid: true },
+  fierce: { name: '兇暴的', atk: 1.1, fierce: true },
+  sly: { name: '狡猾的', sly: true },
+};
+const PREFIX_RATE = 0.12, GOLDSLIME_RATE = 0.03;
+// 每張地圖會出現的怪物群（地圖上看得到，碰到才開打）
+const SPAWNS = {
+  field: {
+    lv: [1, 4], count: 6,
+    day: [[['slime'], 3], [['slime', 'slime'], 3], [['goblin'], 2], [['slime', 'goblin'], 2], [['slime', 'slime', 'slime'], 1.5], [['goblin', 'goblin'], 1]],
+    night: [[['hornwolf', 'hornwolf'], 3], [['hornwolf'], 2], [['hornwolf', 'slime'], 1], [['goblin', 'goblin'], 1], [['hornwolf', 'hornwolf', 'goblin'], 0.6]],
+  },
+};
+// 圖鑑的小故事：how＝解鎖提示
+const LORE = {
+  slime: { how: '問問種菜的人', text: ['羅莎婆婆說：', '「史萊姆最愛吃剛冒芽的菜，牠們整隻就是一個胃。」', '「火一燒就縮成一團，所以老人家都在田邊點火堆。」'] },
+  goblin: { how: '放過一隻求饒的哥布林', text: ['被放過的哥布林回頭看了好幾次，好像不敢相信。', '牠們不是單純的野獸。北邊的礦坑裡，聽說有牠們的王。'] },
+  hornwolf: { how: '在夜裡聽見牠們的嚎叫', text: ['角狼一嚎叫，整群都會興奮起來。', '頭上的角帶著微弱的雷——閃電劈過的夜晚，牠們特別兇。'] },
+  goldslime: { how: '跟消息靈通的商人打聽', text: ['馬可說：', '「金色的史萊姆？那是吞了太多金幣的傢伙。」', '「牠很膽小，看到人就跑。能抓到的話，可是一筆橫財。」'] },
 };
 
 const SEASONS = ['春', '夏', '秋', '冬'];

@@ -21,12 +21,24 @@ const FILES = {
   guard_b: 'assets/chars/guard-battle.png', smith_b: 'assets/chars/smith-battle.png',
 };
 for (const m of ['slime', 'goblin', 'hornwolf']) FILES['mon_' + m] = `assets/monsters/${m}.png`;
+FILES.status = 'assets/icons/status.png';
 for (const b in BATTLE_BGS) FILES['bg_' + b] = `assets/battle/${b}.png`;
 for (const b of ['cottage', 'tavern', 'smith', 'church']) FILES[b] = `assets/buildings/${b}.png`;
 for (const o of ['well', 'lamp', 'barrel', 'crates', 'signpost', 'haybale', 'rock', 'bench', 'market-stall', 'wagon', 'noticeboard',
   'flowerbed', 'fence', 'campfire', 'oak', 'pine', 'cherry', 'apple', 'bush', 'berry-bush', 'stump', 'dead-tree']) FILES[o] = `assets/objects/${o}.png`;
 FILES.smith_building = FILES.smith; FILES.smith = 'assets/chars/smith-walk.png';
 
+// 換色版的怪物（不用另外畫圖）：金色史萊姆
+function recolorMonsters() {
+  const src = IMG.mon_slime, [c, g] = makeCanvas(src.width, src.height);
+  g.drawImage(src, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
+  for (let i = 0; i < a.length; i += 4) {
+    const r = a[i], gg = a[i + 1], b = a[i + 2];
+    if (gg > r + 10 && gg > b) { const l = gg / 255; a[i] = Math.min(255, 90 + l * 190); a[i + 1] = Math.min(255, 60 + l * 160); a[i + 2] = Math.min(255, 10 + l * 50); }
+  }
+  g.putImageData(d, 0, 0); IMG.mon_goldslime = c;
+}
 function loadAll() {
   return Promise.all(Object.entries(FILES).map(([k, src]) => new Promise((ok, err) => {
     const im = new Image(); im.onload = () => { IMG[k] = im; ok(); }; im.onerror = () => err(src); im.src = src + '?' + VERSION;   // 加版本號：圖片更新後不會讀到舊的快取
@@ -226,6 +238,7 @@ function updateFollowers(moving) {
   });
 }
 // ---------- 對話：聊天／邀請入隊／離開隊伍 ----------
+const talkCtx = () => ({ hour: hourNow(), flags: S.flags, book: S.book || {}, lore: id => bookLore(id) });
 async function talkTo(n) {
   const p = S.player;
   n.dir = faceOf(p.x - n.x, p.y - n.y, n.dir);
@@ -233,7 +246,7 @@ async function talkTo(n) {
   S.flags['talked_' + n.id] = true;
   if (n.inParty) {
     const i = await choose(n.name, ['聊天', '離開隊伍', '取消']);
-    if (i === 0) await say(n.name, n.talk({ hour: hourNow(), flags: S.flags }), n);
+    if (i === 0) await say(n.name, n.talk(talkCtx()), n);
     if (i === 1) {
       const ok = await choose(`要讓${HEROES[n.id].name}離開隊伍嗎？`, ['離開隊伍', '取消']);
       if (ok === 0) {
@@ -246,11 +259,11 @@ async function talkTo(n) {
     }
     return;
   }
-  if (!met) return say(n.name, n.talk({ hour: hourNow(), flags: S.flags }), n);
+  if (!met) return say(n.name, n.talk(talkCtx()), n);
   const shop = shopOfNpc(n);
   const opts = ['聊天', ...(shop ? ['交易'] : []), ...(n.recruit ? ['邀請加入隊伍'] : []), '取消'];
   const o = opts[await choose(n.name, opts)];
-  if (o === '聊天') return say(n.name, n.talk({ hour: hourNow(), flags: S.flags }), n);
+  if (o === '聊天') return say(n.name, n.talk(talkCtx()), n);
   if (o === '交易') { const why = shopClosed(shop); return why ? say(n.name, [shopClosedLine(n, why)], n) : shopMenu(shop); }
   if (o !== '邀請加入隊伍') return;
   if (S.party.length >= 4) return say(n.name, ['……你的隊伍已經滿了吧？', '（隊伍最多 4 個人）'], n);
@@ -291,14 +304,12 @@ function update(dt) {
     // 記錄主角走過的路，讓隊友跟著
     const last = S.trail[S.trail.length - 1];
     if (Math.hypot(p.x - last.x, p.y - last.y) >= 3) { S.trail.push({ x: p.x, y: p.y, dir: faceOf(ix, iy, p.dir) }); if (S.trail.length > 60) S.trail.shift(); }
-    if (S.map.encounter && !NO_ENCOUNTER) {
-      S.encounter -= Math.hypot(p.x - ox, p.y - oy);
-      if (S.encounter <= 0) { S.encounter = 700 + Math.random() * 900; encounterStart(); return; }
-    }
     p.dir = faceOf(ix, iy, p.dir); p.moving = true; p.anim += dt * (0.8 + 0.5 * m);
   }
   updateFollowers(p.moving);
   for (const n of S.npcs) updateNPC(n, dt);   // 不在村子時作息照樣進行
+  updateMobs(dt); if (S.busy) return;
+  poisonTick();
   // 換地圖
   const lk = (S.map.links || []).find(e => Math.floor(p.x / T) >= e.x && Math.floor(p.x / T) < e.x + e.w && Math.floor((p.y - 2) / T) >= e.y && Math.floor((p.y - 2) / T) < e.y + e.h);
   if (lk) { changeMap(lk.to, lk.at); return; }
@@ -307,7 +318,6 @@ function update(dt) {
   const ex = S.map.exits.find(e => tx >= e.x && tx < e.x + e.w && ty >= e.y && ty < e.y + e.h);
   if (ex && ex !== lastExit) toast(ex.text);
   lastExit = ex || null;
-  if (S.toast > 0 && (S.toast -= dt) <= 0) $('toast').classList.add('hidden');
   $('btn-a').classList.toggle('near', !!(S.dialog || findTarget()));
 }
 
@@ -354,8 +364,10 @@ function render() {
   }
   list.push({ y: p.y, c: p, sheet: 'allen' });
   for (const n of [...npcsHere(), ...followers()]) list.push({ y: n.y - (n.inParty ? 0.5 : 0), c: n, sheet: n.sheet });
+  list.push(...mobDrawList());
   list.sort((a, b) => a.y - b.y);
   for (const it of list) {
+    if (it.mob) { drawMob(it.mob); continue; }
     if (it.c) { if (it.c.visible !== false) shadowAt(it.c.x, it.c.y, 11); drawChar(it.c, it.sheet); continue; }
     const o = it.o, x = Math.round(o.fx - o.w / 2), y = Math.round(o.fy - o.h);
     if (o.kind !== 'building' && o.kind !== 'fence') shadowAt(o.fx, o.fy, Math.min(o.w * 0.4, 34));
@@ -394,6 +406,8 @@ function render() {
 }
 // 畫面淡入淡出、遇敵閃光
 function overlay() {
+  drawIris();
+  if (S.poisonFlash > 0) { ctx.fillStyle = `rgba(150,60,200,${S.poisonFlash})`; ctx.fillRect(0, 0, cv.width, cv.height); S.poisonFlash = Math.max(0, S.poisonFlash - 0.02); }
   if (S.fade > 0) { ctx.fillStyle = S.fadeColor || '#000'; ctx.globalAlpha = Math.min(1, S.fade); ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; }
 }
 async function fadeTo(v, ms, color = '#000') {
@@ -410,15 +424,20 @@ async function changeMap(to, at) {
   await fadeTo(0, 250);
   S.busy = false;
 }
-async function encounterStart() {
-  S.busy = true; S.keys.clear(); S.input.x = S.input.y = 0;
-  const pool = FORMATIONS[inSpan(hourNow(), 19, 6) ? 'night' : 'day'];
-  sfx('encounter');
-  for (let i = 0; i < 3; i++) { S.fade = 0.8; S.fadeColor = '#fff'; await wait(60); S.fade = 0; await wait(60); }
-  await fadeTo(1, 200);
-  startBattle(pick(pool));
-  await fadeTo(0, 250);
-  S.busy = false;
+// 地圖上的中毒：每隔遊戲時間 6 分鐘扣一點血，最多扣到 1 HP；時間到自然解除
+function poisonTick() {
+  const now = S.minutes + S.day * 1440;
+  if (S.poisonClock == null || now < S.poisonClock) S.poisonClock = now;
+  if (now - S.poisonClock < 6) return;
+  S.poisonClock = now;
+  let hit = false;
+  for (const m of S.party) if (m.poison) {
+    const st = heroStats(m), dmg = Math.max(1, Math.round(st.hp * m.poison.pow * 0.4));
+    if (m.hp > 1) { m.hp = Math.max(1, m.hp - dmg); hit = true; }
+    m.poison.min -= 6;
+    if (m.poison.min <= 0) { delete m.poison; toast(`${HEROES[m.id].name}的毒退了`); }
+  }
+  if (hit) { sfx('poison'); S.poisonFlash = 0.35; }
 }
 async function battleFinished(result) {
   S.busy = true;
@@ -430,6 +449,8 @@ async function battleFinished(result) {
     const lost = Math.floor(S.gold / 2); S.gold -= lost;
     if (S.minutes > 7 * 60) S.day++;
     S.minutes = 7 * 60;
+    for (const m of S.party) delete m.poison;
+    S.lastMob = null; if (S.mobs) S.mobs.field = null;
     useMap('village'); S.player.x = 19 * T; S.player.y = 9.3 * T; S.player.dir = 'down'; resetTrail();
     startMusic(S.map.music, 0.5, 4.0);
     await fadeTo(0, 400); S.busy = false;
@@ -437,7 +458,7 @@ async function battleFinished(result) {
     openDialog('神父 艾爾文', ['……你醒了。獵人在草原上發現你倒在那裡，把你抬了回來。', '傷我已經治好了。不過……你身上的錢袋好像輕了不少。', `（失去了 ${lost} 金幣）`, '夜裡的草原很危險，別太勉強自己。'], elvin);
     return;
   }
-  S.encounter = Math.max(S.encounter, 400);
+  mobAfterBattle(result);
   stopJingle(2.5);
   startMusic(S.map.music, 0.6, 3.0);   // 野外音樂慢慢回來
   await fadeTo(0, 300); S.busy = false;
@@ -452,7 +473,7 @@ function bubble(x, y) {
 function hud() {
   const hero = S.party[0];
   if (hero) $('hud-hp').innerHTML = S.party.map(m => { const st = heroStats(m);
-    return `<div>${HEROES[m.id].name} Lv${m.lv}　HP <span class="${m.hp < st.hp * 0.3 ? 'low' : ''}">${m.hp}/${st.hp}</span></div>`; }).join('') + `<div>${S.gold} G</div>`;
+    return `<div>${HEROES[m.id].name} Lv${m.lv}　HP <span class="${m.hp < st.hp * 0.3 ? 'low' : ''}">${m.hp}/${st.hp}</span>${m.poison ? ' <span class="psn">毒</span>' : ''}</div>`; }).join('') + `<div>${S.gold} G</div>`;
   const m = Math.floor(S.minutes), hh = Math.floor(m / 60), mm = m % 60;
   const season = SEASONS[Math.floor(S.day / 30) % 4], d = S.day % 30 + 1;
   $('date').textContent = `${season} 第${d}日（${WEEKDAYS[S.day % 7]}曜）`;
@@ -583,6 +604,9 @@ function sfx(name) {
     case 'equip': noise(0.06, 0.4, 'highpass', 3000, 2000); tone('triangle', 660, 990, 0.1, 0.12, 0.03); break;
     case 'anvil': tone('triangle', 1760, 1700, 0.3, 0.15); tone('square', 880, 860, 0.08, 0.08); noise(0.08, 0.5, 'highpass', 5000, 3000); break;
     case 'rare': [784, 988, 1175, 1568].forEach((f, i) => tone('triangle', f, f, 0.22, 0.16, i * 0.07)); break;
+    case 'poison': tone('sine', 300, 160, 0.18, 0.12); noise(0.12, 0.2, 'bandpass', 900, 500, 3); break;
+    case 'howl': tone('sawtooth', 320, 520, 0.35, 0.06); tone('sawtooth', 520, 380, 0.6, 0.06, 0.35); tone('sine', 400, 600, 0.9, 0.08); break;
+    case 'alert': tone('square', 988, 988, 0.06, 0.08); tone('square', 1318, 1318, 0.12, 0.08, 0.07); break;
     case 'levelup': [523, 659, 784, 1047, 1319].forEach((f, i) => tone('triangle', f, f, 0.18, 0.2, i * 0.07)); break;
   }
 }
@@ -637,12 +661,14 @@ let last = 0;
 function loop(t) {
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t;
   update(dt);
+  if (S.toast > 0 && (S.toast -= dt) <= 0) $('toast').classList.add('hidden');
   if (B.on) renderBattle(dt); else render();
   overlay(); hud();
   requestAnimationFrame(loop);
 }
 addEventListener('resize', resize);
 loadAll().then(() => {
+  recolorMonsters();
   setupWorld(); resize();
   if (Q.get('map') && MAPS[Q.get('map')]) { useMap(Q.get('map')); S.player.x = 24 * T; S.player.y = 9.6 * T; resetTrail(); }
   $('loading').classList.add('hidden'); $('btn-start').classList.remove('hidden');
@@ -659,3 +685,11 @@ const NO_ENCOUNTER = Q.has('noenc');
 document.getElementById('ver').textContent = VERSION;
 document.getElementById('ver-note').textContent = VERSION_NOTE;
 document.getElementById('ver-corner').textContent = VERSION;
+
+// 電腦：滑鼠移到角色、怪物身上，顯示狀態
+cv.addEventListener('mousemove', e => {
+  if (!B.on || !B.party || (B.menu && B.menu.items && B.menu.items.length && $('b-menu').querySelector('.b-title') && $('b-menu').querySelector('.b-title').textContent.startsWith('查看'))) return;
+  const x = e.clientX * (window.devicePixelRatio || 1) / B.scale, y = e.clientY * (window.devicePixelRatio || 1) / B.scale;
+  const u = [...B.enemies, ...B.party].find(u => u.alive && u.x && Math.abs(x - u.x) < (u.fw || 30) / 2 + 4 && y > u.y - (u.fh || 46) - 16 && y < u.y + 8);
+  if (u) showInfo(u); else hideInfo();
+});

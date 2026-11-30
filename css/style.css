@@ -194,3 +194,14 @@ html, body {
 .ico.q4::after { content: '✦'; position: absolute; right: -3px; top: -4px; font-size: 11px; font-style: normal; color: #fff; text-shadow: 0 0 4px #ff8af0; animation: twinkle 2.4s ease-in-out infinite; }
 @keyframes glow4 { 50% { filter: drop-shadow(0 0 3px #ff8af0) drop-shadow(0 0 6px #ff8af0); } }
 @keyframes twinkle { 0%, 60%, 100% { opacity: 0; transform: scale(.4); } 75% { opacity: 1; transform: scale(1.1); } }
+
+/* 狀態圖示 */
+.sti { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; margin-left: 2px; background: url(../assets/icons/status.png) no-repeat; background-size: 224px 14px; background-position: calc(var(--i) * -14px) 0; image-rendering: pixelated; }
+#b-info .sti { width: 18px; height: 18px; background-size: 288px 18px; background-position: calc(var(--i) * -18px) 0; margin: 0 4px 0 0; vertical-align: -4px; }
+#b-info { position: fixed; left: 50%; transform: translateX(-50%); top: max(56px, calc(env(safe-area-inset-top) + 48px)); max-width: min(520px, calc(100% - 24px)); padding: 8px 14px; font-size: 14px; line-height: 1.6; pointer-events: none; z-index: 5; }
+#b-info .bi-name { color: var(--gold); font-size: 15px; }
+#b-info .bi-name small { color: var(--dim); font-size: 13px; }
+#b-menu.one-col { grid-template-columns: 1fr; }
+#b-menu.one-col .b-item span { overflow: visible; }
+#hud-hp .psn { color: #c08aff; font-size: 12px; border: 1px solid #c08aff; border-radius: 3px; padding: 0 2px; }
+.touch #b-info { top: max(44px, calc(env(safe-area-inset-top) + 40px)); font-size: 13px; padding: 6px 10px; }

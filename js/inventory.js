@@ -121,10 +121,10 @@ function takeById(id, n) {
 const countFree = id => S.bag.reduce((n, s) => n + (s.id === id && !s.lock ? s.n : 0), 0);
 
 // ---------- 怪物掉落 ----------
-function rollDrops(enemyId) {
-  const t = DROPS[enemyId], out = [];
+function rollDrops(enemyId, bonus = 0) {
+  const t = DROPS[enemyId], out = [], max = 2 + bonus;
   if (!t) return out;
-  const roll = (list, mk) => { for (const [x, p] of list || []) if (out.length < 2 && Math.random() < p) out.push(mk(x)); };
+  const roll = (list, mk) => { for (const [x, p] of list || []) if (out.length < max && Math.random() < p) out.push(mk(x)); };
   roll(t.rare, id => makeStack(id));
   roll(t.equip, ids => makeStack(pick(ids), 1, { g: rollDropGrade() }));
   roll(t.loot, ids => makeStack(pick(ids)));
@@ -224,10 +224,11 @@ async function fieldMenu() {
   if (S.choice || S.busy || S.dialog || B.on) return;
   sfx('ok');
   while (true) {
-    const i = await choose(`選單　　${S.gold} G　　背包 ${usedSlots()}/${bagCap()}`, ['背包', '裝備', '隊伍狀態', '關閉']);
+    const i = await choose(`選單　　${S.gold} G　　背包 ${usedSlots()}/${bagCap()}`, ['背包', '裝備', '隊伍狀態', '怪物筆記', '關閉']);
     if (i === 0) await bagMenu();
     else if (i === 1) await equipMenu();
     else if (i === 2) await statusMenu();
+    else if (i === 3) await bookMenu();
     else return;
   }
 }
@@ -265,9 +266,10 @@ async function itemAction(s) {
   if (o === '使用') {
     const who = await choose('對誰使用？', S.party.map(m => { const st = heroStats(m); return { label: HEROES[m.id].name, sub: `HP ${m.hp}/${st.hp}　MP ${m.mp}/${st.mp}` }; }));
     if (who < 0) return;
-    const m = S.party[who], st = heroStats(m), r = useItemOn(s, S.party[0], m);
+    const m = S.party[who], st = heroStats(m), wasPoison = !!m.poison, r = useItemOn(s, S.party[0], m);
     removeFrom(s, 1); sfx('heal');
-    await say(null, [`${HEROES[m.id].name}${r.hp ? `回復了 ${r.hp} HP` : ''}${r.hp && r.mp ? '、' : ''}${r.mp ? `回復了 ${r.mp} MP` : ''}${!r.hp && !r.mp ? '……好像沒什麼效果' : ''}。（HP ${m.hp}/${st.hp}）`]);
+    const cured = wasPoison && !m.poison;
+    await say(null, [`${HEROES[m.id].name}${r.hp ? `回復了 ${r.hp} HP` : ''}${r.hp && r.mp ? '、' : ''}${r.mp ? `回復了 ${r.mp} MP` : ''}${cured ? `${r.hp || r.mp ? '，' : ''}毒解掉了` : ''}${!r.hp && !r.mp && !cured ? '……好像沒什麼效果' : ''}。（HP ${m.hp}/${st.hp}）`]);
   } else if (o === '裝備') {
     const who = await choose(`誰要裝備${itemName(s)}？`, S.party.map(m => ({ label: HEROES[m.id].name, sub: equipCompare(m, s) })));
     if (who < 0) return;
@@ -287,6 +289,7 @@ function useItemOn(s, user, m) {
   let hp = 0, mp = 0;
   if (d.type === 'scroll') { const us = heroStats(user); hp = Math.round((scrollMatk(d, us) * d.power + 10) * gm * us.affMul); }
   else { hp = Math.round((d.heal || 0) * gm); mp = Math.round((d.mpHeal || 0) * gm); }
+  if (d.cure && m.poison && (d.cure === 'all' || d.cure.includes('poison'))) { delete m.poison; }
   const h0 = m.hp, m0 = m.mp;
   m.hp = Math.min(st.hp, m.hp + hp); m.mp = Math.min(st.mp, m.mp + mp);
   return { hp: m.hp - h0, mp: m.mp - m0 };
@@ -340,8 +343,11 @@ async function statusMenu() {
     return `${d.name}　${d.race || ''}・${d.job}　Lv${m.lv}（經驗 ${m.exp}/${expToNext(m.lv)}）\n` +
       `HP ${m.hp}/${st.hp}　MP ${m.mp}/${st.mp}　物攻 ${st.atk}　魔攻 ${st.matk}\n` +
       `物防 ${st.def}　魔防 ${st.mdef}　速度 ${st.spd}　爆擊率 ${Math.round(st.crit * 100)}%\n` +
-      `魔法親和度：${affName(st.aff)}（${st.aff}）　魔法威力 ×${st.affMul.toFixed(2)}`;
+      `魔法親和度：${affName(st.aff)}（${st.aff}）　魔法威力 ×${st.affMul.toFixed(2)}` +
+      (m.poison ? `\n中毒中：大約還有 ${Math.ceil(m.poison.min)} 分鐘（遊戲時間）才會退` : '');
   });
+  const rep = S.rep || {};
+  if (rep.mercy || rep.ruthless) pages.push(`名聲\n放過求饒的怪物：${rep.mercy || 0} 次\n打倒求饒的怪物：${rep.ruthless || 0} 次`);
   await say(null, pages);
 }
 
@@ -607,7 +613,9 @@ async function marcoInfo(n) {
   if (await choose('付 30 G 買情報？', ['付錢', '算了']) !== 0) return;
   S.gold -= 30; sfx('coin');
   const mv = marcoVisit(), info = MARCO_INFO[mv.info % MARCO_INFO.length]; mv.info++;
-  await say(n.name, ['嘿嘿，謝啦。告訴你喔……', ...info], n);
+  const lines = info.filter(x => typeof x === 'string'), extra = info.find(x => typeof x === 'object');
+  await say(n.name, ['嘿嘿，謝啦。告訴你喔……', ...lines], n);
+  if (extra && extra.lore) bookLore(extra.lore);
 }
 // 馬可的行程（告示板、他自己的台詞用）
 function marcoSchedule() {

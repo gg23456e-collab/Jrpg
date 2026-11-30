@@ -52,6 +52,7 @@ function makeSave() {
     minutes: S.minutes, day: S.day, flags: S.flags,
     party: S.party, left: S.left || {}, bag: S.bag, gold: S.gold, encounter: S.encounter,
     bagCap: S.bagCap, storage: S.storage, shops: S.shops, buyback: S.buyback, marco: S.marco, sortQ: !!S.sortQ,
+    book: S.book || {}, rep: S.rep || {}, spared: S.spared || [],
     npcs: S.npcs.map(n => ({ id: n.id, x: n.x, y: n.y, dir: n.dir, visible: n.visible, pi: n.pi || 0, map: n.map || 'village' })),
   };
 }
@@ -65,6 +66,7 @@ function applySave(d) {
   S.bag = Array.isArray(d.bag) ? d.bag : Object.entries(d.bag || {}).filter(([k, n]) => ITEMS[k] && n > 0).map(([k, n]) => makeStack(k, n));
   S.bag = S.bag.filter(x => ITEMS[x.id]);
   S.bagCap = d.bagCap || BAG_START; S.storage = d.storage || []; S.shops = d.shops || {}; S.buyback = d.buyback || {}; S.marco = d.marco || null; S.sortQ = !!d.sortQ;
+  S.book = d.book || {}; S.rep = d.rep || {}; S.spared = d.spared || []; S.mobs = {}; S.lastMob = null;
   for (const n of S.npcs) n.inParty = S.party.some(m => m.id === n.id);
   for (const sn of d.npcs || []) { const n = S.npcs.find(x => x.id === sn.id); if (n) Object.assign(n, sn, { target: null, wait: 0 }); }
   useMap(d.mapId);
@@ -91,9 +93,9 @@ async function churchMenu(obj) {
     const i = ['休息（回復 HP、MP）', '存檔', '存檔碼（匯出／匯入）'].indexOf(o);
     if (o === '買東西') { const why = shopClosed('church'); if (why) await say(null, [why]); else await shopMenu('church'); continue; }
     if (i === 0) {
-      for (const m of S.party) { const st = heroStats(m); m.hp = st.hp; m.mp = st.mp; }
+      for (const m of S.party) { const st = heroStats(m); m.hp = st.hp; m.mp = st.mp; delete m.poison; }
       sfx('heal');
-      await say(null, ['你在長椅上靜靜休息了一會兒……', '（HP、MP 全部回復了）']);
+      await say(null, ['你在長椅上靜靜休息了一會兒……', '（HP、MP 全部回復了，身上的毒也解了）']);
     } else if (i === 1) {
       const slot = await choose('要存在哪一格？', [1, 2, 3].map(slotLabel));
       if (slot < 0) continue;
