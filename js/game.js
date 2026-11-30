@@ -29,7 +29,7 @@ FILES.smith_building = FILES.smith; FILES.smith = 'assets/chars/smith-walk.png';
 
 function loadAll() {
   return Promise.all(Object.entries(FILES).map(([k, src]) => new Promise((ok, err) => {
-    const im = new Image(); im.onload = () => { IMG[k] = im; ok(); }; im.onerror = () => err(src); im.src = src;
+    const im = new Image(); im.onload = () => { IMG[k] = im; ok(); }; im.onerror = () => err(src); im.src = src + '?' + VERSION;   // 加版本號：圖片更新後不會讀到舊的快取
   })));
 }
 
