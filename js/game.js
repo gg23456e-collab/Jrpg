@@ -14,7 +14,7 @@ const DIR_ROW = { down: 0, left: 1, right: 2, up: 3 };
 const FILES = {
   grassDirt: 'assets/tiles/grass-dirt.png', dirtPath: 'assets/tiles/dirt-path.png', pond: 'assets/tiles/pond.png',
   allen: 'assets/chars/allen-walk.png', chief: 'assets/chars/chief-walk.png', smith: 'assets/chars/smith-walk.png',
-  tavernkeeper: 'assets/chars/tavernkeeper-walk.png', priest: 'assets/chars/priest-walk.png',
+  tavernkeeper: 'assets/chars/tavernkeeper-walk.png', priest: 'assets/chars/priest-walk.png', guard: 'assets/chars/guard-walk.png',
 };
 for (const b of ['cottage', 'tavern', 'smith', 'church']) FILES[b] = `assets/buildings/${b}.png`;
 for (const o of ['well', 'lamp', 'barrel', 'crates', 'signpost', 'haybale', 'rock', 'bench', 'market-stall', 'wagon', 'noticeboard',
@@ -104,6 +104,11 @@ function updateNPC(n, dt) {
   if (S.dialog && S.dialog.npc === n) return;
   let goal = null;
   if (plan.act === 'stand' || plan.act === 'home') goal = plan.at;
+  if (plan.act === 'patrol') {
+    // 巡邏：照順序走過每個點，每到一點停一下
+    if (n.wait > 0) { n.wait -= dt; return; }
+    n.pi = (n.pi || 0) % plan.points.length; goal = plan.points[n.pi];
+  }
   if (plan.act === 'wander') {
     if (!n.visible) { n.visible = true; }
     if (n.wait > 0) { n.wait -= dt; return; }
@@ -116,13 +121,14 @@ function updateNPC(n, dt) {
     if (plan.act === 'home') n.visible = false;
     if (plan.act === 'stand' && plan.face) n.dir = plan.face;
     if (plan.act === 'wander') { n.target = null; n.wait = 2 + Math.random() * 4; }
+    if (plan.act === 'patrol') { n.pi++; n.wait = 1.5 + Math.random() * 2; }
     return;
   }
   if (!n.visible) { n.x = gx; n.y = gy; return; }
   const step = Math.min(dist, n.speed * dt), ox = n.x, oy = n.y;
   moveChar(n, dx / dist * step, dy / dist * step);
   n.dir = faceOf(dx, dy, n.dir); n.moving = true; n.anim += dt;
-  if (Math.hypot(n.x - ox, n.y - oy) < step * 0.3) { n.stuck = (n.stuck || 0) + dt; if (n.stuck > 1.5) { n.target = null; n.wait = 1; if (plan.act !== 'wander') { n.x = gx; n.y = gy; } } }
+  if (Math.hypot(n.x - ox, n.y - oy) < step * 0.3) { n.stuck = (n.stuck || 0) + dt; if (n.stuck > 1.5) { n.target = null; n.wait = 1; n.stuck = 0; if (plan.act === 'patrol') n.pi++; else if (plan.act !== 'wander') { n.x = gx; n.y = gy; } } }
 }
 
 // ---------- 調查／對話 ----------
