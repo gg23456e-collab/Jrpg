@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.2.7';
-const VERSION_NOTE = '新的野外音樂、岩石丘陵背景重畫';
+const VERSION = 'v0.2.8';
+const VERSION_NOTE = '勝利短曲、旅行商人重畫';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',

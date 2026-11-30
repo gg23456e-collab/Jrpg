@@ -355,6 +355,7 @@ async function battleFinished(result) {
     return;
   }
   S.encounter = Math.max(S.encounter, 400);
+  stopJingle(2.5);
   startMusic(S.map.music, 0.6, 3.0);   // 野外音樂慢慢回來
   await fadeTo(0, 300); S.busy = false;
 }
@@ -379,7 +380,7 @@ const AUDIO = { ctx: null, gain: null, src: null, on: true, buffers: {}, name: n
 // 戰鬥曲有前奏：播完前奏後在 loopStart～loopEnd 之間循環
 const LOOPS = { battle: [12.72, 63.2459], field: [22.66, 62.64857] };
 // 每首曲子的音量和高音（shelf：削掉刺耳的高音，單位 dB）
-const MIX = { village: { vol: 1 }, field: { vol: 1.1 }, battle: { vol: 0.8, shelf: -3 }, victory: { vol: 0.8 } };
+const MIX = { village: { vol: 1 }, field: { vol: 1.1 }, battle: { vol: 0.8, shelf: -3 }, victory: { vol: 0.7 } };
 const MUSIC_VOL = 0.42, SFX_VOL = 0.55;
 async function loadMusic(name) {
   if (name in AUDIO.buffers) return AUDIO.buffers[name];
@@ -424,7 +425,16 @@ async function playJingle(name) {
   if (!buf) { sfx('win'); return 1.4; }
   const s = AUDIO.ctx.createBufferSource(), g = AUDIO.ctx.createGain();
   s.buffer = buf; g.gain.value = (MIX[name] || { vol: 1 }).vol; s.connect(g); g.connect(AUDIO.gain); s.start();
+  AUDIO.jingle = { s, g };
   return buf.duration;
+}
+// 離開戰鬥時，勝利短曲如果還沒播完，就慢慢淡出
+function stopJingle(fade = 2) {
+  const j = AUDIO.jingle; AUDIO.jingle = null;
+  if (!j || !AUDIO.ctx) return;
+  const t = AUDIO.ctx.currentTime;
+  j.g.gain.cancelScheduledValues(t); j.g.gain.setValueAtTime(j.g.gain.value, t); j.g.gain.linearRampToValueAtTime(0, t + fade);
+  try { j.s.stop(t + fade + 0.05); } catch (e) {}
 }
 function initAudio() {
   if (AUDIO.ctx) return;
