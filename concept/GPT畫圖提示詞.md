@@ -57,3 +57,22 @@ A gruff old dwarf blacksmith with a big gray beard, bushy eyebrows, a leather ap
 
 GPT 畫的圖就算 1 到 3 點不完美也沒關係，Claude 可以幫忙縮小、對齊格子、統一顏色。
 最差的情況，GPT 的圖也很適合拿來當**頭像**和**概念設計**，再由 Claude 照著畫成遊戲用的小圖。
+
+## 怪物戰鬥圖（v2，指定像素大小）
+
+```
+Pixel art battle sprite sheet for a side-view turn-based JRPG, 16-bit SNES style, same style as the hero sprite sheet.
+Solid flat magenta background (#FF00FF), no shadows on the background, no text, no grid lines.
+
+Layout: 3 rows × 4 columns. Every cell is exactly 64×64 art pixels. One monster per row, all facing RIGHT.
+Columns: 1 idle, 2 idle (slight bob), 3 attack, 4 hurt.
+Row 1: green slime, about 28 pixels wide and 20 pixels tall.
+Row 2: goblin with a wooden club, about 36 pixels tall (a bit shorter than the hero).
+Row 3: grey horned wolf, about 48 pixels wide and 36 pixels tall.
+Feet on the same ground line near the bottom of each cell.
+
+Real pixel art: draw at 256×192 art pixels, then enlarge exactly 6× with nearest neighbor,
+so every art pixel is a crisp 6×6 square. No anti-aliasing, no blur, no soft gradients, no painterly brush strokes.
+1-pixel dark outline, limited palette (about 16 colors per monster), clear shading in 2–3 flat tones.
+Small details must still read clearly: yellow eyes, white fangs, red open mouth on attack.
+```
