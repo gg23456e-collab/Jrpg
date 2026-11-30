@@ -20,17 +20,17 @@ function newHero(id, lv = 1) {
 // ---------- 開始戰鬥 ----------
 function startBattle(list) {
   const B_ = B;
-  B_.on = true; B_.over = false; B_.turn = 0; B_.popups = []; B_.msgText = ''; B_.target = null;
+  B_.on = true; B_.over = false; B_.turn = 0; B_.popups = []; B_.parts = []; B_.slashes = []; B_.quake = 0; B_.freeze = 0; B_.hurtFlash = 0; B_.msgText = ''; B_.target = null;
   B_.enemies = list.map((id, i) => {
     const d = ENEMIES[id];
     return { side: 'enemy', id, def: d, name: d.name, hp: d.hp, maxhp: d.hp, st: { ...d, dr: 0, crit: 0.05, critDmg: 1.5 },
-      img: IMG['mon_' + d.img], fw: d.fw, fh: d.fh, alive: true, alpha: 1, ox: 0, pose: 'idle', flash: 0, shake: 0, phase: Math.random() * 2 };
+      img: IMG['mon_' + d.img], fw: d.fw, fh: d.fh, alive: true, alpha: 1, ox: -260, oy: 0, pose: 'idle', flash: 0, shake: 0, phase: Math.random() * 2 };
   });
   // 同名的怪加上 A、B、C
   const cnt = {}; for (const e of B_.enemies) cnt[e.id] = (cnt[e.id] || 0) + 1;
   const seen = {}; for (const e of B_.enemies) if (cnt[e.id] > 1) e.name += 'ＡＢＣＤ'[seen[e.id] = (seen[e.id] || 0) + 1, seen[e.id] - 1];
   B_.party = S.party.map(m => ({ side: 'party', m, name: HEROES[m.id].name, get hp() { return m.hp; }, set hp(v) { m.hp = v; },
-    st: heroStats(m), alive: m.hp > 0, alpha: 1, ox: 0, pose: m.hp > 0 ? 'idle' : 'ko', flash: 0, shake: 0, phase: 0, buffs: {} }));
+    st: heroStats(m), alive: m.hp > 0, alpha: 1, ox: 160, oy: 0, fw: 30, fh: 46, pose: m.hp > 0 ? 'idle' : 'ko', flash: 0, shake: 0, phase: 0, buffs: {} }));
   for (const p of B_.party) p.maxhp = p.st.hp;
   B_.bg = null;
   $('battle-ui').classList.remove('hidden');
@@ -39,7 +39,11 @@ function startBattle(list) {
   startMusic('battle');
   const names = [...new Set(B_.enemies.map(e => e.def.name))].join('、');
   msg(`${names}出現了！`);
-  setTimeout(() => battleLoop(), 900);
+  // 登場：怪物從左邊、隊伍從右邊滑進來
+  (async () => {
+    await tween(420, k => { for (const e of B_.enemies) e.ox = -260 * (1 - ease(k)); for (const p of B_.party) p.ox = 160 * (1 - ease(k)); });
+    await wait(500); battleLoop();
+  })();
 }
 
 function msg(t) { B.msgText = t; $('b-msg').textContent = t; }
@@ -141,13 +145,13 @@ function menu(title, items, back) {
   items.forEach((it, i) => {
     const b = document.createElement('button'); b.className = 'b-item'; b.disabled = !!it.disabled;
     b.innerHTML = `<span>${it.label}</span><small>${it.sub || ''}</small>`;
-    b.onclick = () => { if (!it.disabled) { B.menu.sel = i; menuSel(); it.pick(); } };
+    b.onclick = () => { if (!it.disabled) { B.menu.sel = i; menuSel(); sfx('ok'); it.pick(); } };
     b.onmouseenter = () => { if (!it.disabled) { B.menu.sel = i; menuSel(); } };
     el.appendChild(b);
   });
   if (!items.length) el.insertAdjacentHTML('beforeend', '<div class="b-hint">（什麼都沒有）</div>');
   if (back && document.body.classList.contains('touch')) {
-    const b = document.createElement('button'); b.className = 'b-item'; b.innerHTML = '<span class="dim">← 返回</span>'; b.onclick = back; el.appendChild(b);
+    const b = document.createElement('button'); b.className = 'b-item'; b.innerHTML = '<span class="dim">← 返回</span>'; b.onclick = () => { sfx('back'); back(); }; el.appendChild(b);
   }
   el.insertAdjacentHTML('beforeend', '<div class="b-hint" id="b-hint"></div>');
   menuSel();
@@ -161,11 +165,14 @@ function menuSel() {
 function battleKey(k) {
   if (B.waitKey) { if ([' ', 'Enter', 'z', 'e', 'Escape', 'x'].includes(k)) { const f = B.waitKey; B.waitKey = null; f(); } return; }
   const m = B.menu; if (!m) return;
-  const n = m.items.length, step = d => { if (!n) return; let i = m.sel; do { i = (i + d + n) % n; } while (m.items[i].disabled && i !== m.sel); m.sel = i; menuSel(); };
-  if (['ArrowUp', 'w', 'ArrowLeft', 'a'].includes(k)) step(-1);
-  else if (['ArrowDown', 's', 'ArrowRight', 'd'].includes(k)) step(1);
-  else if ([' ', 'Enter', 'z', 'e'].includes(k)) { const it = m.items[m.sel]; if (it && !it.disabled) it.pick(); }
-  else if (['Escape', 'x', 'Backspace'].includes(k) && m.back) m.back();
+  const n = m.items.length, step = d => { if (!n) return; let i = m.sel; do { i = (i + d + n) % n; } while (m.items[i].disabled && i !== m.sel); m.sel = i; menuSel(); sfx('cursor'); };
+  // 選單排成兩欄：上下一次跳兩格，左右一次一格
+  if (['ArrowUp', 'w'].includes(k)) step(n > 2 ? -2 : -1);
+  else if (['ArrowDown', 's'].includes(k)) step(n > 2 ? 2 : 1);
+  else if (['ArrowLeft', 'a'].includes(k)) step(-1);
+  else if (['ArrowRight', 'd'].includes(k)) step(1);
+  else if ([' ', 'Enter', 'z', 'e'].includes(k)) { const it = m.items[m.sel]; if (it && !it.disabled) { sfx('ok'); it.pick(); } }
+  else if (['Escape', 'x', 'Backspace'].includes(k) && m.back) { sfx('back'); m.back(); }
 }
 // 點畫面上的敵人也能選
 function battleTap(cx, cy) {
@@ -174,7 +181,7 @@ function battleTap(cx, cy) {
   const x = cx * (window.devicePixelRatio || 1) / B.scale, y = cy * (window.devicePixelRatio || 1) / B.scale;
   for (const e of B.pickFrom) if (Math.abs(x - e.x) < e.fw / 2 + 6 && y > e.y - e.fh - 6 && y < e.y + 6) {
     const i = B.menu.items.findIndex(it => it.label === e.name);
-    if (i >= 0) { B.menu.sel = i; menuSel(); B.menu.items[i].pick(); }
+    if (i >= 0) { B.menu.sel = i; menuSel(); sfx('ok'); B.menu.items[i].pick(); }
     return;
   }
 }
@@ -202,25 +209,61 @@ function pickTarget() {
 }
 function popup(x, y, text, color = '#fff', size = 1) { B.popups.push({ x, y, text, color, size, t: 0 }); }
 
+// ---------- 動作與特效 ----------
+const ease = k => 1 - Math.pow(1 - k, 3);
+async function tween(ms, f) {
+  const t0 = performance.now();
+  while (true) { const k = Math.min(1, (performance.now() - t0) / ms); f(k); if (k >= 1) return; await wait(16); }
+}
+// 打中的那一瞬間：音效、閃白、震動、火花、劍光、傷害數字
+function hitFx(a, t, r, style) {
+  const dir = a.side === 'party' ? -1 : 1, h = t.fh || 46;
+  const cx = t.x - dir * 4, cy = t.y - h * 0.5;
+  sfx(t.guard ? 'guard' : r.crit ? 'crit' : style === 'bite' ? 'bite' : style === 'blunt' ? 'thud' : 'hit');
+  t.flash = 1; if (t.alive) t.pose = 'hurt';
+  B.quake = Math.max(B.quake || 0, r.crit ? 7 : 3.5);
+  B.freeze = r.crit ? 0.17 : 0.08;                     // 頓一下（打擊停頓）
+  if (t.side === 'party') B.hurtFlash = r.crit ? 0.5 : 0.3;
+  const cols = t.side === 'enemy' && t.id === 'slime' ? ['#b8f060', '#78d030', '#fff'] : ['#fff', '#ffe9a0', '#ffd75a'];
+  for (let i = 0; i < (r.crit ? 16 : 10); i++) {
+    const ang = (dir > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 2.2, sp = 60 + Math.random() * (r.crit ? 160 : 110);
+    B.parts.push({ x: cx, y: cy, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 40, t: 0, life: 0.35 + Math.random() * 0.25, c: cols[i % cols.length], s: Math.random() < 0.3 ? 2 : 1 });
+  }
+  B.slashes.push({ x: cx, y: cy, t: 0, kind: style, dir, crit: r.crit });
+  B.popups.push({ x: t.x, y: t.y - h * 0.75, text: String(r.dmg), color: r.crit ? '#ffd75a' : t.side === 'party' ? '#ffb0a0' : '#fff', size: r.crit ? 1.5 : 1.1, t: 0 });
+  if (r.crit) popup(t.x, t.y - h - 8, '爆擊！', '#ffd75a', 0.85);
+  if (r.el > 1) popup(t.x, t.y - h - 20, '弱點！', '#ff9a6a', 0.85);
+  if (t.guard) popup(t.x, t.y - h - 8, '防禦', '#9fd0ff', 0.8);
+}
 async function strike(a, t, power, kind, label) {
   const dir = a.side === 'party' ? -1 : 1;
-  if (label) msg(`${a.name}的${label}！`); else msg(`${a.name}的攻擊！`);
-  // 往前衝
-  for (let i = 1; i <= 5; i++) { a.ox = dir * i * 5; await wait(22); }
-  a.pose = 'attack';
-  if (a.side === 'party') { for (const f of [0, 1, 2]) { a.af = f; await wait(f === 2 ? 60 : 85); } }
-  else await wait(140);
+  msg(label ? `${a.name}的${label}！` : `${a.name}的攻擊！`);
+  if (label) { a.flash = 0.7; a.glow = 1; sfx('buff'); await wait(300); }      // 技能：先蓄力
+  // 預備動作：往後縮
+  if (a.side === 'party') { a.pose = 'attack'; a.af = 0; }
+  await tween(120, k => a.ox = -dir * 7 * ease(k));
+  // 衝到目標面前
+  const gap = (t.fw || 30) / 2 + (a.fw || 30) / 2 - 6;
+  const dx = (t.x - dir * gap) - a.x, dy = t.y - a.y + 1;
+  sfx('swing');
+  await tween(140, k => { a.ox = -dir * 7 + (dx + dir * 7) * ease(k); a.oy = dy * ease(k); });
+  // 揮下去
+  if (a.side === 'party') { a.af = 1; await wait(35); a.af = 2; } else a.pose = 'attack';
+  const style = a.side === 'party' ? 'slash' : a.id === 'hornwolf' ? 'bite' : a.id === 'goblin' ? 'blunt' : 'blunt';
   const r = calcDamage(a, t, power, kind);
   t.hp = Math.max(0, t.hp - r.dmg);
-  t.flash = 1; t.shake = 1; if (t.alive) t.pose = 'hurt';
-  popup(t.x, t.y - (t.fh || 48) * 0.7, String(r.dmg), r.crit ? '#ffd75a' : '#fff', r.crit ? 1.5 : 1);
-  if (r.crit) popup(t.x, t.y - (t.fh || 48) - 6, '爆擊！', '#ffd75a', 0.8);
-  if (r.el > 1) popup(t.x, t.y - (t.fh || 48) - 18, '弱點！', '#ff9a6a', 0.8);
+  hitFx(a, t, r, style);
   renderParty();
-  if (a.side === 'party') { a.af = 3; await wait(120); } else await wait(160);
-  for (let i = 4; i >= 0; i--) { a.ox = dir * i * 5; await wait(22); }
-  a.pose = 'idle';
-  await wait(260);
+  await wait(r.crit ? 170 : 90);
+  // 目標被擊退
+  tween(260, k => t.ox = dir * (r.crit ? 14 : 8) * Math.sin(Math.PI * Math.min(1, k * 1.3)) * (1 - k * 0.5));
+  if (a.side === 'party') a.af = 3;
+  await wait(170);
+  // 跳回原位
+  const ox0 = a.ox, oy0 = a.oy;
+  await tween(200, k => { a.ox = ox0 * (1 - ease(k)); a.oy = oy0 * (1 - ease(k)); });
+  a.ox = 0; a.oy = 0; a.pose = 'idle'; a.glow = 0; t.ox = 0;
+  await wait(200);
   if (t.hp <= 0) await knockOut(t);
   else t.pose = t.guard ? 'guard' : 'idle';
 }
@@ -228,12 +271,17 @@ async function knockOut(t) {
   t.alive = false;
   if (t.side === 'enemy') {
     msg(`打倒了${t.name}！`);
-    for (let i = 0; i < 10; i++) { t.alpha = 1 - i / 10; t.flash = i % 2; await wait(45); }
+    sfx('die');
+    for (let i = 0; i < 6; i++) { t.flash = i % 2 ? 0 : 1; await wait(50); }
+    // 化成光點消散
+    const h = t.fh || 40;
+    for (let i = 0; i < 26; i++) B.parts.push({ x: t.x + (Math.random() - 0.5) * t.fw * 0.7, y: t.y - Math.random() * h, vx: (Math.random() - 0.5) * 40, vy: -30 - Math.random() * 60, t: 0, life: 0.5 + Math.random() * 0.5, c: ['#fff', '#e8e0ff', '#c8b8ff'][i % 3], s: Math.random() < 0.4 ? 2 : 1, g: -20 });
+    await tween(380, k => { t.alpha = 1 - k; t.sink = k * 6; t.flash = 1 - k; });
     t.alpha = 0;
   } else {
-    t.pose = 'ko'; msg(`${t.name}倒下了……`); await wait(600);
+    sfx('down'); t.pose = 'ko'; msg(`${t.name}倒下了……`); await wait(700);
   }
-  await wait(250);
+  await wait(200);
 }
 
 async function doAction(a) {
@@ -245,7 +293,7 @@ async function doAction(a) {
     for (const m of moves) if ((r -= m.w) <= 0) { mv = m; break; }
     return strike(p, t, mv.power, 'phys', mv.name);
   }
-  if (a.type === 'guard') { p.pose = 'guard'; msg(`${p.name}擺出防禦姿勢。`); await wait(550); return; }
+  if (a.type === 'guard') { p.pose = 'guard'; sfx('guard'); p.flash = 0.5; msg(`${p.name}擺出防禦姿勢。`); await wait(550); return; }
   if (a.type === 'attack' || a.type === 'skill' && a.skill.type === 'phys') {
     let t = a.target;
     if (!t.alive) t = B.enemies.find(e => e.alive);
@@ -255,7 +303,7 @@ async function doAction(a) {
   if (a.type === 'skill' && a.skill.type === 'taunt') {
     p.m.mp -= a.skill.mp; p.buffs.provoke = { turns: 3 };
     msg(`${p.name}使出挑釁！敵人的目光集中過來了。`);
-    p.flash = 1; popup(p.x, p.y - 56, '嘲諷↑', '#ff9a6a', 0.9);
+    p.flash = 1; sfx('buff'); B.quake = 2; popup(p.x, p.y - 56, '嘲諷↑', '#ff9a6a', 0.9);
     renderParty(); await wait(800); return;
   }
   if (a.type === 'item') {
@@ -264,7 +312,8 @@ async function doAction(a) {
     S.bag[a.item]--;
     const before = t.hp; t.hp = Math.min(t.maxhp, t.hp + it.heal);
     msg(`${p.name}使用了${it.name}。`);
-    popup(t.x, t.y - 50, '+' + (t.hp - before), '#7fe07a');
+    popup(t.x, t.y - 50, '+' + (t.hp - before), '#7fe07a'); sfx('heal');
+    for (let i = 0; i < 12; i++) B.parts.push({ x: t.x + (Math.random() - 0.5) * 24, y: t.y - Math.random() * 40, vx: 0, vy: -20 - Math.random() * 30, t: 0, life: 0.7, c: ['#b8ffb0', '#fff'][i % 2], s: 1, g: -10 });
     renderParty(); await wait(800); return;
   }
 }
@@ -273,7 +322,7 @@ async function tryEscape(p) {
   const chance = Math.max(0.25, Math.min(0.95, 0.55 + (p.st.spd - avg) * 0.05 + (B.turn - 1) * 0.1));
   msg(`${p.name}想要逃跑……`); await wait(700);
   if (Math.random() < chance) {
-    msg('成功逃走了！');
+    msg('成功逃走了！'); sfx('run');
     for (const q of B.party) q.pose = 'idle';
     for (let i = 1; i <= 12; i++) { for (const q of B.party) if (q.alive) q.ox = i * 6; await wait(30); }
     await wait(300);
@@ -288,7 +337,7 @@ async function endBattle(result) {
   if (result === 'win') {
     const exp = B.enemies.reduce((s, e) => s + e.def.exp, 0), gold = B.enemies.reduce((s, e) => s + e.def.gold, 0);
     for (const p of B.party) if (p.alive) p.pose = 'win';
-    S.gold += gold;
+    S.gold += gold; sfx('win');
     msg(`勝利！獲得 ${exp} 經驗值、${gold} 金幣。`);
     await wait(500); await waitConfirm();
     for (const p of B.party) {
@@ -298,7 +347,7 @@ async function endBattle(result) {
         const old = heroStats(m); m.exp -= expToNext(m.lv); m.lv++;
         const nw = heroStats(m);
         m.hp += nw.hp - old.hp; m.mp += nw.mp - old.mp; p.st = nw; p.maxhp = nw.hp;
-        popup(p.x, p.y - 60, 'LEVEL UP!', '#ffd75a', 1);
+        popup(p.x, p.y - 60, 'LEVEL UP!', '#ffd75a', 1); sfx('levelup');
         msg(`${p.name}升到 ${m.lv} 級了！ HP+${nw.hp - old.hp} 物攻+${nw.atk - old.atk} 物防+${nw.def - old.def} 速度+${nw.spd - old.spd}`);
         renderParty(); await wait(400); await waitConfirm();
       }
@@ -372,42 +421,81 @@ function battleSprite(a) {
   return [im, c * 64, r * 64, 64, 64];
 }
 function renderBattle(dt) {
+  // 打擊停頓：這段時間特效和震動都暫停
+  const real = dt;
+  if (B.freeze > 0) { B.freeze -= dt; dt = 0; }
   // 放大倍率：下方選單以外，至少留 150 像素高的戰場
   const dpr = window.devicePixelRatio || 1;
   B.scale = Math.max(1, Math.floor((cv.height - 158 * dpr) / 150));
   const sc = B.scale, w = cv.width / sc, h = cv.height / sc;
   const uiTop = h - (158 * dpr) / sc, horizon = Math.round(Math.min(h * 0.3, uiTop - 120));
-  if (!B.bg || B.bg.width !== Math.ceil(w) || B.bg.height !== Math.ceil(h)) B.bg = battleBackground(Math.ceil(w), Math.ceil(h), horizon);
-  ctx.setTransform(sc, 0, 0, sc, 0, 0); ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(B.bg, 0, 0);
+  if (!B.bg || B.bg.width !== Math.ceil(w) + 16 || B.bg.height !== Math.ceil(h) + 16) B.bg = battleBackground(Math.ceil(w) + 16, Math.ceil(h) + 16, horizon + 8);
+  // 畫面震動
+  let qx = 0, qy = 0;
+  if (B.quake > 0.2) { qx = Math.round((Math.random() - 0.5) * 2 * B.quake); qy = Math.round((Math.random() - 0.5) * 2 * B.quake * 0.6); B.quake *= Math.pow(0.0008, dt); }
+  else B.quake = 0;
+  ctx.setTransform(sc, 0, 0, sc, qx * sc, qy * sc); ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(B.bg, -8, -8);
   // 站位
   const gT = horizon + 30, gB = Math.max(gT + 40, uiTop - 6), mid = w / 2;
   const slots = [[0.36, 0.3], [0.16, 0.6], [0.4, 0.95], [-0.02, 0.2]];
   B.enemies.forEach((e, i) => { const [sx, sy] = slots[i]; e.x = Math.round(mid - 70 - (0.34 - sx) * 260 - Math.max(0, w - 520) * 0.12); e.y = Math.round(gT + (gB - gT) * sy); });
   B.party.forEach((p, i) => { p.x = Math.round(mid + 80 + i * 14 + Math.max(0, w - 520) * 0.12); p.y = Math.round(gT + (gB - gT) * (0.5 + (i - (B.party.length - 1) / 2) * 0.28)); p.fh = 46; p.fw = 30; });
   // 依 y 排序畫
-  const all = [...B.enemies, ...B.party].sort((a, b) => a.y - b.y);
+  const all = [...B.enemies, ...B.party].sort((a, b) => (a.y + (a.oy || 0)) - (b.y + (b.oy || 0)));
   for (const a of all) {
     if (a.alpha <= 0) continue;
     const [im, sx, sy, sw, sh] = battleSprite(a);
-    const shake = a.shake > 0 ? Math.round(Math.sin(a.shake * 40) * 3) : 0;
-    const x = Math.round(a.x - sw / 2 + a.ox + shake), y = Math.round(a.y - sh + (a.side === 'party' ? 4 : 2));
+    const fx = a.x + a.ox, fy = a.y + (a.oy || 0);
+    const x = Math.round(fx - sw / 2), y = Math.round(fy - sh + (a.side === 'party' ? 4 : 2) + (a.sink || 0));
     ctx.globalAlpha = a.alpha * 0.3; ctx.fillStyle = '#203010';
-    ctx.beginPath(); ctx.ellipse(a.x + a.ox, a.y, a.side === 'party' ? 13 : sw * 0.32, 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(fx, fy, a.side === 'party' ? 13 : sw * 0.32, 4, 0, 0, Math.PI * 2); ctx.fill();
+    // 技能蓄力：腳下的光
+    if (a.glow) { ctx.globalAlpha = 0.5 + Math.sin(performance.now() / 40) * 0.2; ctx.fillStyle = '#ffe9a0'; ctx.beginPath(); ctx.ellipse(fx, fy, 18, 5, 0, 0, Math.PI * 2); ctx.fill(); }
     ctx.globalAlpha = a.alpha;
     ctx.drawImage(im, sx, sy, sw, sh, x, y, sw, sh);
     if (a.flash > 0) {   // 被打中時閃白
       const [fc, fg] = B.flashC || (B.flashC = makeCanvas(96, 96));
       fg.clearRect(0, 0, 96, 96); fg.globalCompositeOperation = 'source-over'; fg.drawImage(im, sx, sy, sw, sh, 0, 0, sw, sh);
       fg.globalCompositeOperation = 'source-in'; fg.fillStyle = '#fff'; fg.fillRect(0, 0, 96, 96);
-      ctx.globalAlpha = a.alpha * Math.min(1, a.flash) * 0.85; ctx.drawImage(fc, 0, 0, sw, sh, x, y, sw, sh);
+      ctx.globalAlpha = a.alpha * Math.min(1, a.flash); ctx.drawImage(fc, 0, 0, sw, sh, x, y, sw, sh);
     }
     ctx.globalAlpha = 1;
-    a.flash = Math.max(0, a.flash - dt * 4); a.shake = Math.max(0, a.shake - dt * 3);
+    a.flash = Math.max(0, a.flash - dt * 5);
   }
+  // 劍光／爪痕／衝擊
+  for (const s of B.slashes) {
+    s.t += dt;
+    const k = s.t / 0.2; if (k > 1) continue;
+    ctx.save(); ctx.translate(s.x, s.y); ctx.globalAlpha = 1 - k;
+    if (s.kind === 'slash') {
+      const r = s.crit ? 26 : 20;
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = (s.crit ? 5 : 3.5) * (1 - k * 0.6);
+      ctx.beginPath(); ctx.arc(0, 0, r, -2.4 + k * 0.6, -0.4 + k * 1.4); ctx.stroke();
+      ctx.strokeStyle = '#ffe9a0'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, r - 4, -2.2 + k * 0.6, -0.6 + k * 1.4); ctx.stroke();
+      if (s.crit) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-24, 14); ctx.lineTo(24, -14); ctx.stroke(); }
+    } else if (s.kind === 'bite') {
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5;
+      for (const o of [-8, 0, 8]) { ctx.beginPath(); ctx.moveTo(o - 6, -14 + k * 4); ctx.lineTo(o + 6, 10 + k * 4); ctx.stroke(); }
+    } else {
+      // 鈍器：放射狀的衝擊
+      const r = 6 + k * 16; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 * (1 - k);
+      for (let i = 0; i < 8; i++) { const an = i / 8 * Math.PI * 2; ctx.beginPath(); ctx.moveTo(Math.cos(an) * r * 0.5, Math.sin(an) * r * 0.5); ctx.lineTo(Math.cos(an) * r, Math.sin(an) * r); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+  B.slashes = B.slashes.filter(s => s.t < 0.2);
+  // 火花、光點
+  for (const p of B.parts) {
+    p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g !== undefined ? p.g : 380) * dt; p.vx *= Math.pow(0.1, dt);
+    ctx.globalAlpha = Math.max(0, 1 - p.t / p.life); ctx.fillStyle = p.c;
+    ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s + 1, p.s + 1);
+  }
+  ctx.globalAlpha = 1;
+  B.parts = B.parts.filter(p => p.t < p.life);
   // 晚上變暗
   const [night] = lightLevel(hourNow());
-  if (night > 0) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgb(${255 - night * 150},${255 - night * 135},${255 - night * 80})`; ctx.fillRect(0, 0, w, h); ctx.globalCompositeOperation = 'source-over'; }
+  if (night > 0) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgb(${255 - night * 150},${255 - night * 135},${255 - night * 80})`; ctx.fillRect(-10, -10, w + 20, h + 20); ctx.globalCompositeOperation = 'source-over'; }
   // 選目標的游標
   const tg = B.target;
   if (tg && tg.alive) {
@@ -415,17 +503,24 @@ function renderBattle(dt) {
     ctx.fillStyle = '#1b1424'; ctx.beginPath(); ctx.moveTo(cx - 7, cy - 7); ctx.lineTo(cx + 7, cy - 7); ctx.lineTo(cx, cy + 2); ctx.fill();
     ctx.fillStyle = '#ffd75a'; ctx.beginPath(); ctx.moveTo(cx - 5, cy - 6); ctx.lineTo(cx + 5, cy - 6); ctx.lineTo(cx, cy); ctx.fill();
   }
-  // 傷害數字
+  // 傷害數字：彈出來、彈一下、停住、淡出
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const p of B.popups) {
-    p.t += dt;
-    const rise = Math.min(1, p.t / 0.25), y = p.y - rise * 12 - p.t * 6;
-    ctx.globalAlpha = Math.max(0, Math.min(1, (1.3 - p.t) / 0.3));
-    ctx.font = `bold ${Math.round(14 * p.size)}px sans-serif`;
-    ctx.lineWidth = 3; ctx.strokeStyle = '#1b1424'; ctx.strokeText(p.text, p.x, y);
-    ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, y);
+    p.t += real;
+    const t = p.t, up = t < 0.12 ? t / 0.12 * 16 : t < 0.3 ? 16 - (t - 0.12) / 0.18 * 7 : 9 + (t - 0.3) * 4;
+    const pop = 1 + Math.max(0, 1 - t / 0.15) * 0.5;
+    ctx.globalAlpha = Math.max(0, Math.min(1, (1.3 - t) / 0.3));
+    ctx.font = `900 ${Math.round(13 * p.size * pop)}px "Arial Black", sans-serif`;
+    ctx.lineWidth = 3.5; ctx.strokeStyle = '#1b1424'; ctx.lineJoin = 'round'; ctx.strokeText(p.text, p.x, p.y - up);
+    ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, p.y - up);
   }
   ctx.globalAlpha = 1;
   B.popups = B.popups.filter(p => p.t < 1.3);
+  // 自己人被打：畫面邊緣閃紅
+  if (B.hurtFlash > 0) {
+    const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.7);
+    g.addColorStop(0, 'rgba(200,20,20,0)'); g.addColorStop(1, `rgba(200,20,20,${B.hurtFlash})`);
+    ctx.fillStyle = g; ctx.fillRect(-10, -10, w + 20, h + 20); B.hurtFlash = Math.max(0, B.hurtFlash - real * 1.5);
+  }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }

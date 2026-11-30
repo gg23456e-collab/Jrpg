@@ -80,7 +80,8 @@ html, body {
 #battle-ui > * { pointer-events: auto; }
 #b-msg { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); min-width: 260px; max-width: calc(100% - 120px); padding: 8px 18px; text-align: center; font-size: 16px; }
 #b-msg:empty { display: none; }
-#b-menu { position: fixed; left: max(8px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); width: 220px; height: 150px; padding: 6px; overflow-y: auto; }
+#b-menu { position: fixed; left: max(8px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); width: 240px; min-height: 150px; padding: 6px; display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 2px; }
+#b-menu .b-title, #b-menu .b-hint { grid-column: 1 / -1; }
 #b-menu:empty { visibility: hidden; }
 #b-party { position: fixed; right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); width: min(340px, calc(100% - 252px)); height: 150px; padding: 8px 12px; }
 .b-title { color: var(--gold); font-size: 13px; padding: 2px 8px 4px; }
@@ -108,7 +109,8 @@ html, body {
 .touch #b-menu { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 2px; }
 .touch #b-menu .b-title, .touch #b-menu .b-hint { grid-column: 1 / -1; }
 .touch .b-item { padding: 6px 8px; font-size: 15px; }
-.touch #b-menu, .touch #b-party { height: 150px; }
+.touch #b-party { height: 150px; }
+.touch #b-menu { min-height: 150px; }
 .touch #b-menu .b-hint { display: none; }
 .touch #b-menu .b-title { padding: 0 8px 2px; }
 .b-item span { white-space: nowrap; }

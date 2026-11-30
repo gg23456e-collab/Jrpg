@@ -10,13 +10,25 @@ R, Cc = len(names), 4
 from PIL import ImageFilter
 im = Image.open(src).convert('RGB'); a = np.asarray(im).astype(int)
 NC = int(sys.argv[5]) if len(sys.argv) > 5 else 32
-im_s = im.filter(ImageFilter.MedianFilter(5))   # 原圖被縮放過、有點糊，先抹平雜色再取樣
+MED = int(sys.argv[6]) if len(sys.argv) > 6 else 5
+im_s = im.filter(ImageFilter.MedianFilter(MED)) if MED > 1 else im   # 原圖被縮放過、有點糊，先抹平雜色再取樣
 r_, g_, b_ = a[..., 0], a[..., 1], a[..., 2]
 bgm = (r_ > 120) & (b_ > 120) & (g_ < 120) & ((r_ + b_) / 2 - g_ > 90)   # 洋紅與邊緣的偏洋紅色
-q = im_s.quantize(colors=NC, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-pal = np.array(q.getpalette()[:NC * 3]).reshape(-1, 3)
-magpal = ((pal[:, 2] - pal[:, 1] > 25) & (pal[:, 0] - pal[:, 1] > 25))   # 偏洋紅的邊緣色
-qi = np.asarray(q).astype(int); qi = np.where(bgm | magpal[qi], -1, qi)
+# 顏色表：每種怪物（每一列）各自算，只用怪物本身的像素，背景不佔名額，
+# 眼睛、嘴巴這種小面積的顏色才留得住
+METHOD = {'mc': Image.Quantize.MEDIANCUT, 'oct': Image.Quantize.FASTOCTREE, 'max': Image.Quantize.MAXCOVERAGE}[sys.argv[7] if len(sys.argv) > 7 else 'oct']
+H0, W0 = a.shape[:2]
+qi = np.full((H0, W0), -1); pals = []
+for r in range(R):
+    y0, y1 = int(r * H0 / R), int((r + 1) * H0 / R)
+    band = np.asarray(im_s)[y0:y1]; m = ~bgm[y0:y1]
+    palimg = Image.fromarray(band[m].reshape(-1, 1, 3).astype(np.uint8)).quantize(colors=NC, method=METHOD, dither=Image.Dither.NONE)
+    qq = np.asarray(Image.fromarray(band.astype(np.uint8)).quantize(palette=palimg, dither=Image.Dither.NONE)).astype(int)
+    pal = np.array(palimg.getpalette()[:NC * 3]).reshape(-1, 3)
+    magpal = ((pal[:, 2] - pal[:, 1] > 25) & (pal[:, 0] - pal[:, 1] > 25))   # 偏洋紅的邊緣色
+    qi[y0:y1] = np.where(m & ~magpal[qq], qq + r * NC, -1)
+    pals.append(pal)
+pal = np.concatenate(pals); NCT = NC * R
 lum = np.asarray(im.convert('L')).astype(float)
 H, W = lum.shape; cw, ch = W / Cc, H / R
 def cost(L, s, px, py):
@@ -41,7 +53,7 @@ for r, name in enumerate(names):
                 sx = x0 + px + i * S; sy = y0 + py + j * S
                 blk = qi[int(sy + S * .2):int(sy + S * .8) + 1, int(sx + S * .2):int(sx + S * .8) + 1].ravel()
                 if blk.size == 0 or (blk == -1).sum() * 2 >= blk.size: continue
-                v = np.bincount(blk[blk >= 0], minlength=NC).argmax()
+                v = np.bincount(blk[blk >= 0], minlength=NCT).argmax()
                 X = ox + i; Y = oy + j
                 pts[(X, Y)] = pal[v]
         frames.append(pts)

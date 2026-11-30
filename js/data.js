@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.2.1';
-const VERSION_NOTE = '新增：旅行商人馬可、羅莎婆婆、狐族少女小葵';
+const VERSION = 'v0.2.2';
+const VERSION_NOTE = '戰鬥加上音效和打擊感、怪物換新圖、野外音樂變小聲';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -275,19 +275,19 @@ const ITEMS = {
 // weak/resist：屬性弱點與抗性（倍率）
 const ENEMIES = {
   slime: {
-    name: '史萊姆', img: 'slime', fw: 40, fh: 40,
+    name: '史萊姆', img: 'slime', fw: 48, fh: 24,
     hp: 16, atk: 5, matk: 4, def: 2, mdef: 8, spd: 6, exp: 5, gold: 4,
     elem: { fire: 1.5, water: 0.5 },
     moves: [{ w: 8, name: null, power: 1 }, { w: 2, name: '黏液衝撞', power: 1.4 }],
   },
   goblin: {
-    name: '哥布林', img: 'goblin', fw: 64, fh: 48,
+    name: '哥布林', img: 'goblin', fw: 56, fh: 48,
     hp: 26, atk: 9, matk: 2, def: 5, mdef: 3, spd: 9, exp: 9, gold: 9,
     elem: {},
     moves: [{ w: 7, name: null, power: 1 }, { w: 3, name: '棍棒猛擊', power: 1.6 }],
   },
   hornwolf: {
-    name: '角狼', img: 'hornwolf', fw: 64, fh: 48,
+    name: '角狼', img: 'hornwolf', fw: 64, fh: 40,
     hp: 38, atk: 12, matk: 2, def: 6, mdef: 4, spd: 14, exp: 15, gold: 6,
     elem: { fire: 1.3 },
     moves: [{ w: 6, name: null, power: 1 }, { w: 4, name: '撕咬', power: 1.45 }],

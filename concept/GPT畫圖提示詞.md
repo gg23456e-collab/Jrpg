@@ -76,3 +76,32 @@ so every art pixel is a crisp 6×6 square. No anti-aliasing, no blur, no soft gr
 1-pixel dark outline, limited palette (about 16 colors per monster), clear shading in 2–3 flat tones.
 Small details must still read clearly: yellow eyes, white fangs, red open mouth on attack.
 ```
+
+## 隊友：走路圖（每人一張，記得附上艾倫的走路圖當參考）
+
+```
+Pixel art walking sprite sheet for a fantasy JRPG, same art style, same size and same pixel grid as the attached hero walking sheet.
+Character: <角色描述>
+Layout: 4 rows x 3 columns, solid flat magenta background (#FF00FF), no shadows, no text, no grid lines.
+Row 1: walking toward the camera (facing down)
+Row 2: walking facing left
+Row 3: walking facing right
+Row 4: walking away from the camera (facing up, showing the back)
+Each row has 3 frames: left foot forward, standing, right foot forward.
+Every frame must be exactly the same size, with the character in the same position, and the character must look identical in every frame.
+Real pixel art: every art pixel is a crisp square, no anti-aliasing, no blur, no painterly strokes.
+```
+
+## 隊友：戰鬥圖（每人一張，記得附上艾倫的戰鬥圖當參考）
+
+```
+Pixel art battle sprite sheet for a side-view turn-based JRPG, same art style, same size and same pixel grid as the attached hero battle sheet.
+The character faces LEFT in every frame (toward enemies on the left side of the screen).
+Layout: 3 rows x 4 columns, every cell exactly 64x64 art pixels, the character's feet at the same height in every frame, solid flat magenta background (#FF00FF), no shadows, no text.
+Character: <角色描述>
+Row 1: Idle (4 frames): <待機>
+Row 2: Attack (4 frames): <攻擊>
+Row 3 (4 frames): Hurt (recoiling backward), Guard (<防禦>), Victory (<勝利>), Dying (kneeling on one knee, exhausted).
+The character must look identical in every frame: same face, same hair, same colors, same size (about 40 pixels tall, like the hero).
+Real pixel art: every art pixel is a crisp square, no anti-aliasing, no blur, no painterly strokes.
+```

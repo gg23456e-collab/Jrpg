@@ -329,6 +329,7 @@ async function changeMap(to, at) {
 async function encounterStart() {
   S.busy = true; S.keys.clear(); S.input.x = S.input.y = 0;
   const pool = FORMATIONS[inSpan(hourNow(), 19, 6) ? 'night' : 'day'];
+  sfx('encounter');
   for (let i = 0; i < 3; i++) { S.fade = 0.8; S.fadeColor = '#fff'; await wait(60); S.fade = 0; await wait(60); }
   await fadeTo(1, 200);
   startBattle(pick(pool));
@@ -376,22 +377,80 @@ function hud() {
 const AUDIO = { ctx: null, gain: null, src: null, on: true, buffers: {}, name: null };
 // 戰鬥曲有前奏：播完前奏後在 loopStart～loopEnd 之間循環
 const LOOPS = { battle: [12.72, 63.2459] };
+// 每首曲子的音量和高音（野外曲的銅管、鼓比較刺耳，把音量降低、高音削掉一點）
+const MIX = { village: { vol: 1 }, field: { vol: 0.62, shelf: -7 }, battle: { vol: 0.8, shelf: -3 } };
+const MUSIC_VOL = 0.42, SFX_VOL = 0.55;
 async function startMusic(name) {
   if (AUDIO.name === name && AUDIO.src) return;
   AUDIO.name = name;
   try {
-    if (!AUDIO.ctx) { AUDIO.ctx = new (window.AudioContext || window.webkitAudioContext)(); AUDIO.gain = AUDIO.ctx.createGain(); AUDIO.gain.gain.value = 0.5; AUDIO.gain.connect(AUDIO.ctx.destination); }
+    initAudio();
     if (!AUDIO.buffers[name]) { const r = await fetch(`assets/music/${name}.mp3`); AUDIO.buffers[name] = await AUDIO.ctx.decodeAudioData(await r.arrayBuffer()); }
     if (AUDIO.name !== name) return;   // 載入期間又換了曲子
     if (AUDIO.src) AUDIO.src.stop();
     const s = AUDIO.ctx.createBufferSource(); s.buffer = AUDIO.buffers[name]; s.loop = true;
-    if (LOOPS[name]) { s.loopStart = LOOPS[name][0]; s.loopEnd = LOOPS[name][1]; } s.connect(AUDIO.gain); s.start(); AUDIO.src = s;
+    if (LOOPS[name]) { s.loopStart = LOOPS[name][0]; s.loopEnd = LOOPS[name][1]; }
+    const mix = MIX[name] || { vol: 1 };
+    AUDIO.track.gain.value = mix.vol; AUDIO.shelf.gain.value = mix.shelf || 0;
+    s.connect(AUDIO.shelf); s.start(); AUDIO.src = s;
   } catch (e) { console.warn('音樂無法播放', e); }
+}
+function initAudio() {
+  if (AUDIO.ctx) return;
+  const c = AUDIO.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  AUDIO.master = c.createGain(); AUDIO.master.gain.value = AUDIO.on ? 1 : 0; AUDIO.master.connect(c.destination);
+  AUDIO.gain = c.createGain(); AUDIO.gain.gain.value = MUSIC_VOL; AUDIO.gain.connect(AUDIO.master);
+  AUDIO.track = c.createGain(); AUDIO.track.connect(AUDIO.gain);
+  AUDIO.shelf = c.createBiquadFilter(); AUDIO.shelf.type = 'highshelf'; AUDIO.shelf.frequency.value = 2200; AUDIO.shelf.connect(AUDIO.track);
+  AUDIO.sfx = c.createGain(); AUDIO.sfx.gain.value = SFX_VOL; AUDIO.sfx.connect(AUDIO.master);
+  // 白噪音（揮劍、打擊用）
+  const nb = c.createBuffer(1, c.sampleRate, c.sampleRate), d = nb.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  AUDIO.noise = nb;
 }
 $('btn-sound').onclick = () => {
   AUDIO.on = !AUDIO.on; $('btn-sound').classList.toggle('off', !AUDIO.on);
-  if (AUDIO.gain) AUDIO.gain.gain.value = AUDIO.on ? 0.5 : 0;
+  if (AUDIO.master) AUDIO.master.gain.value = AUDIO.on ? 1 : 0;
 };
+
+// ---------- 音效（用程式合成，不用音檔） ----------
+function sfx(name) {
+  const c = AUDIO.ctx; if (!c) return;
+  const t = c.currentTime, out = AUDIO.sfx;
+  const tone = (type, f0, f1, dur, vol, delay = 0) => {
+    const o = c.createOscillator(), g = c.createGain(); o.type = type;
+    o.frequency.setValueAtTime(f0, t + delay); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + delay + dur);
+    g.gain.setValueAtTime(0, t + delay); g.gain.linearRampToValueAtTime(vol, t + delay + 0.005); g.gain.exponentialRampToValueAtTime(0.001, t + delay + dur);
+    o.connect(g); g.connect(out); o.start(t + delay); o.stop(t + delay + dur + 0.02);
+  };
+  const noise = (dur, vol, ftype, f0, f1, q = 1, delay = 0) => {
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = AUDIO.noise; f.type = ftype; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t + delay); f.frequency.exponentialRampToValueAtTime(f1, t + delay + dur);
+    g.gain.setValueAtTime(vol, t + delay); g.gain.exponentialRampToValueAtTime(0.001, t + delay + dur);
+    s.connect(f); f.connect(g); g.connect(out); s.start(t + delay, Math.random() * 0.5); s.stop(t + delay + dur + 0.02);
+  };
+  switch (name) {
+    case 'cursor': tone('square', 1320, 1320, 0.04, 0.06); break;
+    case 'ok': tone('square', 880, 880, 0.05, 0.07); tone('square', 1320, 1320, 0.07, 0.07, 0.05); break;
+    case 'back': tone('square', 660, 440, 0.08, 0.06); break;
+    case 'swing': noise(0.14, 0.5, 'bandpass', 900, 4000, 1.2); break;
+    case 'hit': noise(0.12, 0.9, 'lowpass', 3000, 300); tone('sine', 140, 45, 0.16, 0.9); tone('square', 220, 80, 0.06, 0.15); break;
+    case 'crit': noise(0.18, 1, 'lowpass', 5000, 300); tone('sine', 160, 40, 0.22, 1); tone('triangle', 1800, 1200, 0.25, 0.25, 0.02); tone('square', 2400, 1600, 0.12, 0.08, 0.02); break;
+    case 'thud': noise(0.15, 0.8, 'lowpass', 1500, 120); tone('sine', 110, 38, 0.2, 1); break;
+    case 'bite': noise(0.08, 0.7, 'highpass', 2500, 1200); noise(0.14, 0.8, 'lowpass', 1800, 150, 1, 0.05); tone('sine', 120, 40, 0.18, 0.8, 0.05); break;
+    case 'guard': tone('square', 900, 700, 0.06, 0.12); tone('triangle', 1500, 1400, 0.25, 0.18); noise(0.08, 0.4, 'highpass', 4000, 3000); break;
+    case 'heal': [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.25, 0.18, i * 0.06)); break;
+    case 'buff': [392, 523, 659].forEach((f, i) => tone('sawtooth', f, f * 1.02, 0.12, 0.08, i * 0.05)); break;
+    case 'die': tone('square', 600, 80, 0.4, 0.12); noise(0.4, 0.35, 'lowpass', 2000, 100); break;
+    case 'down': tone('triangle', 300, 70, 0.6, 0.35); break;
+    case 'run': for (let i = 0; i < 4; i++) noise(0.05, 0.4, 'bandpass', 800, 600, 2, i * 0.08); break;
+    case 'encounter': for (let i = 0; i < 3; i++) tone('square', 880 - i * 120, 300, 0.12, 0.12, i * 0.12); noise(0.4, 0.3, 'bandpass', 600, 3000, 0.8); break;
+    case 'win': [[523, 0], [659, 0.12], [784, 0.24], [1047, 0.36], [784, 0.56], [1047, 0.68]].forEach(([f, d], i) => tone('square', f, f, i === 5 ? 0.6 : 0.14, 0.1, d)); break;
+    case 'levelup': [523, 659, 784, 1047, 1319].forEach((f, i) => tone('triangle', f, f, 0.18, 0.2, i * 0.07)); break;
+  }
+}
+
 
 // ---------- 輸入 ----------
 addEventListener('keydown', e => {
@@ -450,6 +509,7 @@ loadAll().then(() => {
   requestAnimationFrame(loop);
 }).catch(src => { $('loading').textContent = '素材載入失敗：' + src; });
 $('btn-start').onclick = () => {
+  initAudio();
   $('title').classList.add('hidden');
   startMusic(S.map.music);
   if (Q.get('map')) return;
