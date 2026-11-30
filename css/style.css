@@ -176,3 +176,12 @@ html, body {
 #b-menu .b-item small { flex: none; }
 .touch #b-menu { width: 250px; }
 .touch #b-party { width: min(300px, calc(100% - 282px)); }
+
+/* 道具圖示 */
+.ico { --s: 32px; display: inline-block; width: var(--s); height: var(--s); background-size: calc(var(--s) * 16) var(--s); background-position: calc(var(--i, 0) * var(--s) * -1) 0; flex: none; margin-right: 8px; vertical-align: middle; background-repeat: no-repeat; image-rendering: pixelated; }
+.ico.broken { filter: grayscale(.8) brightness(.75); }
+.lm-l { display: flex; align-items: center; gap: 4px; }
+#lm-list .b-item { align-items: center; padding-top: 2px; padding-bottom: 2px; }
+#choice-list .b-item .ico { margin-right: 6px; }
+.touch .ico { --s: 24px; margin-right: 6px; }
+.touch #lm-list .b-item { padding-top: 1px; padding-bottom: 1px; }

@@ -160,3 +160,13 @@ const MARCO_INFO = [
   ['各家店每天收的東西都不一樣。', '門口的招牌上會寫，跑之前先看一眼，省得白跑。'],
   ['素材的星星越多越值錢。', '四顆星的「極上」……我做這行十年，也只見過幾次。'],
 ];
+
+// ---------- 道具圖示（assets/icons/icons-?.png，每張 16 個、32x32 橫排）----------
+const ICON_SHEETS = {
+  a: ['gel', 'water', 'ore', 'slimecore', 'ironscrap', 'rag', 'bone', 'charm', 'pelt', 'fang', 'claw', 'meat', 'horn', 'wolfeye', 'silverore', 'firecrystal'],
+  b: ['herb', 'potion', 'carrot', 'stew', 'cider', 'curescroll', 'firescroll', 'thunderscroll', 'rustycoin', 'glassbead', 'pebble', 'silverring', 'oldcoin', 'feather', 'crackedgem', 'goblinear'],
+  c: ['club', 'shortsword', 'ironsword', 'dagger', 'staff', 'buckler', 'leathercap', 'leatherarmor', 'robe', 'boots', 'luckycharm', 'bag60', 'bag80', 'ironshield', 'chainmail', 'wizardhat'],
+};
+const ICON_READY = ['a'];   // 已經有圖的那幾張
+const ICON_OF = {};
+for (const k in ICON_SHEETS) ICON_SHEETS[k].forEach((id, i) => ICON_OF[id] = [k, i]);

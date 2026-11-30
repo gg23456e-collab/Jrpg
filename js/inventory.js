@@ -35,6 +35,12 @@ function makeStack(id, n = 1, opt = {}) {
 }
 
 // ---------- 名稱與說明 ----------
+// 道具圖示（還沒有圖的就留一個空格，讓名字對齊）
+function iconHtml(s) {
+  const ic = ICON_OF[s.id];
+  if (!ic || !ICON_READY.includes(ic[0])) return '<i class="ico"></i>';
+  return `<i class="ico${s.g === 0 ? ' broken' : ''}" style="background-image:url(assets/icons/icons-${ic[0]}.png?${VERSION});--i:${ic[1]}"></i>`;
+}
 const stars = q => q ? '★'.repeat(q) : '';
 function itemName(s) {
   const d = ITEMS[s.id];
@@ -45,7 +51,7 @@ function itemLabel(s) {
   const col = s.g != null && s.g !== 1 ? GRADES[s.g].col : s.q >= 3 ? '#ffd75a' : '';
   const st = s.q ? `<span class="star q${s.q}">${stars(s.q)}</span>` : '';
   const d = ITEMS[s.id], pre = (d.type === 'equip' || d.type === 'use' || d.type === 'scroll') && s.g !== 1 && s.g != null ? `［${GRADES[s.g].name}］` : '';
-  return `<span${col ? ` style="color:${col}"` : ''}>${pre}${d.rare ? '⭐' : ''}${d.name}</span>${st ? ' ' + st : ''}${s.lock ? ' 🔒' : ''}`;
+  return `${iconHtml(s)}<span${col ? ` style="color:${col}"` : ''}>${pre}${d.rare ? '⭐' : ''}${d.name}</span>${st ? ' ' + st : ''}${s.lock ? ' 🔒' : ''}`;
 }
 function statText(st) {
   return Object.entries(st).filter(([, v]) => v).map(([k, v]) => `${STAT_NAME[k]} +${k === 'crit' ? Math.round(v * 100) + '%' : v}`).join('　');
