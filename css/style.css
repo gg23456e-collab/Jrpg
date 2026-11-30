@@ -115,3 +115,10 @@ html, body {
 .touch #b-menu .b-title { padding: 0 8px 2px; }
 .b-item span { white-space: nowrap; }
 .touch .b-item small { font-size: 11px; }
+
+/* 通用選單 */
+#choice { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 20; min-width: 260px; max-width: calc(100% - 24px); padding: 10px; }
+#choice-title { color: var(--gold); font-size: 15px; padding: 2px 10px 8px; }
+#choice-list .b-item { gap: 16px; }
+#choice-list .b-item { flex-wrap: wrap; }
+#choice-list .b-item small { white-space: nowrap; }

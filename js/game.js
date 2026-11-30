@@ -165,6 +165,7 @@ function findTarget() {
   return null;
 }
 function interact() {
+  if (S.choice || S.busy) return;
   if (S.dialog) return advanceDialog();
   const t = findTarget();
   if (!t) return;
@@ -173,8 +174,7 @@ function interact() {
     n.dir = faceOf(p.x - n.x, p.y - n.y, n.dir);
     openDialog(n.name, n.talk({ hour: hourNow(), flags: S.flags }), n);
   } else if (t.obj.heal) {
-    for (const m of S.party) { const st = heroStats(m); m.hp = st.hp; m.mp = st.mp; }
-    openDialog(null, [...t.obj.text, '你在教會裡休息了一下，神父為你治好了傷。', '（HP、MP 全部回復）']);
+    churchMenu(t.obj);
   } else openDialog(null, t.obj.text);
 }
 function openDialog(name, pages, npc) {
@@ -188,7 +188,7 @@ function openDialog(name, pages, npc) {
 }
 function advanceDialog() {
   const d = S.dialog; d.i++;
-  if (d.i >= d.pages.length) { S.dialog = null; $('dialog').classList.add('hidden'); return; }
+  if (d.i >= d.pages.length) { S.dialog = null; $('dialog').classList.add('hidden'); if (d.done) d.done(); return; }
   $('dlg-text').textContent = d.pages[d.i];
 }
 function toast(text) { const t = $('toast'); t.textContent = text; t.classList.remove('hidden'); S.toast = 2.2; }
@@ -196,7 +196,7 @@ function toast(text) { const t = $('toast'); t.textContent = text; t.classList.r
 // ---------- 更新 ----------
 let lastExit = null;
 function update(dt) {
-  if (B.on || S.busy) return;
+  if (B.on || S.busy || S.choice) return;
   if (!S.dialog) S.minutes += dt * (24 * 60) / DAY_SECONDS;
   if (S.minutes >= 24 * 60) { S.minutes -= 24 * 60; S.day++; }
   const p = S.player;
@@ -497,6 +497,7 @@ function sfx(name) {
 addEventListener('keydown', e => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (B.on) { e.preventDefault(); if (!e.repeat || k.startsWith('Arrow')) battleKey(k); return; }
+  if (S.choice) { e.preventDefault(); if (!e.repeat || k.startsWith('Arrow')) choiceKey(k); return; }
   if (S.busy) return;
   if ([' ', 'Enter', 'e', 'z'].includes(k)) { e.preventDefault(); if (!e.repeat) interact(); return; }
   S.keys.add(k);
@@ -549,13 +550,7 @@ loadAll().then(() => {
   $('loading').classList.add('hidden'); $('btn-start').classList.remove('hidden');
   requestAnimationFrame(loop);
 }).catch(src => { $('loading').textContent = '素材載入失敗：' + src; });
-$('btn-start').onclick = () => {
-  initAudio();
-  $('title').classList.add('hidden');
-  startMusic(S.map.music);
-  if (Q.get('map')) return;
-  setTimeout(() => openDialog(null, ['……', '（好亮。這裡是……哪裡？）', '（記得最後看到的是卡車的大燈……然後——）', '（總之，先四處看看吧。）']), 400);
-};
+$('btn-start').onclick = () => titleStart();
 // 測試用：網址加上 ?hour=21 可以直接跳到那個時間
 const Q = new URLSearchParams(location.search);
 { const h = Q.get('hour'); if (h) S.minutes = parseFloat(h) * 60; }
