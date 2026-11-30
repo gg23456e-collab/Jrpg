@@ -130,3 +130,13 @@ html, body {
 #code-msg { min-height: 20px; font-size: 13px; color: #7fe07a; margin: 4px 0; }
 .code-btns { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
 .code-btns .b-item { width: auto; border: 1px solid #50557f; padding: 6px 14px; }
+
+/* 隊伍狀態：每人一行 */
+#b-party { height: auto !important; min-height: 150px; padding: 8px 10px; }
+.pm { display: grid; grid-template-columns: 84px 1fr 52px; gap: 6px; align-items: center; padding: 3px 4px; border-radius: 4px; }
+.pm.active { background: rgba(255, 215, 90, .12); }
+.pm-name { display: block; font-size: 14px; line-height: 1.15; }
+.pm-name small { display: block; font-size: 11px; }
+.pm .bar { margin-top: 0; height: 16px; }
+.pm .bar span { line-height: 15px; }
+.touch .pm { grid-template-columns: 70px 1fr 44px; }

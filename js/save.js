@@ -50,7 +50,7 @@ function makeSave() {
     v: 1, savedAt: Date.now(), mapId: S.mapId,
     player: { x: S.player.x, y: S.player.y, dir: S.player.dir },
     minutes: S.minutes, day: S.day, flags: S.flags,
-    party: S.party, bag: S.bag, gold: S.gold, encounter: S.encounter,
+    party: S.party, left: S.left || {}, bag: S.bag, gold: S.gold, encounter: S.encounter,
     npcs: S.npcs.map(n => ({ id: n.id, x: n.x, y: n.y, dir: n.dir, visible: n.visible, pi: n.pi || 0 })),
   };
 }
@@ -59,10 +59,12 @@ function writeSave(i) {
 }
 function applySave(d) {
   S.minutes = d.minutes; S.day = d.day; S.flags = d.flags || {};
-  S.party = d.party; S.bag = d.bag; S.gold = d.gold; S.encounter = d.encounter || 600;
+  S.party = d.party; S.left = d.left || {}; S.bag = d.bag; S.gold = d.gold; S.encounter = d.encounter || 600;
+  for (const n of S.npcs) n.inParty = S.party.some(m => m.id === n.id);
   for (const sn of d.npcs || []) { const n = S.npcs.find(x => x.id === sn.id); if (n) Object.assign(n, sn, { target: null, wait: 0 }); }
   useMap(d.mapId);
   Object.assign(S.player, d.player, { moving: false });
+  resetTrail();
 }
 // 存檔位的說明文字：艾倫 Lv3　春 第2日 14:20　邊境村 艾爾菲
 function slotLabel(i) {

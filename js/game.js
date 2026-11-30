@@ -16,7 +16,7 @@ const FILES = {
   allen: 'assets/chars/allen-walk.png', chief: 'assets/chars/chief-walk.png', smith: 'assets/chars/smith-walk.png',
   tavernkeeper: 'assets/chars/tavernkeeper-walk.png', priest: 'assets/chars/priest-walk.png', guard: 'assets/chars/guard-walk.png',
   merchant: 'assets/chars/merchant-walk.png', foxgirl: 'assets/chars/foxgirl-walk.png', granny: 'assets/chars/granny-walk.png',
-  allen_b: 'assets/chars/allen-battle.png',
+  allen_b: 'assets/chars/allen-battle.png', lia: 'assets/chars/lia-walk.png', lia_b: 'assets/chars/lia-battle.png',
 };
 for (const m of ['slime', 'goblin', 'hornwolf']) FILES['mon_' + m] = `assets/monsters/${m}.png`;
 for (const b in BATTLE_BGS) FILES['bg_' + b] = `assets/battle/${b}.png`;
@@ -46,6 +46,7 @@ function setupWorld() {
   S.npcs = NPCS.map(d => ({ ...d, x: d.start[0] * T, y: d.start[1] * T, dir: 'down', moving: false, anim: 0, visible: true, wait: 0, target: null }));
   S.party = [newHero('allen')];
   useMap('village');
+  resetTrail();
 }
 function useMap(id) {
   S.mapId = id; S.map = MAPS[id];
@@ -82,7 +83,7 @@ function buildMap(map) {
   return out;
 }
 // NPC 只在村子裡
-const npcsHere = () => S.mapId === 'village' ? S.npcs : [];
+const npcsHere = () => S.mapId === 'village' ? S.npcs.filter(n => !n.inParty) : [];
 
 // ---------- 碰撞 ----------
 const FOOT = { w: 18, h: 8 };
@@ -117,6 +118,7 @@ function inSpan(h, a, b) { return a < b ? h >= a && h < b : h >= a || h < b; }
 function updateNPC(n, dt) {
   const h = hourNow();
   const plan = n.schedule.find(s => inSpan(h, s.from, s.to));
+  if (n.inParty) return;   // 隊友跟著主角走，不照作息
   n.moving = false;
   if (S.dialog && S.dialog.npc === n) return;
   let goal = null;
@@ -155,7 +157,7 @@ function frontPoint() {
 }
 function findTarget() {
   const [fx, fy] = frontPoint();
-  for (const n of npcsHere()) if (n.visible && Math.hypot(n.x - fx, n.y - 4 - fy) < 22) return { npc: n };
+  for (const n of [...npcsHere(), ...followers()]) if (n.visible && Math.hypot(n.x - fx, n.y - 4 - fy) < 22) return { npc: n };
   for (const o of S.objects) {
     if (o.door && Math.abs(fx - o.door.x) < 20 && Math.abs(fy - o.door.y) < 20) return { obj: o };
     if (!o.text || o.door) continue;
@@ -170,9 +172,7 @@ function interact() {
   const t = findTarget();
   if (!t) return;
   if (t.npc) {
-    const n = t.npc, p = S.player;
-    n.dir = faceOf(p.x - n.x, p.y - n.y, n.dir);
-    openDialog(n.name, n.talk({ hour: hourNow(), flags: S.flags }), n);
+    talkTo(t.npc);
   } else if (t.obj.heal) {
     churchMenu(t.obj);
   } else openDialog(null, t.obj.text);
@@ -193,6 +193,59 @@ function advanceDialog() {
 }
 function toast(text) { const t = $('toast'); t.textContent = text; t.classList.remove('hidden'); S.toast = 2.2; }
 
+// ---------- 隊伍：隊友跟在後面走 ----------
+const followers = () => S.party.slice(1).map(m => S.npcs.find(n => n.id === m.id)).filter(Boolean);
+function resetTrail() {
+  S.trail = [];
+  for (let i = 0; i < 40; i++) S.trail.push({ x: S.player.x, y: S.player.y, dir: S.player.dir });
+  updateFollowers(false);
+}
+function updateFollowers(moving) {
+  const tr = S.trail;
+  followers().forEach((n, i) => {
+    const pt = tr[Math.max(0, tr.length - 1 - (i + 1) * 8)];
+    n.x = pt.x; n.y = pt.y; n.dir = pt.dir; n.visible = true;
+    n.moving = moving; if (moving) n.anim = S.player.anim;
+  });
+}
+// ---------- 對話：聊天／邀請入隊／離開隊伍 ----------
+async function talkTo(n) {
+  const p = S.player;
+  n.dir = faceOf(p.x - n.x, p.y - n.y, n.dir);
+  const met = S.flags['talked_' + n.id];
+  S.flags['talked_' + n.id] = true;
+  if (n.inParty) {
+    const i = await choose(n.name, ['聊天', '離開隊伍', '取消']);
+    if (i === 0) await say(n.name, n.talk({ hour: hourNow(), flags: S.flags }), n);
+    if (i === 1) {
+      const ok = await choose(`要讓${HEROES[n.id].name}離開隊伍嗎？`, ['離開隊伍', '取消']);
+      if (ok === 0) {
+        const k = S.party.findIndex(m => m.id === n.id);
+        S.left = S.left || {}; S.left[n.id] = S.party[k];   // 記住等級，之後再加入時沿用
+        S.party.splice(k, 1); n.inParty = false; n.target = null; n.wait = 0;
+        await say(n.name, n.leave || ['那我先走了。'], n);
+        updateFollowers(false);
+      }
+    }
+    return;
+  }
+  if (!met || !n.recruit) return say(n.name, n.talk({ hour: hourNow(), flags: S.flags }), n);
+  const i = await choose(n.name, ['聊天', '邀請加入隊伍', '取消']);
+  if (i === 0) return say(n.name, n.talk({ hour: hourNow(), flags: S.flags }), n);
+  if (i !== 1) return;
+  if (S.party.length >= 4) return say(n.name, ['……你的隊伍已經滿了吧？', '（隊伍最多 4 個人）'], n);
+  const r = n.recruit({ lv: S.party[0].lv, party: S.party.map(m => m.id), flags: S.flags, hour: hourNow() });
+  await say(n.name, r.lines, n);
+  if (!r.ok) return;
+  const old = S.left && S.left[n.id];
+  const m = old || newHero(n.id, Math.max(HEROES[n.id].joinLv || 1, S.party[0].lv - 1));
+  if (old) delete S.left[n.id];
+  S.party.push(m); n.inParty = true;
+  sfx('join');
+  updateFollowers(false);
+  await say(null, [`${HEROES[n.id].name}加入了隊伍！`]);
+}
+
 // ---------- 更新 ----------
 let lastExit = null;
 function update(dt) {
@@ -210,12 +263,16 @@ function update(dt) {
     const m = Math.min(1, len), ox = p.x, oy = p.y;
     moveChar(p, ix / len * SPEED * m * dt, iy / len * SPEED * m * dt);
     // 野外：走一段距離就會遇到怪物
+    // 記錄主角走過的路，讓隊友跟著
+    const last = S.trail[S.trail.length - 1];
+    if (Math.hypot(p.x - last.x, p.y - last.y) >= 3) { S.trail.push({ x: p.x, y: p.y, dir: faceOf(ix, iy, p.dir) }); if (S.trail.length > 60) S.trail.shift(); }
     if (S.map.encounter && !NO_ENCOUNTER) {
       S.encounter -= Math.hypot(p.x - ox, p.y - oy);
       if (S.encounter <= 0) { S.encounter = 700 + Math.random() * 900; encounterStart(); return; }
     }
     p.dir = faceOf(ix, iy, p.dir); p.moving = true; p.anim += dt * (0.8 + 0.5 * m);
   }
+  updateFollowers(p.moving);
   for (const n of S.npcs) updateNPC(n, dt);   // 不在村子時作息照樣進行
   // 換地圖
   const lk = (S.map.links || []).find(e => Math.floor(p.x / T) >= e.x && Math.floor(p.x / T) < e.x + e.w && Math.floor((p.y - 2) / T) >= e.y && Math.floor((p.y - 2) / T) < e.y + e.h);
@@ -270,7 +327,7 @@ function render() {
     list.push({ y: o.fy, o });
   }
   list.push({ y: p.y, c: p, sheet: 'allen' });
-  for (const n of npcsHere()) list.push({ y: n.y, c: n, sheet: n.sheet });
+  for (const n of [...npcsHere(), ...followers()]) list.push({ y: n.y - (n.inParty ? 0.5 : 0), c: n, sheet: n.sheet });
   list.sort((a, b) => a.y - b.y);
   for (const it of list) {
     if (it.c) { if (it.c.visible !== false) shadowAt(it.c.x, it.c.y, 11); drawChar(it.c, it.sheet); continue; }
@@ -320,7 +377,7 @@ async function fadeTo(v, ms, color = '#000') {
 async function changeMap(to, at) {
   S.busy = true; S.keys.clear();
   await fadeTo(1, 250);
-  useMap(to); S.player.x = at[0] * T; S.player.y = at[1] * T;
+  useMap(to); S.player.x = at[0] * T; S.player.y = at[1] * T; resetTrail();
   if (MAPS[to].encounter) S.encounter = 500 + Math.random() * 600;
   startMusic(S.map.music, 1.0, 2.0);
   lastExit = null;
@@ -347,7 +404,7 @@ async function battleFinished(result) {
     const lost = Math.floor(S.gold / 2); S.gold -= lost;
     if (S.minutes > 7 * 60) S.day++;
     S.minutes = 7 * 60;
-    useMap('village'); S.player.x = 19 * T; S.player.y = 9.3 * T; S.player.dir = 'down';
+    useMap('village'); S.player.x = 19 * T; S.player.y = 9.3 * T; S.player.dir = 'down'; resetTrail();
     startMusic(S.map.music, 0.5, 4.0);
     await fadeTo(0, 400); S.busy = false;
     const elvin = S.npcs.find(n => n.id === 'elvin');
@@ -367,7 +424,8 @@ function bubble(x, y) {
 }
 function hud() {
   const hero = S.party[0];
-  if (hero) { const st = heroStats(hero); $('hud-hp').innerHTML = `Lv${hero.lv}　HP <span class="${hero.hp < st.hp * 0.3 ? 'low' : ''}">${hero.hp}/${st.hp}</span>　${S.gold}G`; }
+  if (hero) $('hud-hp').innerHTML = S.party.map(m => { const st = heroStats(m);
+    return `<div>${HEROES[m.id].name} Lv${m.lv}　HP <span class="${m.hp < st.hp * 0.3 ? 'low' : ''}">${m.hp}/${st.hp}</span></div>`; }).join('') + `<div>${S.gold} G</div>`;
   const m = Math.floor(S.minutes), hh = Math.floor(m / 60), mm = m % 60;
   const season = SEASONS[Math.floor(S.day / 30) % 4], d = S.day % 30 + 1;
   $('date').textContent = `${season} 第${d}日（${WEEKDAYS[S.day % 7]}曜）`;
@@ -488,6 +546,12 @@ function sfx(name) {
     case 'run': for (let i = 0; i < 4; i++) noise(0.05, 0.4, 'bandpass', 800, 600, 2, i * 0.08); break;
     case 'encounter': for (let i = 0; i < 3; i++) tone('square', 880 - i * 120, 300, 0.12, 0.12, i * 0.12); noise(0.4, 0.3, 'bandpass', 600, 3000, 0.8); break;
     case 'win': [[523, 0], [659, 0.12], [784, 0.24], [1047, 0.36], [784, 0.56], [1047, 0.68]].forEach(([f, d], i) => tone('square', f, f, i === 5 ? 0.6 : 0.14, 0.1, d)); break;
+    case 'charge': tone('sine', 300, 900, 0.35, 0.12); tone('triangle', 600, 1800, 0.35, 0.06, 0.05); break;
+    case 'zap': tone('square', 1200, 300, 0.18, 0.1); noise(0.15, 0.3, 'bandpass', 3000, 800, 2); break;
+    case 'fire': noise(0.35, 0.7, 'lowpass', 1200, 300); tone('sawtooth', 220, 90, 0.3, 0.1); break;
+    case 'thunder': noise(0.5, 1, 'lowpass', 4000, 150); tone('sine', 80, 30, 0.5, 0.9); tone('square', 1800, 200, 0.1, 0.12); break;
+    case 'boom': noise(0.2, 0.8, 'lowpass', 2500, 200); tone('sine', 180, 50, 0.2, 0.7); break;
+    case 'join': [392, 523, 659, 784].forEach((f, i) => tone('triangle', f, f, 0.3, 0.2, i * 0.09)); break;
     case 'levelup': [523, 659, 784, 1047, 1319].forEach((f, i) => tone('triangle', f, f, 0.18, 0.2, i * 0.07)); break;
   }
 }
@@ -547,7 +611,7 @@ function loop(t) {
 addEventListener('resize', resize);
 loadAll().then(() => {
   setupWorld(); resize();
-  if (Q.get('map') && MAPS[Q.get('map')]) { useMap(Q.get('map')); S.player.x = 24 * T; S.player.y = 9.6 * T; }
+  if (Q.get('map') && MAPS[Q.get('map')]) { useMap(Q.get('map')); S.player.x = 24 * T; S.player.y = 9.6 * T; resetTrail(); }
   $('loading').classList.add('hidden'); $('btn-start').classList.remove('hidden');
   requestAnimationFrame(loop);
 }).catch(src => { $('loading').textContent = '素材載入失敗：' + src; });

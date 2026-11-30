@@ -10,7 +10,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 function heroStats(m) {
   const d = HEROES[m.id], st = {};
   for (const k in d.base) st[k] = Math.round(d.base[k] + d.grow[k] * (m.lv - 1));
-  return { ...st, dr: 0, crit: 0.05, critDmg: 1.5, taunt: 100 };
+  return { ...st, dr: 0, crit: 0.05, critDmg: 1.5, taunt: d.taunt || 100 };
 }
 function newHero(id, lv = 1) {
   const m = { id, lv, exp: 0 }; const st = heroStats(m);
@@ -20,7 +20,7 @@ function newHero(id, lv = 1) {
 // ---------- 開始戰鬥 ----------
 function startBattle(list) {
   const B_ = B;
-  B_.on = true; B_.over = false; B_.turn = 0; B_.popups = []; B_.parts = []; B_.slashes = []; B_.quake = 0; B_.freeze = 0; B_.hurtFlash = 0; B_.msgText = ''; B_.target = null;
+  B_.on = true; B_.over = false; B_.turn = 0; B_.popups = []; B_.parts = []; B_.projs = []; B_.bolts = []; B_.flashScreen = 0; B_.slashes = []; B_.quake = 0; B_.freeze = 0; B_.hurtFlash = 0; B_.msgText = ''; B_.target = null;
   B_.enemies = list.map((id, i) => {
     const d = ENEMIES[id];
     return { side: 'enemy', id, def: d, name: d.name, hp: d.hp, maxhp: d.hp, st: { ...d, dr: 0, crit: 0.05, critDmg: 1.5 },
@@ -111,7 +111,7 @@ function chooseCommand(p) {
       msg('選擇技能');
       menu('技能', sk.map(s => ({ label: s.name, sub: `MP ${s.mp}`, hint: s.desc, disabled: p.m.mp < s.mp,
         pick: () => s.target === 'enemy' ? pickEnemy(t => done({ actor: p, type: 'skill', skill: s, target: t }), skills)
-          : done({ actor: p, type: 'skill', skill: s, target: p }) })), main);
+          : done({ actor: p, type: 'skill', skill: s, target: s.target === 'all' ? null : p }) })), main);
     };
     const items = () => {
       const have = Object.entries(S.bag).filter(([, n]) => n > 0);
@@ -218,25 +218,58 @@ async function tween(ms, f) {
   while (true) { const k = Math.min(1, (performance.now() - t0) / ms); f(k); if (k >= 1) return; await wait(16); }
 }
 // 打中的那一瞬間：音效、閃白、震動、火花、劍光、傷害數字
-function hitFx(a, t, r, style) {
+function hitFx(a, t, r, style, col) {
   const dir = a.side === 'party' ? -1 : 1, h = t.fh || 46;
   const cx = t.x - dir * 4, cy = t.y - h * 0.5;
-  sfx(t.guard ? 'guard' : r.crit ? 'crit' : style === 'bite' ? 'bite' : style === 'blunt' ? 'thud' : 'hit');
+  sfx(t.guard ? 'guard' : r.crit ? 'crit' : style === 'magic' ? 'boom' : style === 'bite' ? 'bite' : style === 'blunt' ? 'thud' : 'hit');
   t.flash = 1; if (t.alive) t.pose = 'hurt';
   B.quake = Math.max(B.quake || 0, r.crit ? 7 : 3.5);
   B.freeze = r.crit ? 0.17 : 0.08;                     // 頓一下（打擊停頓）
   if (t.side === 'party') B.hurtFlash = r.crit ? 0.5 : 0.3;
-  const cols = t.side === 'enemy' && t.id === 'slime' ? ['#b8f060', '#78d030', '#fff'] : ['#fff', '#ffe9a0', '#ffd75a'];
+  const cols = style === 'magic' ? [...col, '#fff'] : t.side === 'enemy' && t.id === 'slime' ? ['#b8f060', '#78d030', '#fff'] : ['#fff', '#ffe9a0', '#ffd75a'];
   for (let i = 0; i < (r.crit ? 16 : 10); i++) {
     const ang = (dir > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 2.2, sp = 60 + Math.random() * (r.crit ? 160 : 110);
     B.parts.push({ x: cx, y: cy, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 40, t: 0, life: 0.35 + Math.random() * 0.25, c: cols[i % cols.length], s: Math.random() < 0.3 ? 2 : 1 });
   }
-  B.slashes.push({ x: cx, y: cy, t: 0, kind: style, dir, crit: r.crit });
+  B.slashes.push({ x: cx, y: cy, t: 0, kind: style, dir, crit: r.crit, col });
   B.popups.push({ x: t.x, y: t.y - h * 0.75, text: String(r.dmg), color: r.crit ? '#ffd75a' : t.side === 'party' ? '#ffb0a0' : '#fff', size: r.crit ? 1.5 : 1.1, t: 0 });
   if (r.crit) popup(t.x, t.y - h - 8, '爆擊！', '#ffd75a', 0.85);
   if (r.el > 1) popup(t.x, t.y - h - 20, '弱點！', '#ff9a6a', 0.85);
   if (t.guard) popup(t.x, t.y - h - 8, '防禦', '#9fd0ff', 0.8);
 }
+// 魔法：在原地詠唱，發射魔法彈（落雷則從天上打下來），可以一次打很多個
+const ELEM_COLOR = { fire: ['#ff9a3a', '#ffe08a'], wind: ['#fff27a', '#ffffff'], null: ['#7ab8ff', '#e0f0ff'] };
+async function cast(a, targets, power, elem, label) {
+  msg(label ? `${a.name}的${label}！` : `${a.name}的魔力彈！`);
+  const col = ELEM_COLOR[elem] || ELEM_COLOR.null;
+  a.pose = 'attack'; a.af = 0; a.glow = 1; sfx('charge');
+  await wait(label ? 380 : 220);
+  a.af = 1; await wait(label ? 260 : 120);
+  a.af = 2; await wait(70); a.af = 3;
+  const sx = a.x + a.ox - 22, sy = a.y - 30;
+  if (elem === 'wind') {
+    // 落雷：每個目標頭上打下一道閃電
+    sfx('thunder'); B.flashScreen = 0.6; B.quake = 5;
+    for (const t of targets) B.bolts.push({ x: t.x, y: t.y - (t.fh || 40) * 0.5, t: 0 });
+    await wait(120);
+  } else {
+    sfx(elem === 'fire' ? 'fire' : 'zap');
+    for (const t of targets) B.projs.push({ x0: sx, y0: sy, x1: t.x, y1: t.y - (t.fh || 40) * 0.5, t: 0, dur: 0.24, col });
+    await wait(240);
+  }
+  for (const t of targets) {
+    if (!t.alive) continue;
+    const r = calcDamage(a, t, power, 'magic', elem);
+    t.hp = Math.max(0, t.hp - r.dmg);
+    hitFx(a, t, r, 'magic', col);
+  }
+  renderParty();
+  await wait(420);
+  a.pose = 'idle'; a.glow = 0;
+  for (const t of targets) if (t.hp <= 0 && t.alive) await knockOut(t); else if (t.alive) t.pose = 'idle';
+  await wait(150);
+}
+
 async function strike(a, t, power, kind, label) {
   const dir = a.side === 'party' ? -1 : 1;
   msg(label ? `${a.name}的${label}！` : `${a.name}的攻擊！`);
@@ -296,6 +329,15 @@ async function doAction(a) {
     return strike(p, t, mv.power, 'phys', mv.name);
   }
   if (a.type === 'guard') { p.pose = 'guard'; sfx('guard'); p.flash = 0.5; msg(`${p.name}擺出防禦姿勢。`); await wait(550); return; }
+  // 魔法（和魔法師的普通攻擊）
+  const ranged = HEROES[p.m.id].ranged;
+  if (a.type === 'skill' && a.skill.type === 'magic' || a.type === 'attack' && ranged) {
+    let targets;
+    if (a.type === 'skill' && a.skill.target === 'all') targets = B.enemies.filter(e => e.alive);
+    else { let t = a.target; if (!t || !t.alive) t = B.enemies.find(e => e.alive); targets = [t]; }
+    if (a.type === 'skill') { p.m.mp -= a.skill.mp; renderParty(); }
+    return cast(p, targets, a.type === 'skill' ? a.skill.power : 1, a.type === 'skill' ? a.skill.elem : null, a.type === 'skill' ? a.skill.name : null);
+  }
   if (a.type === 'attack' || a.type === 'skill' && a.skill.type === 'phys') {
     let t = a.target;
     if (!t.alive) t = B.enemies.find(e => e.alive);
@@ -372,13 +414,14 @@ async function endBattle(result) {
 // ---------- 右下：隊伍狀態 ----------
 function renderParty() {
   if (!B.party) return;
+  // 每個隊員一行：名字、HP 條、MP 條
   $('b-party').innerHTML = B.party.map(p => {
     const m = p.m, st = heroStats(m), hpPct = p.hp / p.maxhp * 100, mpPct = m.mp / st.mp * 100;
-    const buffs = Object.keys(p.buffs).map(k => k === 'provoke' ? '挑釁' : k).concat(p.guard ? ['防禦'] : []).join(' ');
+    const buffs = Object.keys(p.buffs).map(k => SKILLS[k] ? SKILLS[k].name : k).concat(p.guard ? ['防禦'] : []).join(' ');
     return `<div class="pm ${B.active === p ? 'active' : ''} ${p.alive ? '' : 'ko'}">
-      <div class="pm-name"><span>${p.name}${p.alive ? '' : '（瀕死）'}</span><small>${buffs}　Lv${m.lv} ${HEROES[m.id].job}</small></div>
-      <div class="bar hp ${hpPct < 30 ? 'low' : ''}"><i style="width:${hpPct}%"></i><span>HP ${p.hp} / ${p.maxhp}</span></div>
-      <div class="bar mp"><i style="width:${mpPct}%"></i><span>MP ${m.mp} / ${st.mp}</span></div>
+      <div class="pm-name"><span>${p.name}</span><small>${p.alive ? 'Lv' + m.lv : '瀕死'}${buffs ? '・' + buffs : ''}</small></div>
+      <div class="bar hp ${hpPct < 30 ? 'low' : ''}"><i style="width:${hpPct}%"></i><span>${p.hp}/${p.maxhp}</span></div>
+      <div class="bar mp"><i style="width:${mpPct}%"></i><span>${m.mp}</span></div>
     </div>`;
   }).join('');
 }
@@ -415,7 +458,16 @@ function battleSprite(a) {
     if (a.pose === 'attack') f = 2; if (a.pose === 'hurt') f = 3;
     return [a.img, f * a.fw, 0, a.fw, a.fh];
   }
-  const im = IMG[HEROES[a.m.id].sheet];
+  const H = HEROES[a.m.id];
+  if (!H.sheet) {
+    // 還沒有戰鬥圖：用走路圖面向左的那一排代替
+    const im = IMG[H.walk];
+    let c = 1;
+    if (a.pose === 'attack') c = (a.af || 0) % 2 ? 2 : 0;
+    else if (a.pose === 'win') c = Math.floor(performance.now() / 200) % 2 ? 0 : 2;
+    return [im, c * 48, 48, 48, 48];
+  }
+  const im = IMG[H.sheet];
   let r = 0, c = Math.floor(performance.now() / 220) % 4;
   if (a.pose === 'attack') { r = 1; c = a.af || 0; }
   else if (a.pose === 'hurt') { r = 2; c = 0; }
@@ -466,7 +518,9 @@ function renderBattle(dt) {
   const gT = horizon + 30, gB = Math.max(gT + 40, uiTop - 6), mid = w / 2;
   const slots = [[0.36, 0.3], [0.16, 0.6], [0.4, 0.95], [-0.02, 0.2]];
   B.enemies.forEach((e, i) => { const [sx, sy] = slots[i]; e.x = Math.round(mid - 70 - (0.34 - sx) * 260 - Math.max(0, w - 520) * 0.12); e.y = Math.round(gT + (gB - gT) * sy); });
-  B.party.forEach((p, i) => { p.x = Math.round(mid + 80 + i * 14 + Math.max(0, w - 520) * 0.12); p.y = Math.round(gT + (gB - gT) * (0.5 + (i - (B.party.length - 1) / 2) * 0.28)); p.fh = 46; p.fw = 30; });
+  // 隊伍斜斜排成一列：前面的人靠上、靠左，每人往右下錯開
+  const pn = B.party.length, pgap = Math.min(30, (gB - gT - 10) / Math.max(1, pn - 1));
+  B.party.forEach((p, i) => { p.x = Math.round(mid + 70 + i * 22 + Math.max(0, w - 520) * 0.12); p.y = Math.round((gT + gB) / 2 + (i - (pn - 1) / 2) * pgap); p.fh = HEROES[p.m.id].sheet ? 46 : 42; p.fw = 30; });
   // 依 y 排序畫
   const all = [...B.enemies, ...B.party].sort((a, b) => (a.y + (a.oy || 0)) - (b.y + (b.oy || 0)));
   for (const a of all) {
@@ -478,7 +532,7 @@ function renderBattle(dt) {
     ctx.beginPath(); ctx.ellipse(fx, fy, a.side === 'party' ? 13 : sw * 0.32, 4, 0, 0, Math.PI * 2); ctx.fill();
     // 技能蓄力：腳下的光
     if (a.glow) { ctx.globalAlpha = 0.5 + Math.sin(performance.now() / 40) * 0.2; ctx.fillStyle = '#ffe9a0'; ctx.beginPath(); ctx.ellipse(fx, fy, 18, 5, 0, 0, Math.PI * 2); ctx.fill(); }
-    ctx.globalAlpha = a.alpha;
+    ctx.globalAlpha = a.alpha * (a.side === 'party' && !a.alive && !HEROES[a.m.id].sheet ? 0.45 : 1);
     ctx.drawImage(im, sx, sy, sw, sh, x, y, sw, sh);
     if (a.flash > 0) {   // 被打中時閃白
       const [fc, fg] = B.flashC || (B.flashC = makeCanvas(96, 96));
@@ -500,6 +554,10 @@ function renderBattle(dt) {
       ctx.beginPath(); ctx.arc(0, 0, r, -2.4 + k * 0.6, -0.4 + k * 1.4); ctx.stroke();
       ctx.strokeStyle = '#ffe9a0'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, r - 4, -2.2 + k * 0.6, -0.6 + k * 1.4); ctx.stroke();
       if (s.crit) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-24, 14); ctx.lineTo(24, -14); ctx.stroke(); }
+    } else if (s.kind === 'magic') {
+      ctx.strokeStyle = s.col ? s.col[0] : '#7ab8ff'; ctx.lineWidth = 4 * (1 - k);
+      ctx.beginPath(); ctx.arc(0, 0, 6 + k * 22, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * (1 - k); ctx.beginPath(); ctx.arc(0, 0, 3 + k * 14, 0, Math.PI * 2); ctx.stroke();
     } else if (s.kind === 'bite') {
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5;
       for (const o of [-8, 0, 8]) { ctx.beginPath(); ctx.moveTo(o - 6, -14 + k * 4); ctx.lineTo(o + 6, 10 + k * 4); ctx.stroke(); }
@@ -511,6 +569,25 @@ function renderBattle(dt) {
     ctx.restore();
   }
   B.slashes = B.slashes.filter(s => s.t < 0.2);
+  // 魔法彈
+  for (const p of B.projs) {
+    p.t += dt; const k = Math.min(1, p.t / p.dur), x = p.x0 + (p.x1 - p.x0) * k, y = p.y0 + (p.y1 - p.y0) * k - Math.sin(k * Math.PI) * 10;
+    for (let i = 0; i < 5; i++) { const kk = Math.max(0, k - i * 0.05), xx = p.x0 + (p.x1 - p.x0) * kk, yy = p.y0 + (p.y1 - p.y0) * kk - Math.sin(kk * Math.PI) * 10;
+      ctx.globalAlpha = 0.5 - i * 0.09; ctx.fillStyle = p.col[0]; ctx.beginPath(); ctx.arc(xx, yy, 5 - i * 0.7, 0, Math.PI * 2); ctx.fill(); }
+    ctx.globalAlpha = 1; ctx.fillStyle = p.col[1]; ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill();
+    if (Math.random() < 0.6) B.parts.push({ x, y, vx: (Math.random() - 0.5) * 30, vy: (Math.random() - 0.5) * 30, t: 0, life: 0.3, c: p.col[Math.random() < 0.5 ? 0 : 1], s: 1, g: 0 });
+  }
+  B.projs = B.projs.filter(p => p.t < p.dur);
+  // 閃電
+  for (const b of B.bolts) {
+    b.t += dt; if (b.t > 0.35) continue;
+    ctx.globalAlpha = 1 - b.t / 0.35; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+    ctx.beginPath(); let x = b.x, y = -10; ctx.moveTo(x, y);
+    while (y < b.y) { y += 10; x = b.x + (Math.random() - 0.5) * 14; ctx.lineTo(x, Math.min(y, b.y)); }
+    ctx.stroke(); ctx.strokeStyle = '#fff27a'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  B.bolts = B.bolts.filter(b => b.t < 0.35);
   // 火花、光點
   for (const p of B.parts) {
     p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g !== undefined ? p.g : 380) * dt; p.vx *= Math.pow(0.1, dt);
@@ -542,6 +619,7 @@ function renderBattle(dt) {
   }
   ctx.globalAlpha = 1;
   B.popups = B.popups.filter(p => p.t < 1.3);
+  if (B.flashScreen > 0) { ctx.fillStyle = `rgba(255,255,230,${B.flashScreen * 0.6})`; ctx.fillRect(-10, -10, w + 20, h + 20); B.flashScreen = Math.max(0, B.flashScreen - real * 3); }
   // 自己人被打：畫面邊緣閃紅
   if (B.hurtFlash > 0) {
     const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.7);

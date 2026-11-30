@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.3.1';
-const VERSION_NOTE = '新增：存檔碼（在教會匯出、在標題或教會匯入），可以換裝置接著玩';
+const VERSION = 'v0.4.0';
+const VERSION_NOTE = '新增：招募隊友（精靈法師莉雅登場）、多人戰鬥、魔法';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -72,6 +72,7 @@ const NPCS = [
       { from: 21, to: 6, act: 'home', at: [4.6, 8.6] },
     ],
     start: [7, 9.2],
+    recruit() { return { ok: false, lines: ['哈哈哈，我這把老骨頭？', '年輕時我也跟過冒險隊……但現在，村子更需要我。'] }; },
     talk(ctx) {
       if (ctx.hour >= 19 || ctx.hour < 6) return ['這麼晚了還不睡？', '夜裡別往村外跑，最近野狼多了起來。'];
       if (!ctx.flags.metChief) {
@@ -103,6 +104,11 @@ const NPCS = [
       }
       return pick(['別擋著我的光，我在看刀刃。', '矮人的鍛造技術，可是大陸第一。', '村長那老頭又跟你說我壞話了？']);
     },
+    recruit(ctx) {
+      if (ctx.lv < 5) return { ok: false, lines: ['哈！帶我去冒險？', '你連自己的劍都揮不穩吧。等你像樣一點再說。', '（艾倫的等級要 5 以上）'] };
+      return { ok: true, lines: ['……好久沒拿錘子敲魔物的頭了。', '鋪子先關幾天，走吧！'] };
+    },
+    leave: ['正好，爐子也該生火了。回鋪子去囉。'],
   },  {
     id: 'martha', name: '酒館老闆娘 瑪莎', sheet: 'tavernkeeper', speed: 32,
     schedule: [
@@ -112,6 +118,7 @@ const NPCS = [
       { from: 23, to: 7, act: 'home', at: [8.2, 8.6] },
     ],
     start: [8.1, 8.8],
+    recruit() { return { ok: false, lines: ['我走了，誰來顧醉月亭？', '想找夥伴的話，晚上來酒館看看吧，常有冒險者在。'] }; },
     talk(ctx) {
       if (!ctx.flags.metMartha) {
         ctx.flags.metMartha = true;
@@ -130,6 +137,7 @@ const NPCS = [
       { from: 21, to: 6, act: 'home', at: [19.0, 8.6] },
     ],
     start: [19.0, 8.75],
+    recruit() { return { ok: false, lines: ['我必須守著這座教會。', '受了傷、或是同伴倒下了，就回來吧。我會在這裡等你們。'] }; },
     talk(ctx) {
       if (!ctx.flags.metElvin) {
         ctx.flags.metElvin = true;
@@ -153,6 +161,34 @@ const NPCS = [
       if (ctx.hour >= 20 || ctx.hour < 6) return ['晚上我守在東邊的路口。', '最近夜裡常有野狼靠近村子，你也小心點。'];
       return pick([['巡邏中，有事快說。'], ['今天也很和平……這樣最好。'], ['王都的騎士團？哼，他們才不管這種邊境小村。']]);
     },
+    recruit(ctx) {
+      if (ctx.lv < 5) return { ok: false, lines: ['我的工作是守護這個村子，不能隨便離開。', '……不過，如果你強到讓我放心把背後交給你，或許可以考慮。', '（艾倫的等級要 5 以上）'] };
+      return { ok: true, lines: ['你的實力我看到了。', '村子附近的魔物，跟你一起去清乾淨，也算是我的工作。走吧！'] };
+    },
+    leave: ['那我回去巡邏了。有需要再叫我。'],
+  },
+  {
+    id: 'lia', name: '精靈法師 莉雅', sheet: 'lia', speed: 34,
+    schedule: [
+      { from: 7, to: 12, act: 'stand', at: [16.9, 7.6], face: 'left' },         // 在井邊看書
+      { from: 12, to: 18, act: 'wander', area: [15.0, 9.2, 17.5, 10.4] },
+      { from: 18, to: 23, act: 'stand', at: [9.5, 9.05], face: 'up' },           // 在酒館門口
+      { from: 23, to: 7, act: 'home', at: [8.6, 8.6] },                           // 住在酒館二樓
+    ],
+    start: [16.9, 7.6],
+    talk(ctx) {
+      if (!ctx.flags.metLia) {
+        ctx.flags.metLia = true;
+        return ['……你就是那個「轉生者」？', '我是莉雅，旅行中的魔法師。來這個村子，是想調查一件事。', '上一個轉生者留下的紀錄……算了，跟你說這些還太早。'];
+      }
+      return pick([['精靈的壽命很長，所以我不急。……但你看起來很急。'], ['井水裡有微弱的魔力。這個村子的地底下，一定有什麼。'], ['火屬性的魔法對史萊姆特別有效。這是常識。']]);
+    },
+    // 招募：等級夠就答應
+    recruit(ctx) {
+      if (ctx.lv < 3) return { ok: false, lines: ['跟你一起冒險？', '……先證明你不會在草原上被史萊姆打倒吧。', '（艾倫的等級要 3 以上）'] };
+      return { ok: true, lines: ['哼，看來你有點長進了。', '好吧，我跟你走。反正我要調查的東西，跟你也有關係。'] };
+    },
+    leave: ['好吧，我在井邊等你。需要魔法的時候再來找我。'],
   },
   {
     id: 'marco', name: '旅行商人 馬可', sheet: 'merchant', speed: 30,
@@ -161,6 +197,7 @@ const NPCS = [
       { from: 19, to: 7, act: 'home', at: [9.85, 11.75] },   // 睡在篷車裡
     ],
     start: [9.85, 11.75],
+    recruit() { return { ok: false, lines: ['我是商人，不是戰士啊！', '不過……要是哪天你們去王都，搭個順風車倒是可以。'] }; },
     talk(ctx) {
       if (!ctx.flags.metMarco) {
         ctx.flags.metMarco = true;
@@ -178,6 +215,7 @@ const NPCS = [
       { from: 20, to: 6, act: 'home', at: [0.4, 12.4] },                         // 回村子西邊的農舍
     ],
     start: [14.0, 13.95],
+    recruit() { return { ok: false, lines: ['我這把老骨頭，就不跟你們年輕人跑了。', '田裡的紅蘿蔔可不會自己長大。'] }; },
     talk(ctx) {
       if (!ctx.flags.metRosa) {
         ctx.flags.metRosa = true;
@@ -195,6 +233,7 @@ const NPCS = [
       { from: 20, to: 8, act: 'home', at: [0.4, 12.4] },
     ],
     start: [16, 14.4],
+    recruit() { return { ok: false, lines: ['我、我想去！', '……可是婆婆說，我還太小了，不可以出村子。'] }; },
     talk(ctx) {
       if (!ctx.flags.metAoi) {
         ctx.flags.metAoi = true;
@@ -267,6 +306,26 @@ const HEROES = {
     grow: { hp: 10, mp: 2, atk: 2.2, matk: 1, def: 1.5, mdef: 1, spd: 1 },
     skills: ['slash', 'provoke'],
   },
+  // ---- 可以招募的隊友（id 跟 NPC 的 id 一樣）----
+  // battle：戰鬥圖（沒有的話用走路圖代替）；ranged：普通攻擊在原地發射，不衝過去
+  lia: {
+    name: '莉雅', sheet: 'lia_b', walk: 'lia', job: '魔法師', ranged: true, joinLv: 3,
+    base: { hp: 52, mp: 28, atk: 6, matk: 17, def: 5, mdef: 11, spd: 11 },
+    grow: { hp: 6, mp: 4, atk: 0.8, matk: 2.5, def: 1, mdef: 1.6, spd: 1 },
+    skills: ['fireball', 'thunder'], taunt: 70,
+  },
+  guard: {
+    name: '洛克', walk: 'guard', job: '槍兵', joinLv: 5,
+    base: { hp: 95, mp: 8, atk: 15, matk: 3, def: 12, mdef: 6, spd: 9 },
+    grow: { hp: 11, mp: 1, atk: 2, matk: 0.5, def: 1.8, mdef: 1, spd: 0.8 },
+    skills: ['pierce', 'guardAll'], taunt: 130,
+  },
+  smith: {
+    name: '葛倫', walk: 'smith', job: '鐵匠', joinLv: 5,
+    base: { hp: 100, mp: 10, atk: 19, matk: 2, def: 10, mdef: 5, spd: 6 },
+    grow: { hp: 12, mp: 1, atk: 2.6, matk: 0.3, def: 1.5, mdef: 0.8, spd: 0.6 },
+    skills: ['smash'], taunt: 110,
+  },
 };
 // 升級需要的經驗值
 const expToNext = lv => Math.round(18 * Math.pow(lv, 1.6));
@@ -274,6 +333,11 @@ const expToNext = lv => Math.round(18 * Math.pow(lv, 1.6));
 const SKILLS = {
   slash: { name: '強力斬', mp: 3, type: 'phys', power: 1.7, target: 'enemy', desc: '用力砍一刀，物攻 ×1.7' },
   provoke: { name: '挑釁', mp: 2, type: 'taunt', target: 'self', desc: '三回合內嘲諷值 ×3，敵人更容易打你' },
+  fireball: { name: '火焰彈', mp: 4, type: 'magic', elem: 'fire', power: 1.5, target: 'enemy', desc: '火屬性魔法，魔攻 ×1.5（史萊姆怕火）' },
+  thunder: { name: '落雷', mp: 8, type: 'magic', elem: 'wind', power: 0.95, target: 'all', desc: '打全部敵人的雷魔法，魔攻 ×0.95' },
+  pierce: { name: '突刺', mp: 3, type: 'phys', power: 1.6, target: 'enemy', desc: '用長槍刺穿，物攻 ×1.6' },
+  guardAll: { name: '堅守', mp: 3, type: 'taunt', target: 'self', desc: '三回合內嘲諷值 ×3，替隊友擋攻擊' },
+  smash: { name: '重錘', mp: 4, type: 'phys', power: 2.0, target: 'enemy', desc: '用鍛造錘全力一擊，物攻 ×2.0' },
 };
 const ITEMS = {
   herb: { name: '藥草', desc: '回復 35 HP', heal: 35, target: 'ally' },
