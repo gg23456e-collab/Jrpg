@@ -12,6 +12,8 @@ idx = np.asarray(qim).astype(int)
 lum = np.asarray(im.convert('L')).astype(float)
 bgi = np.bincount(idx[:5, :5].ravel()).argmax()
 isbg = np.abs(pal - pal[bgi]).sum(1) < 36
+# 洋紅背景：連同邊緣混到洋紅的顏色一起當背景
+isbg |= (pal[:, 0] > 110) & (pal[:, 2] > 110) & (pal[:, 1] < pal[:, 0] - 50) & (pal[:, 1] < pal[:, 2] - 50)
 cw, ch = W / 3, H / 4
 cells = [(int(c * cw), int(r * ch), int((c + 1) * cw), int((r + 1) * ch)) for r in range(4) for c in range(3)]
 
