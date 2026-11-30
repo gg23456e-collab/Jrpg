@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1d2340">
+<title>Jrpg（開發中）</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- 左上：地點與通緝度 -->
+<div id="hud-left" class="panel hud">
+  <div id="loc">邊境村 艾爾菲</div>
+  <div class="dim">通緝度 <span id="wanted">☆☆☆☆☆</span></div>
+</div>
+<!-- 右上：時鐘 -->
+<div id="hud-right" class="panel hud">
+  <div id="date"></div>
+  <div id="time"></div>
+</div>
+<button id="btn-sound" class="round-btn" aria-label="音樂開關">♪</button>
+
+<!-- 對話框 -->
+<div id="dialog" class="panel hidden">
+  <canvas id="portrait" width="48" height="48"></canvas>
+  <div class="dlg-body">
+    <div id="dlg-name"></div>
+    <div id="dlg-text"></div>
+  </div>
+  <div id="dlg-next">▼</div>
+</div>
+
+<!-- 短暫提示 -->
+<div id="toast" class="panel hidden"></div>
+
+<!-- 手機操作 -->
+<div id="stick" class="hidden"><div id="stick-knob"></div></div>
+<button id="btn-a" class="round-btn">調查</button>
+
+<!-- 標題畫面 -->
+<div id="title">
+  <div class="title-box panel">
+    <h1>Jrpg</h1>
+    <p class="dim">第一階段測試版</p>
+    <p id="loading">載入中……</p>
+    <button id="btn-start" class="hidden">開始</button>
+    <div class="help">
+      <p><b>電腦</b>　方向鍵／WASD 移動　空白鍵／Enter 調查、對話</p>
+      <p><b>手機</b>　左半邊拖曳移動　右下按鈕調查、對話</p>
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/tiles.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
