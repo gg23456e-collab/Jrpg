@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.4.0';
-const VERSION_NOTE = '新增：招募隊友（精靈法師莉雅登場）、多人戰鬥、魔法';
+const VERSION = 'v0.4.1';
+const VERSION_NOTE = '新隊友：矮人神官布羅（晚上在酒館邀請）、貓族盜賊菲（在村外草原，雇用 100G）';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -191,6 +191,50 @@ const NPCS = [
     leave: ['好吧，我在井邊等你。需要魔法的時候再來找我。'],
   },
   {
+    id: 'bro', name: '矮人神官 布羅', sheet: 'bro', speed: 26,
+    schedule: [
+      { from: 7, to: 12, act: 'stand', at: [20.4, 9.0], face: 'left' },          // 在教會幫忙
+      { from: 12, to: 17, act: 'wander', area: [15.5, 10.3, 19.5, 10.7] },
+      { from: 17, to: 23, act: 'stand', at: [10.5, 9.1], face: 'up' },           // 在酒館喝酒
+      { from: 23, to: 7, act: 'home', at: [8.6, 8.6] },
+    ],
+    start: [20.4, 9.0],
+    talk(ctx) {
+      if (!ctx.flags.metBro) {
+        ctx.flags.metBro = true;
+        return ['喔喔！你就是傳說中的轉生者？哈哈哈，看起來跟普通小鬼沒兩樣嘛！', '我是布羅，侍奉光之神的神官。跟艾爾文是老朋友了。', '矮人神官很少見？哼，誰規定矮人只能打鐵！'];
+      }
+      if (ctx.hour >= 17 && ctx.hour < 23) return pick([['醉月亭的麥酒，是這附近最好喝的！'], ['喝了酒，祈禱的聲音會比較大聲。這是真的！']]);
+      return pick([['艾爾文那傢伙，幾百年都那副表情。精靈就是這樣。'], ['受傷了就來找我，光之神不會拋棄任何人……大概。']]);
+    },
+    recruit(ctx) {
+      if (!(ctx.hour >= 17 && ctx.hour < 23)) return { ok: false, lines: ['冒險？好啊！……不過現在不行，我得幫艾爾文的忙。', '晚上來酒館找我喝一杯，我們再好好聊！', '（晚上 17～23 點在酒館門口邀請他）'] };
+      return { ok: true, lines: ['哈哈哈！喝了這杯，我們就是同伴了！', '放心吧，有我在，誰都死不了！'] };
+    },
+    leave: ['好吧，我回教會去了。有人受傷就叫我！'],
+  },
+  {
+    id: 'fei', name: '貓族盜賊 菲', sheet: 'fei', speed: 52,
+    schedule: [
+      { from: 8, to: 17, act: 'wander', map: 'field', area: [2.6, 6.3, 8.0, 7.3] },   // 躲在村外草原
+      { from: 17, to: 21, act: 'stand', at: [7.0, 12.5], face: 'right' },              // 在篷車旁邊晃
+      { from: 21, to: 8, act: 'home', at: [0.4, 12.4] },
+    ],
+    start: [5, 6.8], map: 'field',
+    talk(ctx) {
+      if (!ctx.flags.metFei) {
+        ctx.flags.metFei = true;
+        return ['……喵？你看得到我？', '算你眼力好。我是菲，做一點……「搬東西」的工作。', '想要什麼情報，或是需要人手，付錢就行。'];
+      }
+      if (ctx.hour >= 17) return pick([['那台篷車裡……好像有好東西喵。', '（她盯著馬可的篷車）'], ['別誤會，我只是在「看看」而已。']]);
+      return pick([['草原上的哥布林，身上常常帶著閃亮的東西。'], ['貓族在王都？哼，被當成小偷看待……雖然我確實是。']]);
+    },
+    recruit(ctx) {
+      return { ok: true, cost: 100, lines: ['雇我？一百金幣。', '付錢我就跟你走，不付錢免談。'] };
+    },
+    leave: ['合作愉快。下次雇我，一樣價錢喵。'],
+  },
+  {
     id: 'marco', name: '旅行商人 馬可', sheet: 'merchant', speed: 30,
     schedule: [
       { from: 7, to: 19, act: 'stand', at: [9.85, 11.75], face: 'left' },
@@ -314,6 +358,18 @@ const HEROES = {
     grow: { hp: 6, mp: 4, atk: 0.8, matk: 2.5, def: 1, mdef: 1.6, spd: 1 },
     skills: ['fireball', 'thunder'], taunt: 70,
   },
+  bro: {
+    name: '布羅', sheet: 'bro_b', walk: 'bro', job: '神官', joinLv: 2,
+    base: { hp: 85, mp: 24, atk: 11, matk: 12, def: 11, mdef: 12, spd: 7 },
+    grow: { hp: 10, mp: 3, atk: 1.4, matk: 1.8, def: 1.6, mdef: 1.6, spd: 0.6 },
+    skills: ['cure', 'blessAll'], taunt: 100,
+  },
+  fei: {
+    name: '菲', sheet: 'fei_b', walk: 'fei', job: '盜賊', joinLv: 2, crit: 0.2,
+    base: { hp: 60, mp: 14, atk: 15, matk: 4, def: 6, mdef: 6, spd: 16 },
+    grow: { hp: 7, mp: 1.5, atk: 2, matk: 0.5, def: 1, mdef: 1, spd: 1.5 },
+    skills: ['double', 'steal'], taunt: 80,
+  },
   guard: {
     name: '洛克', walk: 'guard', job: '槍兵', joinLv: 5,
     base: { hp: 95, mp: 8, atk: 15, matk: 3, def: 12, mdef: 6, spd: 9 },
@@ -335,6 +391,10 @@ const SKILLS = {
   provoke: { name: '挑釁', mp: 2, type: 'taunt', target: 'self', desc: '三回合內嘲諷值 ×3，敵人更容易打你' },
   fireball: { name: '火焰彈', mp: 4, type: 'magic', elem: 'fire', power: 1.5, target: 'enemy', desc: '火屬性魔法，魔攻 ×1.5（史萊姆怕火）' },
   thunder: { name: '落雷', mp: 8, type: 'magic', elem: 'wind', power: 0.95, target: 'all', desc: '打全部敵人的雷魔法，魔攻 ×0.95' },
+  cure: { name: '治癒', mp: 4, type: 'heal', power: 2.2, target: 'ally', desc: '回復一個隊友的 HP（魔攻 ×2.2 + 10）' },
+  blessAll: { name: '祝福', mp: 9, type: 'heal', power: 1.3, target: 'allAlly', desc: '回復全體隊友的 HP（魔攻 ×1.3 + 10）' },
+  double: { name: '二連擊', mp: 4, type: 'phys', power: 0.85, hits: 2, target: 'enemy', desc: '快速砍兩刀，每刀物攻 ×0.85' },
+  steal: { name: '偷竊', mp: 0, type: 'steal', target: 'enemy', desc: '從敵人身上偷東西（每隻只能偷一次）' },
   pierce: { name: '突刺', mp: 3, type: 'phys', power: 1.6, target: 'enemy', desc: '用長槍刺穿，物攻 ×1.6' },
   guardAll: { name: '堅守', mp: 3, type: 'taunt', target: 'self', desc: '三回合內嘲諷值 ×3，替隊友擋攻擊' },
   smash: { name: '重錘', mp: 4, type: 'phys', power: 2.0, target: 'enemy', desc: '用鍛造錘全力一擊，物攻 ×2.0' },

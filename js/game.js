@@ -17,6 +17,7 @@ const FILES = {
   tavernkeeper: 'assets/chars/tavernkeeper-walk.png', priest: 'assets/chars/priest-walk.png', guard: 'assets/chars/guard-walk.png',
   merchant: 'assets/chars/merchant-walk.png', foxgirl: 'assets/chars/foxgirl-walk.png', granny: 'assets/chars/granny-walk.png',
   allen_b: 'assets/chars/allen-battle.png', lia: 'assets/chars/lia-walk.png', lia_b: 'assets/chars/lia-battle.png',
+  bro: 'assets/chars/bro-walk.png', bro_b: 'assets/chars/bro-battle.png', fei: 'assets/chars/fei-walk.png', fei_b: 'assets/chars/fei-battle.png',
 };
 for (const m of ['slime', 'goblin', 'hornwolf']) FILES['mon_' + m] = `assets/monsters/${m}.png`;
 for (const b in BATTLE_BGS) FILES['bg_' + b] = `assets/battle/${b}.png`;
@@ -83,7 +84,8 @@ function buildMap(map) {
   return out;
 }
 // NPC 只在村子裡
-const npcsHere = () => S.mapId === 'village' ? S.npcs.filter(n => !n.inParty) : [];
+// 每個 NPC 在哪張地圖（作息裡可以寫 map，預設在村子）
+const npcsHere = () => S.npcs.filter(n => !n.inParty && (n.map || 'village') === S.mapId);
 
 // ---------- 碰撞 ----------
 const FOOT = { w: 18, h: 8 };
@@ -121,6 +123,13 @@ function updateNPC(n, dt) {
   if (n.inParty) return;   // 隊友跟著主角走，不照作息
   n.moving = false;
   if (S.dialog && S.dialog.npc === n) return;
+  // 換到另一張地圖：直接出現在那邊
+  const pm = plan.map || 'village';
+  if ((n.map || 'village') !== pm) {
+    n.map = pm; n.target = null; n.wait = 0;
+    const g = plan.at || (plan.points && plan.points[0]) || (plan.area && [(plan.area[0] + plan.area[2]) / 2, (plan.area[1] + plan.area[3]) / 2]);
+    if (g) { n.x = g[0] * T; n.y = g[1] * T; }
+  }
   let goal = null;
   if (plan.act === 'stand' || plan.act === 'home') goal = plan.at;
   if (plan.act === 'patrol') {
@@ -234,9 +243,14 @@ async function talkTo(n) {
   if (i === 0) return say(n.name, n.talk({ hour: hourNow(), flags: S.flags }), n);
   if (i !== 1) return;
   if (S.party.length >= 4) return say(n.name, ['……你的隊伍已經滿了吧？', '（隊伍最多 4 個人）'], n);
-  const r = n.recruit({ lv: S.party[0].lv, party: S.party.map(m => m.id), flags: S.flags, hour: hourNow() });
+  const r = n.recruit({ lv: S.party[0].lv, party: S.party.map(m => m.id), flags: S.flags, hour: hourNow(), gold: S.gold });
   await say(n.name, r.lines, n);
   if (!r.ok) return;
+  if (r.cost) {   // 要付錢雇用
+    if (S.gold < r.cost) return say(n.name, ['……錢不夠喵。', `（需要 ${r.cost} G，你只有 ${S.gold} G）`], n);
+    if (await choose(`付 ${r.cost} G 雇用${HEROES[n.id].name}？（你有 ${S.gold} G）`, ['付錢', '算了']) !== 0) return say(n.name, ['哼，小氣鬼。'], n);
+    S.gold -= r.cost; sfx('ok');
+  }
   const old = S.left && S.left[n.id];
   const m = old || newHero(n.id, Math.max(HEROES[n.id].joinLv || 1, S.party[0].lv - 1));
   if (old) delete S.left[n.id];

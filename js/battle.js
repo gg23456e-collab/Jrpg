@@ -10,7 +10,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 function heroStats(m) {
   const d = HEROES[m.id], st = {};
   for (const k in d.base) st[k] = Math.round(d.base[k] + d.grow[k] * (m.lv - 1));
-  return { ...st, dr: 0, crit: 0.05, critDmg: 1.5, taunt: d.taunt || 100 };
+  return { ...st, dr: 0, crit: d.crit || 0.05, critDmg: 1.5, taunt: d.taunt || 100 };
 }
 function newHero(id, lv = 1) {
   const m = { id, lv, exp: 0 }; const st = heroStats(m);
@@ -111,7 +111,8 @@ function chooseCommand(p) {
       msg('選擇技能');
       menu('技能', sk.map(s => ({ label: s.name, sub: `MP ${s.mp}`, hint: s.desc, disabled: p.m.mp < s.mp,
         pick: () => s.target === 'enemy' ? pickEnemy(t => done({ actor: p, type: 'skill', skill: s, target: t }), skills)
-          : done({ actor: p, type: 'skill', skill: s, target: s.target === 'all' ? null : p }) })), main);
+          : s.target === 'ally' ? pickAlly(t => done({ actor: p, type: 'skill', skill: s, target: t }), skills)
+          : done({ actor: p, type: 'skill', skill: s, target: s.target === 'self' ? p : null }) })), main);
     };
     const items = () => {
       const have = Object.entries(S.bag).filter(([, n]) => n > 0);
@@ -329,6 +330,39 @@ async function doAction(a) {
     return strike(p, t, mv.power, 'phys', mv.name);
   }
   if (a.type === 'guard') { p.pose = 'guard'; sfx('guard'); p.flash = 0.5; msg(`${p.name}擺出防禦姿勢。`); await wait(550); return; }
+  // 回復魔法
+  if (a.type === 'skill' && a.skill.type === 'heal') {
+    p.m.mp -= a.skill.mp; renderParty();
+    const targets = a.skill.target === 'allAlly' ? B.party.filter(q => q.alive) : [a.target.alive ? a.target : p];
+    msg(`${p.name}的${a.skill.name}！`);
+    p.pose = 'attack'; p.af = 0; p.glow = 1; sfx('charge'); await wait(380); p.af = 1; await wait(200);
+    sfx('heal');
+    for (const t of targets) {
+      const amt = Math.round(p.st.matk * a.skill.power + 10), before = t.hp;
+      t.hp = Math.min(t.maxhp, t.hp + amt);
+      popup(t.x, t.y - 50, '+' + (t.hp - before), '#7fe07a');
+      for (let i = 0; i < 12; i++) B.parts.push({ x: t.x + (Math.random() - 0.5) * 24, y: t.y - Math.random() * 40, vx: 0, vy: -20 - Math.random() * 30, t: 0, life: 0.7, c: ['#fff6a0', '#fff'][i % 2], s: 1, g: -10 });
+    }
+    renderParty(); await wait(700); p.pose = 'idle'; p.glow = 0; return;
+  }
+  // 偷竊
+  if (a.type === 'skill' && a.skill.type === 'steal') {
+    let t = a.target; if (!t || !t.alive) t = B.enemies.find(e => e.alive);
+    msg(`${p.name}想偷${t.name}的東西……`);
+    const dir = -1, gap = (t.fw || 30) / 2 + 10, dx = t.x + gap - p.x, dy = t.y - p.y;
+    p.pose = 'attack'; p.af = 1; sfx('swing');
+    await tween(150, k => { p.ox = dx * ease(k); p.oy = dy * ease(k); });
+    p.af = 2; await wait(200);
+    if (t.stolen) msg(`${t.name}身上已經沒東西可偷了。`);
+    else if (Math.random() < 0.65) {
+      t.stolen = true; sfx('ok');
+      if (Math.random() < 0.5) { S.bag.herb = (S.bag.herb || 0) + 1; msg(`偷到了一株藥草！`); popup(t.x, t.y - 50, '藥草', '#7fe07a', 0.9); }
+      else { const g = t.def.gold * 2 + 3; S.gold += g; msg(`偷到了 ${g} 金幣！`); popup(t.x, t.y - 50, g + 'G', '#ffd75a', 0.9); }
+    } else { msg('偷竊失敗了！'); sfx('back'); }
+    await wait(500); p.af = 3;
+    await tween(200, k => { p.ox = dx * (1 - ease(k)); p.oy = dy * (1 - ease(k)); });
+    p.ox = 0; p.oy = 0; p.pose = 'idle'; await wait(200); return;
+  }
   // 魔法（和魔法師的普通攻擊）
   const ranged = HEROES[p.m.id].ranged;
   if (a.type === 'skill' && a.skill.type === 'magic' || a.type === 'attack' && ranged) {
@@ -342,7 +376,13 @@ async function doAction(a) {
     let t = a.target;
     if (!t.alive) t = B.enemies.find(e => e.alive);
     if (a.type === 'skill') { p.m.mp -= a.skill.mp; renderParty(); }
-    return strike(p, t, a.type === 'skill' ? a.skill.power : 1, 'phys', a.type === 'skill' ? a.skill.name : null);
+    const hits = a.type === 'skill' && a.skill.hits || 1;
+    for (let h = 0; h < hits; h++) {
+      if (!t || !t.alive) t = B.enemies.find(e => e.alive);
+      if (!t) break;
+      await strike(p, t, a.type === 'skill' ? a.skill.power : 1, 'phys', a.type === 'skill' ? a.skill.name : null);
+    }
+    return;
   }
   if (a.type === 'skill' && a.skill.type === 'taunt') {
     p.m.mp -= a.skill.mp; p.buffs.provoke = { turns: 3 };
