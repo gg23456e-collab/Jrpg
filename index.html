@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1d2340">
 <title>Jrpg（開發中）</title>
-<link rel="stylesheet" href="css/style.css?v=0.4.1">
+<link rel="stylesheet" href="css/style.css?v=0.5.0">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -22,6 +22,7 @@
   <div id="time"></div>
 </div>
 <button id="btn-sound" class="round-btn" aria-label="音樂開關">♪</button>
+<button id="btn-menu" class="round-btn" aria-label="選單">選單</button>
 
 <!-- 對話框 -->
 <div id="dialog" class="panel hidden">
@@ -44,6 +45,15 @@
 <div id="choice" class="panel hidden">
   <div id="choice-title"></div>
   <div id="choice-list"></div>
+</div>
+
+<!-- 清單選單（背包、商店、裝備） -->
+<div id="lm" class="panel hidden">
+  <div id="lm-head"><span id="lm-title"></span><span id="lm-info"></span></div>
+  <div id="lm-tabs"></div>
+  <div id="lm-list"></div>
+  <div id="lm-desc"></div>
+  <div id="lm-foot"></div>
 </div>
 
 <!-- 存檔碼 -->
@@ -78,16 +88,18 @@
     <p id="loading">載入中……</p>
     <button id="btn-start" class="hidden">開始</button>
     <div class="help">
-      <p><b>電腦</b>　方向鍵／WASD 移動　空白鍵／Enter 調查、對話</p>
-      <p><b>手機</b>　左半邊拖曳移動　右下按鈕調查、對話</p>
+      <p><b>電腦</b>　方向鍵／WASD 移動　空白鍵／Enter 調查、對話　M／Esc 選單</p>
+      <p><b>手機</b>　左半邊拖曳移動　右下按鈕調查、對話　右上「選單」</p>
     </div>
   </div>
 </div>
 
-<script src="js/data.js?v=0.4.1"></script>
-<script src="js/tiles.js?v=0.4.1"></script>
-<script src="js/battle.js?v=0.4.1"></script>
-<script src="js/save.js?v=0.4.1"></script>
-<script src="js/game.js?v=0.4.1"></script>
+<script src="js/data.js?v=0.5.0"></script>
+<script src="js/items.js?v=0.5.0"></script>
+<script src="js/inventory.js?v=0.5.0"></script>
+<script src="js/tiles.js?v=0.5.0"></script>
+<script src="js/battle.js?v=0.5.0"></script>
+<script src="js/save.js?v=0.5.0"></script>
+<script src="js/game.js?v=0.5.0"></script>
 </body>
 </html>

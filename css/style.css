@@ -26,7 +26,7 @@ html, body {
 }
 .hud { position: fixed; top: max(8px, env(safe-area-inset-top)); padding: 6px 12px; font-size: 14px; line-height: 1.5; pointer-events: none; }
 #hud-left { left: max(8px, env(safe-area-inset-left)); }
-#hud-right { right: max(56px, calc(env(safe-area-inset-right) + 48px)); text-align: right; }
+#hud-right { right: max(120px, calc(env(safe-area-inset-right) + 112px)); text-align: right; }
 #time { color: var(--gold); }
 #wanted { color: #3a3e60; letter-spacing: 1px; }
 
@@ -140,3 +140,39 @@ html, body {
 .pm .bar { margin-top: 0; height: 16px; }
 .pm .bar span { line-height: 15px; }
 .touch .pm { grid-template-columns: 70px 1fr 44px; }
+
+/* 選單按鈕 */
+#btn-menu { top: max(10px, env(safe-area-inset-top)); right: max(56px, calc(env(safe-area-inset-right) + 48px)); width: 56px; height: 40px; border-radius: 20px; font-size: 14px; }
+
+/* 清單選單：背包、商店、裝備 */
+#lm { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 20; width: min(600px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 10px; display: flex; flex-direction: column; }
+#lm-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 2px 8px 6px; }
+#lm-title { color: var(--gold); font-size: 16px; white-space: nowrap; }
+#lm-info { font-size: 13px; text-align: right; }
+#lm-tabs { display: flex; gap: 4px; padding: 0 4px 6px; border-bottom: 1px solid #50557f; margin-bottom: 4px; }
+.lm-tab { flex: 1; font: inherit; font-size: 14px; color: var(--dim); background: #161b36; border: 1px solid #50557f; border-radius: 4px; padding: 5px 4px; cursor: pointer; }
+.lm-tab.sel { color: var(--gold); border-color: var(--gold); background: rgba(255, 215, 90, .12); }
+#lm-list { flex: 1 1 auto; min-height: 120px; max-height: 46vh; overflow-y: auto; }
+#lm-list .b-item { padding: 5px 10px; gap: 12px; }
+#lm-list .b-item small { white-space: nowrap; }
+.lm-l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#lm-desc { min-height: 2.6em; font-size: 13px; color: var(--dim); padding: 6px 8px; border-top: 1px solid #50557f; margin-top: 4px; }
+#lm-foot { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+#lm-foot .b-item { width: auto; border: 1px solid #50557f; padding: 5px 14px; font-size: 14px; gap: 8px; }
+.star { color: #ffd75a; font-size: 12px; letter-spacing: -1px; }
+.star.q1 { color: #a8a6c0; }
+.star.q4 { color: #ff9af0; text-shadow: 0 0 4px #ff6ae0; }
+.hot { color: #ff9a6a; font-size: 11px; border: 1px solid #ff9a6a; border-radius: 3px; padding: 0 3px; }
+.up { color: #7fe07a; }
+.down { color: #ff8a7a; }
+.touch #lm { padding: 6px; }
+.touch #lm-list { max-height: 44vh; }
+.touch #lm-list .b-item { padding: 6px 8px; font-size: 15px; }
+.touch #lm-desc { min-height: 2.2em; padding: 4px 8px; }
+
+/* 戰鬥選單：名字太長時用「…」截掉，不要擠到隔壁 */
+#b-menu .b-item { min-width: 0; gap: 4px; }
+#b-menu .b-item span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#b-menu .b-item small { flex: none; }
+.touch #b-menu { width: 250px; }
+.touch #b-party { width: min(300px, calc(100% - 282px)); }

@@ -47,10 +47,11 @@ function readSave(i) {
 function hasAnySave() { for (let i = 1; i <= SAVE_SLOTS; i++) if (readSave(i)) return true; return false; }
 function makeSave() {
   return {
-    v: 1, savedAt: Date.now(), mapId: S.mapId,
+    v: 2, savedAt: Date.now(), mapId: S.mapId,
     player: { x: S.player.x, y: S.player.y, dir: S.player.dir },
     minutes: S.minutes, day: S.day, flags: S.flags,
     party: S.party, left: S.left || {}, bag: S.bag, gold: S.gold, encounter: S.encounter,
+    bagCap: S.bagCap, storage: S.storage, shops: S.shops, buyback: S.buyback, marco: S.marco, sortQ: !!S.sortQ,
     npcs: S.npcs.map(n => ({ id: n.id, x: n.x, y: n.y, dir: n.dir, visible: n.visible, pi: n.pi || 0, map: n.map || 'village' })),
   };
 }
@@ -59,7 +60,11 @@ function writeSave(i) {
 }
 function applySave(d) {
   S.minutes = d.minutes; S.day = d.day; S.flags = d.flags || {};
-  S.party = d.party; S.left = d.left || {}; S.bag = d.bag; S.gold = d.gold; S.encounter = d.encounter || 600;
+  S.party = d.party; S.left = d.left || {}; S.gold = d.gold; S.encounter = d.encounter || 600;
+  // 舊版存檔的背包是 { herb: 3 } 這種格式，轉成新的
+  S.bag = Array.isArray(d.bag) ? d.bag : Object.entries(d.bag || {}).filter(([k, n]) => ITEMS[k] && n > 0).map(([k, n]) => makeStack(k, n));
+  S.bag = S.bag.filter(x => ITEMS[x.id]);
+  S.bagCap = d.bagCap || BAG_START; S.storage = d.storage || []; S.shops = d.shops || {}; S.buyback = d.buyback || {}; S.marco = d.marco || null; S.sortQ = !!d.sortQ;
   for (const n of S.npcs) n.inParty = S.party.some(m => m.id === n.id);
   for (const sn of d.npcs || []) { const n = S.npcs.find(x => x.id === sn.id); if (n) Object.assign(n, sn, { target: null, wait: 0 }); }
   useMap(d.mapId);
@@ -81,7 +86,10 @@ async function churchMenu(obj) {
   const elvin = S.npcs.find(n => n.id === 'elvin');
   await say(null, obj.text);
   while (true) {
-    const i = await choose('教會', ['休息（回復 HP、MP）', '存檔', '存檔碼（匯出／匯入）', '離開']);
+    const opts = ['休息（回復 HP、MP）', '買東西', '存檔', '存檔碼（匯出／匯入）', '離開'];
+    const o = opts[await choose('教會', opts)];
+    const i = ['休息（回復 HP、MP）', '存檔', '存檔碼（匯出／匯入）'].indexOf(o);
+    if (o === '買東西') { const why = shopClosed('church'); if (why) await say(null, [why]); else await shopMenu('church'); continue; }
     if (i === 0) {
       for (const m of S.party) { const st = heroStats(m); m.hp = st.hp; m.mp = st.mp; }
       sfx('heal');

@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.4.1';
-const VERSION_NOTE = '新隊友：矮人神官布羅（晚上在酒館邀請）、貓族盜賊菲（在村外草原，雇用 100G）';
+const VERSION = 'v0.5.0';
+const VERSION_NOTE = '商店、掉落物、背包、裝備開放了！打怪會掉素材和裝備，可以拿去村裡的店賣錢、找葛倫修理（M 鍵或右上角「選單」打開背包）';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -29,9 +29,9 @@ const VILLAGE = {
   links: [{ x: 0, y: 8, w: 1, h: 3, to: 'field', at: [26.2, 9.6] }],
   objects: [
     // 建築：door 是門在圖片中的水平位置（0～1）
-    { img: 'cottage', x: 4.6, y: 8.15, kind: 'building', door: 0.5, text: ['村長的家。門關著。', '（室內還沒做好）'] },
-    { img: 'tavern', x: 8.6, y: 8.15, kind: 'building', door: 0.43, text: ['酒館「醉月亭」。裡面傳來熱鬧的笑聲……', '（室內還沒做好）'] },
-    { img: 'smith', x: 13.6, y: 8.15, kind: 'building', door: 0.45, text: ['葛倫的鐵匠鋪。爐火燒得正旺。', '（商店還沒做好）'] },
+    { img: 'cottage', x: 4.6, y: 8.15, kind: 'building', door: 0.5, storage: true, text: ['村長的家。', '村長說儲藏室可以借你放東西。'] },
+    { img: 'tavern', x: 8.6, y: 8.15, kind: 'building', door: 0.43, shop: 'tavern', text: ['酒館「醉月亭」。裡面傳來熱鬧的笑聲……（室內還沒做好，找門口的瑪莎買東西）'] },
+    { img: 'smith', x: 13.6, y: 8.15, kind: 'building', door: 0.45, shop: 'smith', text: ['葛倫的鐵匠鋪。爐火燒得正旺。'] },
     { img: 'church', x: 19.0, y: 8.15, kind: 'building', door: 0.5, heal: true, text: ['小小的教會。門口刻著「願光指引迷途之人」。'] },
     { img: 'well', x: 15.5, y: 6.9, kind: 'prop', text: ['井水清澈見底，映著藍天。'] },
     { img: 'lamp', x: 6.4, y: 8.1, kind: 'lamp' },
@@ -43,9 +43,13 @@ const VILLAGE = {
     { img: 'haybale', x: 4.2, y: 11.0, kind: 'prop' },
     { img: 'rock', x: 22.0, y: 13.2, kind: 'prop' },
     { img: 'bench', x: 8.4, y: 14.3, kind: 'prop', text: ['一張舊長椅。坐上去會嘎吱作響。'] },
-    { img: 'market-stall', x: 14.0, y: 13.4, kind: 'prop', text: ['蔬果攤。白天羅莎婆婆會在這裡賣菜。', '（商店還沒做好）'] },
-    { img: 'wagon', x: 8.3, y: 11.6, kind: 'prop', text: ['旅行商人馬可的篷車。貨物堆得滿滿的。'] },
-    { img: 'noticeboard', x: 4.6, y: 14.9, kind: 'prop', text: ['告示板：', '「徵求：剷除村外的史萊姆。報酬 50 金幣。」', '（任務功能還在做）'] },
+    { img: 'market-stall', x: 14.0, y: 13.4, kind: 'prop', shop: 'rosa', text: ['蔬果攤。'] },
+    { img: 'wagon', x: 8.3, y: 11.6, kind: 'prop', shop: 'marco', when: 'marco', text: ['旅行商人馬可的篷車。貨物堆得滿滿的。'] },
+    { img: 'noticeboard', x: 4.6, y: 14.9, kind: 'prop', text: () => {
+      const m = marcoSchedule();
+      return ['告示板：', '「徵求：剷除村外的史萊姆。報酬 50 金幣。」（任務功能還在做）',
+        m.here ? `「馬可商行　本次停留到 ${m.days} 天後，歡迎光臨！」` : `「馬可商行　大約 ${m.days} 天後回到艾爾菲村」`];
+    } },
     { img: 'flowerbed', x: 1.9, y: 7.6, kind: 'prop' },
     { img: 'fence', x: 18.0, y: 6.4, kind: 'fence' },
     { img: 'fence', x: 19.9, y: 6.4, kind: 'fence' },
@@ -100,7 +104,7 @@ const NPCS = [
       if (ctx.hour >= 18) return pick([['收工了！', '今天的酒……你請？哈哈，開玩笑的。'], ['打了一整天的鐵，肩膀痠死了。']]);
       if (!ctx.flags.metSmith) {
         ctx.flags.metSmith = true;
-        return ['喲，你就是那個轉生來的小子？', '我是葛倫，這村子唯一的鐵匠。', '想買武器的話……店還沒開張，過幾天再來吧。（商店還沒做好）'];
+        return ['喲，你就是那個轉生來的小子？', '我是葛倫，這村子唯一的鐵匠。', '要武器、要修東西，白天來鋪子找我。', '打怪撿到的破銅爛鐵也可以拿來，能修的我修，不能修的我拆。'];
       }
       return pick(['別擋著我的光，我在看刀刃。', '矮人的鍛造技術，可是大陸第一。', '村長那老頭又跟你說我壞話了？']);
     },
@@ -141,7 +145,7 @@ const NPCS = [
     talk(ctx) {
       if (!ctx.flags.metElvin) {
         ctx.flags.metElvin = true;
-        return ['……你的靈魂，有種不屬於這個世界的氣息。', '別緊張，我是這座教會的神父，艾爾文。', '精靈活得久，偶爾會見到像你這樣的人。', '受了傷、或是同伴倒下了，就帶來教會吧。光會指引迷途之人。（教會功能還在做）'];
+        return ['……你的靈魂，有種不屬於這個世界的氣息。', '別緊張，我是這座教會的神父，艾爾文。', '精靈活得久，偶爾會見到像你這樣的人。', '受了傷、或是同伴倒下了，就帶來教會吧。光會指引迷途之人。'];
       }
       if (ctx.hour >= 17) return ['夕陽很美呢。', '在這個世界，每一天都可能是最後一天……所以要好好珍惜。'];
       return pick([['願光指引你。'], ['上一個轉生者……不，沒什麼。'], ['冒險者的命很輕，但不要讓它變得更輕。']]);
@@ -241,12 +245,14 @@ const NPCS = [
       { from: 19, to: 7, act: 'home', at: [9.85, 11.75] },   // 睡在篷車裡
     ],
     start: [9.85, 11.75],
+    away: () => !marcoHere(),   // 不在村裡的日子（去王都進貨）
     recruit() { return { ok: false, lines: ['我是商人，不是戰士啊！', '不過……要是哪天你們去王都，搭個順風車倒是可以。'] }; },
     talk(ctx) {
       if (!ctx.flags.metMarco) {
         ctx.flags.metMarco = true;
-        return ['喲！客人！……咦，沒見過的臉呢。', '我是旅行商人馬可，帶著這台篷車在各個城鎮之間跑。', '貨還在整理，過兩天再來看看吧。（商店還沒做好）'];
+        return ['喲！客人！……咦，沒見過的臉呢。', '我是旅行商人馬可，帶著這台篷車在各個城鎮之間跑。', '在村裡待幾天就要去王都進貨，每次帶來的東西都不一樣喔。', '稀奇的素材我也收，還可以拿東西跟我換。'];
       }
+      if (marcoSchedule().days === 1) return ['明天我就要出發去王都了。', `大概 ${MARCO_CYCLE - MARCO_STAY} 天後回來，要買什麼趁今天喔！`];
       return pick([['王都的物價又漲了……做生意真難。'], ['聽說南邊的古代遺跡，最近晚上會發出奇怪的光。'], ['我也賣情報喔。當然，要收錢的。'], ['旅行的時候，藥草一定要多帶幾株。']]);
     },
   },
@@ -266,7 +272,7 @@ const NPCS = [
         return ['哎呀，年輕人。你就是村長撿回來的那個孩子吧？', '我是羅莎，在村子西邊種田。', '那個狐狸耳朵的丫頭叫小葵，是我撿回來養的。', '她要是給你添麻煩，多擔待些啊。'];
       }
       if (ctx.hour >= 16) return pick([['烤烤火，腰就不痛了。'], ['小葵那孩子跑哪去了……天快黑了。']]);
-      return pick([['今年的紅蘿蔔長得真好，要不要買一點？（商店還沒做好）'], ['最近史萊姆老是跑來偷吃菜，煩死了。', '告示板上的委託就是我貼的喔。'], ['年輕時我也在王都住過……那裡人太多了。']]);
+      return pick([['今年的紅蘿蔔長得真好，要不要買一點？', '白天到蔬果攤來找我。'], ['最近史萊姆老是跑來偷吃菜，煩死了。', '告示板上的委託就是我貼的喔。'], ['年輕時我也在王都住過……那裡人太多了。']]);
     },
   },
   {
@@ -345,7 +351,7 @@ FIELD.battleBgs = ['meadow', 'forest', 'hills'];
 // 主角的成長：base = 1 級數值，grow = 每升一級增加多少
 const HEROES = {
   allen: {
-    name: '艾倫', sheet: 'allen_b', job: '劍士',
+    name: '艾倫', sheet: 'allen_b', job: '劍士', race: '人類（轉生者）', aff: 55,
     base: { hp: 80, mp: 12, atk: 16, matk: 6, def: 8, mdef: 6, spd: 10 },
     grow: { hp: 10, mp: 2, atk: 2.2, matk: 1, def: 1.5, mdef: 1, spd: 1 },
     skills: ['slash', 'provoke'],
@@ -353,31 +359,31 @@ const HEROES = {
   // ---- 可以招募的隊友（id 跟 NPC 的 id 一樣）----
   // battle：戰鬥圖（沒有的話用走路圖代替）；ranged：普通攻擊在原地發射，不衝過去
   lia: {
-    name: '莉雅', sheet: 'lia_b', walk: 'lia', job: '魔法師', ranged: true, joinLv: 3,
+    name: '莉雅', sheet: 'lia_b', walk: 'lia', job: '魔法師', race: '精靈', aff: 82, ranged: true, joinLv: 3,
     base: { hp: 52, mp: 28, atk: 6, matk: 17, def: 5, mdef: 11, spd: 11 },
     grow: { hp: 6, mp: 4, atk: 0.8, matk: 2.5, def: 1, mdef: 1.6, spd: 1 },
     skills: ['fireball', 'thunder'], taunt: 70,
   },
   bro: {
-    name: '布羅', sheet: 'bro_b', walk: 'bro', job: '神官', joinLv: 2,
+    name: '布羅', sheet: 'bro_b', walk: 'bro', job: '神官', race: '矮人', aff: 38, joinLv: 2,
     base: { hp: 85, mp: 24, atk: 11, matk: 12, def: 11, mdef: 12, spd: 7 },
     grow: { hp: 10, mp: 3, atk: 1.4, matk: 1.8, def: 1.6, mdef: 1.6, spd: 0.6 },
     skills: ['cure', 'blessAll'], taunt: 100,
   },
   fei: {
-    name: '菲', sheet: 'fei_b', walk: 'fei', job: '盜賊', joinLv: 2, crit: 0.2,
+    name: '菲', sheet: 'fei_b', walk: 'fei', job: '盜賊', race: '貓族', aff: 35, joinLv: 2, crit: 0.2,
     base: { hp: 60, mp: 14, atk: 15, matk: 4, def: 6, mdef: 6, spd: 16 },
     grow: { hp: 7, mp: 1.5, atk: 2, matk: 0.5, def: 1, mdef: 1, spd: 1.5 },
     skills: ['double', 'steal'], taunt: 80,
   },
   guard: {
-    name: '洛克', walk: 'guard', job: '槍兵', joinLv: 5,
+    name: '洛克', walk: 'guard', job: '槍兵', race: '人類', aff: 45, joinLv: 5,
     base: { hp: 95, mp: 8, atk: 15, matk: 3, def: 12, mdef: 6, spd: 9 },
     grow: { hp: 11, mp: 1, atk: 2, matk: 0.5, def: 1.8, mdef: 1, spd: 0.8 },
     skills: ['pierce', 'guardAll'], taunt: 130,
   },
   smith: {
-    name: '葛倫', walk: 'smith', job: '鐵匠', joinLv: 5,
+    name: '葛倫', walk: 'smith', job: '鐵匠', race: '矮人', aff: 18, joinLv: 5,
     base: { hp: 100, mp: 10, atk: 19, matk: 2, def: 10, mdef: 5, spd: 6 },
     grow: { hp: 12, mp: 1, atk: 2.6, matk: 0.3, def: 1.5, mdef: 0.8, spd: 0.6 },
     skills: ['smash'], taunt: 110,
@@ -398,9 +404,6 @@ const SKILLS = {
   pierce: { name: '突刺', mp: 3, type: 'phys', power: 1.6, target: 'enemy', desc: '用長槍刺穿，物攻 ×1.6' },
   guardAll: { name: '堅守', mp: 3, type: 'taunt', target: 'self', desc: '三回合內嘲諷值 ×3，替隊友擋攻擊' },
   smash: { name: '重錘', mp: 4, type: 'phys', power: 2.0, target: 'enemy', desc: '用鍛造錘全力一擊，物攻 ×2.0' },
-};
-const ITEMS = {
-  herb: { name: '藥草', desc: '回復 35 HP', heal: 35, target: 'ally' },
 };
 
 // 怪物：img 是戰鬥圖，fw/fh 是每格大小（4 格：待機1、待機2、攻擊、受傷）

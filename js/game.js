@@ -35,7 +35,8 @@ function loadAll() {
 // ---------- 遊戲狀態 ----------
 const S = {
   map: VILLAGE, mapId: 'village', ground: null, blocked: null, objects: [], npcs: [], mapCache: {},
-  party: [], bag: { herb: 3 }, gold: 20, encounter: 600, fade: 0, busy: false,
+  party: [], bag: [], bagCap: BAG_START, storage: [], shops: {}, buyback: {}, marco: null,
+  gold: 20, encounter: 600, fade: 0, busy: false,
   player: { x: 9.6 * T, y: 9.6 * T, dir: 'down', moving: false, anim: 0 },
   minutes: 8 * 60,           // 從第 1 天 08:00 開始
   day: 0, flags: {},
@@ -46,6 +47,7 @@ const S = {
 function setupWorld() {
   S.npcs = NPCS.map(d => ({ ...d, x: d.start[0] * T, y: d.start[1] * T, dir: 'down', moving: false, anim: 0, visible: true, wait: 0, target: null }));
   S.party = [newHero('allen')];
+  S.bag = [makeStack('herb', 3)];
   useMap('village');
   resetTrail();
 }
@@ -83,7 +85,9 @@ function buildMap(map) {
   });
   return out;
 }
-// NPC 只在村子裡
+// 有些物件只在某些時候出現（例如馬可的篷車）
+const WHEN = { marco: () => marcoHere() };
+const objOn = o => !o.when || WHEN[o.when]();
 // 每個 NPC 在哪張地圖（作息裡可以寫 map，預設在村子）
 const npcsHere = () => S.npcs.filter(n => !n.inParty && (n.map || 'village') === S.mapId);
 
@@ -94,7 +98,7 @@ function hits(x, y, self) {
   if (L < 0 || Tp < 0 || R > S.map.w * T || B > S.map.h * T) return true;
   for (let ty = Math.floor(Tp / T); ty <= Math.floor((B - 1) / T); ty++)
     for (let tx = Math.floor(L / T); tx <= Math.floor((R - 1) / T); tx++) if (S.blocked.has(tx + ',' + ty)) return true;
-  for (const o of S.objects) { const [bx, by, bw, bh] = o.box; if (R > bx && L < bx + bw && B > by && Tp < by + bh) return true; }
+  for (const o of S.objects) { if (!objOn(o)) continue; const [bx, by, bw, bh] = o.box; if (R > bx && L < bx + bw && B > by && Tp < by + bh) return true; }
   for (const c of [S.player, ...npcsHere()]) {
     if (c === self || c.visible === false) continue;
     if (R > c.x - 8 && L < c.x + 8 && B > c.y - 6 && Tp < c.y) return true;
@@ -122,6 +126,7 @@ function updateNPC(n, dt) {
   const plan = n.schedule.find(s => inSpan(h, s.from, s.to));
   if (n.inParty) return;   // 隊友跟著主角走，不照作息
   n.moving = false;
+  if (n.away && n.away()) { n.visible = false; n.map = 'away'; return; }   // 出遠門了
   if (S.dialog && S.dialog.npc === n) return;
   // 換到另一張地圖：直接出現在那邊
   const pm = plan.map || 'village';
@@ -168,6 +173,7 @@ function findTarget() {
   const [fx, fy] = frontPoint();
   for (const n of [...npcsHere(), ...followers()]) if (n.visible && Math.hypot(n.x - fx, n.y - 4 - fy) < 22) return { npc: n };
   for (const o of S.objects) {
+    if (!objOn(o)) continue;
     if (o.door && Math.abs(fx - o.door.x) < 20 && Math.abs(fy - o.door.y) < 20) return { obj: o };
     if (!o.text || o.door) continue;
     const [bx, by, bw, bh] = o.box;
@@ -180,11 +186,12 @@ function interact() {
   if (S.dialog) return advanceDialog();
   const t = findTarget();
   if (!t) return;
-  if (t.npc) {
-    talkTo(t.npc);
-  } else if (t.obj.heal) {
-    churchMenu(t.obj);
-  } else openDialog(null, t.obj.text);
+  const text = typeof t.obj.text === 'function' ? t.obj.text() : t.obj.text;
+  if (t.npc) talkTo(t.npc);
+  else if (t.obj.heal) churchMenu(t.obj);
+  else if (t.obj.shop) shopDoor(t.obj.shop, text);
+  else if (t.obj.storage) say(null, text).then(storageMenu);
+  else openDialog(null, text);
 }
 function openDialog(name, pages, npc) {
   S.dialog = { name, pages: [].concat(pages), i: 0, npc };
@@ -238,10 +245,13 @@ async function talkTo(n) {
     }
     return;
   }
-  if (!met || !n.recruit) return say(n.name, n.talk({ hour: hourNow(), flags: S.flags }), n);
-  const i = await choose(n.name, ['聊天', '邀請加入隊伍', '取消']);
-  if (i === 0) return say(n.name, n.talk({ hour: hourNow(), flags: S.flags }), n);
-  if (i !== 1) return;
+  if (!met) return say(n.name, n.talk({ hour: hourNow(), flags: S.flags }), n);
+  const shop = shopOfNpc(n);
+  const opts = ['聊天', ...(shop ? ['交易'] : []), ...(n.recruit ? ['邀請加入隊伍'] : []), '取消'];
+  const o = opts[await choose(n.name, opts)];
+  if (o === '聊天') return say(n.name, n.talk({ hour: hourNow(), flags: S.flags }), n);
+  if (o === '交易') { const why = shopClosed(shop); return why ? say(n.name, [shopClosedLine(n, why)], n) : shopMenu(shop); }
+  if (o !== '邀請加入隊伍') return;
   if (S.party.length >= 4) return say(n.name, ['……你的隊伍已經滿了吧？', '（隊伍最多 4 個人）'], n);
   const r = n.recruit({ lv: S.party[0].lv, party: S.party.map(m => m.id), flags: S.flags, hour: hourNow(), gold: S.gold });
   await say(n.name, r.lines, n);
@@ -337,6 +347,7 @@ function render() {
   // 依腳底位置排序，越下面越晚畫
   const list = [];
   for (const o of S.objects) {
+    if (!objOn(o)) continue;
     if (o.fx + o.w / 2 < S.cam.x - 10 || o.fx - o.w / 2 > S.cam.x + vw + 10 || o.fy - o.h > S.cam.y + vh + 10 || o.fy < S.cam.y - 10) continue;
     list.push({ y: o.fy, o });
   }
@@ -429,6 +440,7 @@ async function battleFinished(result) {
   stopJingle(2.5);
   startMusic(S.map.music, 0.6, 3.0);   // 野外音樂慢慢回來
   await fadeTo(0, 300); S.busy = false;
+  if (S.overflow) await handleOverflow();
 }
 function bubble(x, y) {
   const b = Math.sin(performance.now() / 200) * 1.5;
@@ -566,6 +578,10 @@ function sfx(name) {
     case 'thunder': noise(0.5, 1, 'lowpass', 4000, 150); tone('sine', 80, 30, 0.5, 0.9); tone('square', 1800, 200, 0.1, 0.12); break;
     case 'boom': noise(0.2, 0.8, 'lowpass', 2500, 200); tone('sine', 180, 50, 0.2, 0.7); break;
     case 'join': [392, 523, 659, 784].forEach((f, i) => tone('triangle', f, f, 0.3, 0.2, i * 0.09)); break;
+    case 'coin': tone('square', 1568, 1568, 0.05, 0.07); tone('square', 2093, 2093, 0.12, 0.07, 0.06); break;
+    case 'equip': noise(0.06, 0.4, 'highpass', 3000, 2000); tone('triangle', 660, 990, 0.1, 0.12, 0.03); break;
+    case 'anvil': tone('triangle', 1760, 1700, 0.3, 0.15); tone('square', 880, 860, 0.08, 0.08); noise(0.08, 0.5, 'highpass', 5000, 3000); break;
+    case 'rare': [784, 988, 1175, 1568].forEach((f, i) => tone('triangle', f, f, 0.22, 0.16, i * 0.07)); break;
     case 'levelup': [523, 659, 784, 1047, 1319].forEach((f, i) => tone('triangle', f, f, 0.18, 0.2, i * 0.07)); break;
   }
 }
@@ -576,8 +592,9 @@ addEventListener('keydown', e => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (B.on) { e.preventDefault(); if (!e.repeat || k.startsWith('Arrow')) battleKey(k); return; }
   if (S.choice && S.choice.codebox) return;   // 存檔碼的文字框：讓鍵盤正常打字、貼上
-  if (S.choice) { e.preventDefault(); if (!e.repeat || k.startsWith('Arrow')) choiceKey(k); return; }
+  if (S.choice) { e.preventDefault(); if (!e.repeat || k.startsWith('Arrow')) (S.choice.key || choiceKey)(k); return; }
   if (S.busy) return;
+  if (['m', 'i', 'Escape', 'Tab'].includes(k)) { e.preventDefault(); if (!e.repeat && !S.dialog) fieldMenu(); return; }
   if ([' ', 'Enter', 'e', 'z'].includes(k)) { e.preventDefault(); if (!e.repeat) interact(); return; }
   S.keys.add(k);
 });
@@ -610,6 +627,7 @@ const endTouch = e => { for (const t of e.changedTouches) if (t.identifier === s
 cv.addEventListener('touchend', endTouch); cv.addEventListener('touchcancel', endTouch);
 $('btn-a').addEventListener('touchstart', e => { e.preventDefault(); interact(); }, { passive: false });
 $('btn-a').addEventListener('click', interact);
+$('btn-menu').onclick = () => fieldMenu();
 $('dialog').addEventListener('click', () => advanceDialog());
 cv.addEventListener('click', e => { if (B.on) battleTap(e.clientX, e.clientY); });
 

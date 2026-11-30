@@ -7,10 +7,15 @@ const B = { on: false };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 // ---------- 隊員數值 ----------
+// 包含裝備；aff = 魔法親和度（0～100），魔法威力 ×0.8～×1.2
 function heroStats(m) {
   const d = HEROES[m.id], st = {};
   for (const k in d.base) st[k] = Math.round(d.base[k] + d.grow[k] * (m.lv - 1));
-  return { ...st, dr: 0, crit: d.crit || 0.05, critDmg: 1.5, taunt: d.taunt || 100 };
+  st.crit = d.crit || 0.05;
+  addEquipStats(st, m);
+  st.crit = Math.round(st.crit * 100) / 100;
+  const aff = d.aff ?? 50;
+  return { ...st, dr: 0, critDmg: 1.5, taunt: d.taunt || 100, aff, affMul: 0.8 + 0.4 * aff / 100 };
 }
 function newHero(id, lv = 1) {
   const m = { id, lv, exp: 0 }; const st = heroStats(m);
@@ -36,7 +41,7 @@ function startBattle(list) {
   const bgs = (S.map.battleBgs || []).filter(n => IMG['bg_' + n]);
   B_.bgName = B_.forceBg || (bgs.length ? pick(bgs) : null); B_.forceBg = null;   // forceBg：測試用
   $('battle-ui').classList.remove('hidden');
-  for (const id of ['hud-left', 'hud-right', 'btn-a']) $(id).classList.add('b-hide');
+  for (const id of ['hud-left', 'hud-right', 'btn-a', 'btn-menu']) $(id).classList.add('b-hide');
   renderParty();
   startMusic('battle', 0.25, 0);   // 戰鬥曲直接從前奏開始
   const names = [...new Set(B_.enemies.map(e => e.def.name))].join('、');
@@ -115,10 +120,14 @@ function chooseCommand(p) {
           : done({ actor: p, type: 'skill', skill: s, target: s.target === 'self' ? p : null }) })), main);
     };
     const items = () => {
-      const have = Object.entries(S.bag).filter(([, n]) => n > 0);
+      const have = sortBag(S.bag.filter(s => typeOf(s) === 'use' || typeOf(s) === 'scroll'));
       msg(have.length ? '選擇道具' : '沒有道具');
-      menu('道具', have.map(([id, n]) => ({ label: ITEMS[id].name, sub: `×${n}`, hint: ITEMS[id].desc,
-        pick: () => pickAlly(t => done({ actor: p, type: 'item', item: id, target: t }), items) })), main);
+      menu('道具', have.map(s => {
+        const d = ITEMS[s.id], go = t => done({ actor: p, type: 'item', stack: s, target: t });
+        const g = s.g ?? 1, label = g !== 1 ? `<span style="color:${GRADES[g].col}">${d.name}</span>` : d.name;
+        return { label, sub: `×${s.n}`, hint: (g !== 1 ? `【${GRADES[g].name}】` : '') + d.desc,
+          pick: () => d.target === 'enemy' ? pickEnemy(go, items) : d.target === 'all' ? go(null) : pickAlly(go, items) };
+      }), main);
     };
     main();
   });
@@ -191,8 +200,11 @@ function battleTap(cx, cy) {
 function waitConfirm() { return new Promise(r => B.waitKey = r); }
 
 // ---------- 行動 ----------
-function calcDamage(a, t, power, kind = 'phys', elem = null) {
-  const atk = kind === 'phys' ? a.st.atk : a.st.matk, def = kind === 'phys' ? t.st.def : t.st.mdef;
+// matk：指定魔攻（卷軸用）；我方的魔法會乘上魔法親和度
+function calcDamage(a, t, power, kind = 'phys', elem = null, matk = null) {
+  let atk = kind === 'phys' ? a.st.atk : (matk ?? a.st.matk);
+  if (kind !== 'phys') atk *= a.st.affMul || 1;
+  const def = kind === 'phys' ? t.st.def : t.st.mdef;
   let dr = t.st.dr || 0;
   if (t.guard) dr += 0.5;
   dr = Math.min(0.75, dr);                       // 減傷上限 75%
@@ -240,7 +252,7 @@ function hitFx(a, t, r, style, col) {
 }
 // 魔法：在原地詠唱，發射魔法彈（落雷則從天上打下來），可以一次打很多個
 const ELEM_COLOR = { fire: ['#ff9a3a', '#ffe08a'], wind: ['#fff27a', '#ffffff'], null: ['#7ab8ff', '#e0f0ff'] };
-async function cast(a, targets, power, elem, label) {
+async function cast(a, targets, power, elem, label, matk = null) {
   msg(label ? `${a.name}的${label}！` : `${a.name}的魔力彈！`);
   const col = ELEM_COLOR[elem] || ELEM_COLOR.null;
   a.pose = 'attack'; a.af = 0; a.glow = 1; sfx('charge');
@@ -260,7 +272,7 @@ async function cast(a, targets, power, elem, label) {
   }
   for (const t of targets) {
     if (!t.alive) continue;
-    const r = calcDamage(a, t, power, 'magic', elem);
+    const r = calcDamage(a, t, power, 'magic', elem, matk);
     t.hp = Math.max(0, t.hp - r.dmg);
     hitFx(a, t, r, 'magic', col);
   }
@@ -338,7 +350,7 @@ async function doAction(a) {
     p.pose = 'attack'; p.af = 0; p.glow = 1; sfx('charge'); await wait(380); p.af = 1; await wait(200);
     sfx('heal');
     for (const t of targets) {
-      const amt = Math.round(p.st.matk * a.skill.power + 10), before = t.hp;
+      const amt = Math.round((p.st.matk * a.skill.power + 10) * p.st.affMul), before = t.hp;
       t.hp = Math.min(t.maxhp, t.hp + amt);
       popup(t.x, t.y - 50, '+' + (t.hp - before), '#7fe07a');
       for (let i = 0; i < 12; i++) B.parts.push({ x: t.x + (Math.random() - 0.5) * 24, y: t.y - Math.random() * 40, vx: 0, vy: -20 - Math.random() * 30, t: 0, life: 0.7, c: ['#fff6a0', '#fff'][i % 2], s: 1, g: -10 });
@@ -356,7 +368,11 @@ async function doAction(a) {
     if (t.stolen) msg(`${t.name}身上已經沒東西可偷了。`);
     else if (Math.random() < 0.65) {
       t.stolen = true; sfx('ok');
-      if (Math.random() < 0.5) { S.bag.herb = (S.bag.herb || 0) + 1; msg(`偷到了一株藥草！`); popup(t.x, t.y - 50, '藥草', '#7fe07a', 0.9); }
+      const commons = (DROPS[t.id] && DROPS[t.id].common) || [];
+      if (Math.random() < 0.5 && commons.length) {
+        const s = makeStack(pick(commons)[0]), left = addItem(s);
+        msg(left ? `偷到了${itemName(s)}……可是背包滿了。` : `偷到了${itemName(s)}！`); popup(t.x, t.y - 50, ITEMS[s.id].name, '#7fe07a', 0.9);
+      }
       else { const g = t.def.gold * 2 + 3; S.gold += g; msg(`偷到了 ${g} 金幣！`); popup(t.x, t.y - 50, g + 'G', '#ffd75a', 0.9); }
     } else { msg('偷竊失敗了！'); sfx('back'); }
     await wait(500); p.af = 3;
@@ -391,12 +407,23 @@ async function doAction(a) {
     renderParty(); await wait(800); return;
   }
   if (a.type === 'item') {
-    const it = ITEMS[a.item], t = a.target;
-    if (!S.bag[a.item]) { msg('道具用完了。'); await wait(500); return; }
-    S.bag[a.item]--;
-    const before = t.hp; t.hp = Math.min(t.maxhp, t.hp + it.heal);
-    msg(`${p.name}使用了${it.name}。`);
-    popup(t.x, t.y - 50, '+' + (t.hp - before), '#7fe07a'); sfx('heal');
+    const s = a.stack, d = ITEMS[s.id];
+    if (!S.bag.includes(s) || s.n <= 0) { msg('道具用完了。'); await wait(500); return; }
+    // 攻擊卷軸
+    if (d.type === 'scroll' && d.kind === 'magic') {
+      removeFrom(s, 1);
+      const targets = d.target === 'all' ? B.enemies.filter(e => e.alive) : [a.target && a.target.alive ? a.target : B.enemies.find(e => e.alive)];
+      return cast(p, targets, d.power, d.elem, d.name, scrollMatk(d, p.st) * GRADES[s.g ?? 1].stat);
+    }
+    const t = a.target;
+    if (!t.alive) { msg(`${t.name}倒下了，${d.name}沒有效果……`); await wait(800); return; }
+    removeFrom(s, 1);
+    const r = useItemOn(s, p.m, t.m);
+    t.maxhp = heroStats(t.m).hp;
+    msg(`${p.name}使用了${d.name}。`);
+    if (r.hp) popup(t.x, t.y - 50, '+' + r.hp, '#7fe07a');
+    if (r.mp) popup(t.x, t.y - (r.hp ? 66 : 50), 'MP+' + r.mp, '#7ab8ff', 0.9);
+    sfx('heal');
     for (let i = 0; i < 12; i++) B.parts.push({ x: t.x + (Math.random() - 0.5) * 24, y: t.y - Math.random() * 40, vx: 0, vy: -20 - Math.random() * 30, t: 0, life: 0.7, c: ['#b8ffb0', '#fff'][i % 2], s: 1, g: -10 });
     renderParty(); await wait(800); return;
   }
@@ -438,8 +465,18 @@ async function endBattle(result) {
         renderParty(); await wait(400); await waitConfirm();
       }
     }
-    // 偶爾掉藥草
-    if (Math.random() < 0.25) { S.bag.herb = (S.bag.herb || 0) + 1; msg('撿到了一株藥草。'); await wait(300); await waitConfirm(); }
+    // 掉落物
+    const got = [];
+    for (const e of B.enemies) got.push(...rollDrops(e.id));
+    if (got.length) {
+      const over = [];
+      for (const s of got) { const left = addItem(s); if (left) over.push({ ...s, n: left }); }
+      const names = {}; for (const s of got) names[itemName(s)] = (names[itemName(s)] || 0) + s.n;
+      msg('獲得：' + Object.entries(names).map(([k, n]) => n > 1 ? `${k} ×${n}` : k).join('、'));
+      sfx(got.some(s => ITEMS[s.id].rare || (s.g ?? 1) >= 2) ? 'rare' : 'ok');
+      await wait(300); await waitConfirm();
+      if (over.length) { S.overflow = over; msg('背包滿了，有些東西放不下……'); await wait(300); await waitConfirm(); }
+    }
   }
   if (result === 'lose') {
     stopMusic(2.0);
@@ -447,7 +484,7 @@ async function endBattle(result) {
   }
   B.on = false; B.menu = null; B.pickFrom = null;
   $('battle-ui').classList.add('hidden'); msg('');
-  for (const id of ['hud-left', 'hud-right', 'btn-a']) $(id).classList.remove('b-hide');
+  for (const id of ['hud-left', 'hud-right', 'btn-a', 'btn-menu']) $(id).classList.remove('b-hide');
   battleFinished(result);
 }
 
