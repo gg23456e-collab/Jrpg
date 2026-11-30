@@ -33,6 +33,8 @@ function startBattle(list) {
     st: heroStats(m), alive: m.hp > 0, alpha: 1, ox: 160, oy: 0, fw: 30, fh: 46, pose: m.hp > 0 ? 'idle' : 'ko', flash: 0, shake: 0, phase: 0, buffs: {} }));
   for (const p of B_.party) p.maxhp = p.st.hp;
   B_.bg = null;
+  const bgs = (S.map.battleBgs || []).filter(n => IMG['bg_' + n]);
+  B_.bgName = bgs.length ? pick(bgs) : null;
   $('battle-ui').classList.remove('hidden');
   for (const id of ['hud-left', 'hud-right', 'btn-a']) $(id).classList.add('b-hide');
   renderParty();
@@ -431,14 +433,35 @@ function renderBattle(dt) {
   const dpr = window.devicePixelRatio || 1;
   B.scale = Math.max(1, Math.floor((cv.height - 158 * dpr) / 150));
   const sc = B.scale, w = cv.width / sc, h = cv.height / sc;
-  const uiTop = h - (158 * dpr) / sc, horizon = Math.round(Math.min(h * 0.3, uiTop - 120));
-  if (!B.bg || B.bg.width !== Math.ceil(w) + 16 || B.bg.height !== Math.ceil(h) + 16) B.bg = battleBackground(Math.ceil(w) + 16, Math.ceil(h) + 16, horizon + 8);
+  const uiTop = h - (158 * dpr) / sc;
+  let horizon = Math.round(Math.min(h * 0.3, uiTop - 120));
+  // GPT 畫的背景：等比例放大蓋滿畫面，讓圖裡的泥土地對齊角色站的位置
+  let bgDraw = null;
+  if (B.bgName) {
+    const im = IMG['bg_' + B.bgName], info = BATTLE_BGS[B.bgName];
+    // 手機很寬：不硬放大，左右接鏡像的背景補滿
+    const k = Math.max((h + 16) / im.height, (w + 16) / (im.width * 1.7)), iw = im.width * k, ih = im.height * k;
+    const oy = Math.max(h + 8 - ih, Math.min(-8, horizon + 30 - info.ground * ih));
+    horizon = Math.round(Math.min(oy + info.ground * ih - 30, uiTop - 100));   // 戰場至少留 70 像素高
+    bgDraw = [im, (w - iw) / 2, oy, iw, ih];
+  }
+  if (!bgDraw && (!B.bg || B.bg.width !== Math.ceil(w) + 16 || B.bg.height !== Math.ceil(h) + 16)) B.bg = battleBackground(Math.ceil(w) + 16, Math.ceil(h) + 16, horizon + 8);
   // 畫面震動
   let qx = 0, qy = 0;
   if (B.quake > 0.2) { qx = Math.round((Math.random() - 0.5) * 2 * B.quake); qy = Math.round((Math.random() - 0.5) * 2 * B.quake * 0.6); B.quake *= Math.pow(0.0008, dt); }
   else B.quake = 0;
+  if (bgDraw) {
+    // 背景用平滑縮放（原圖很大，縮小時不會有鋸齒）
+    const [im, x, y, iw, ih] = bgDraw;
+    ctx.setTransform(1, 0, 0, 1, qx * sc, qy * sc); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    const X = Math.round(x * sc), Y = Math.round(y * sc), IW = Math.round(iw * sc), IH = Math.round(ih * sc);
+    ctx.drawImage(im, X, Y, IW, IH);
+    if (X > -qx * sc) for (const side of [-1, 1]) {   // 左右鏡像
+      ctx.save(); ctx.translate(side < 0 ? X : X + IW * 2, 0); ctx.scale(-1, 1); ctx.drawImage(im, 0, Y, IW, IH); ctx.restore();
+    }
+  }
   ctx.setTransform(sc, 0, 0, sc, qx * sc, qy * sc); ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(B.bg, -8, -8);
+  if (!bgDraw) ctx.drawImage(B.bg, -8, -8);
   // 站位
   const gT = horizon + 30, gB = Math.max(gT + 40, uiTop - 6), mid = w / 2;
   const slots = [[0.36, 0.3], [0.16, 0.6], [0.4, 0.95], [-0.02, 0.2]];

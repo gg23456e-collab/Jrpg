@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.2.3';
-const VERSION_NOTE = '音樂換場改成慢慢淡入淡出；戰鬥勝利後播短曲';
+const VERSION = 'v0.2.4';
+const VERSION_NOTE = '戰鬥背景換成 GPT 畫的草原';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -245,6 +245,12 @@ const FIELD = {
   border: { openings: { top: [], left: [5], right: [8, 9, 10], bottom: [22] } },
 };
 const MAPS = { village: VILLAGE, field: FIELD };
+// 戰鬥背景：每個地區幾張，每場隨機挑一張
+// ground = 圖裡泥土地（角色站的地方）從圖片高度的多少開始
+const BATTLE_BGS = {
+  meadow: { ground: 0.49 },
+};
+FIELD.battleBgs = ['meadow'];
 
 // ============================================================
 // 戰鬥資料
