@@ -85,7 +85,7 @@ const S = {
 
 function setupWorld() {
   S.npcs = NPCS.map(d => ({ ...d, x: d.start[0] * T, y: d.start[1] * T, dir: 'down', moving: false, anim: 0, visible: true, wait: 0, target: null }));
-  S.party = [newHero('allen')];
+  S.party = [newHero('allen', Math.max(1, Math.min(50, +Q.get('lv') || 1)))];   // 測試：網址加 ?lv=20 直接用 20 級開始
   S.bag = [makeStack('herb', 3)];
   useMap('village');
   resetTrail();

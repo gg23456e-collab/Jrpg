@@ -31,6 +31,8 @@ function npcWindow(cfg) {
     let tab = cfg.start || 0, sel = 0, qty = 1, chip = 0, armed = null, items = [], act = null, busy = false;
     const W = { pick: null, info: null, say: t => { $('pw-line').textContent = t; }, refresh: () => draw() };
     const T = () => cfg.tabs[tab];
+    // 離開這一頁之前：分頁可以先問一下（技能盤有預定的格子）
+    const guard = async go => { if (T().leave && !(await T().leave(W))) return; go(); };
     const finish = () => { S.choice = null; root.classList.add('hidden'); if (cfg.onTab) cfg.onTab(tab); done(); };
 
     // 店主的臉（跟對話框一樣，從走路圖裁下來）
@@ -104,9 +106,9 @@ function npcWindow(cfg) {
     }
     root.onclick = e => {
       const b = e.target.closest('button'); if (!b || busy) return;
-      if (b.id === 'pw-close') { sfx('back'); return finish(); }
+      if (b.id === 'pw-close') { sfx('back'); return guard(finish); }
       if (b.dataset.jump) { const [tb, c, i] = b.dataset.jump.split(',').map(Number); sfx('cursor'); setTab(tb); chip = c; sel = i; return draw(); }
-      if (b.dataset.tab) { if (+b.dataset.tab !== tab) { sfx('cursor'); setTab(+b.dataset.tab); } return; }
+      if (b.dataset.tab) { if (+b.dataset.tab !== tab) { const i = +b.dataset.tab; sfx('cursor'); guard(() => setTab(i)); } return; }
       if (b.dataset.chip) { chip = +b.dataset.chip; sel = 0; qty = 1; armed = null; W.pick = null; sfx('cursor'); return draw(); }
       if (b.dataset.i) { const i = +b.dataset.i; if (i === sel && !items[i].off && act && act.label) return doAct(); sel = i; qty = 1; armed = null; W.pick = null; W.info = null; sfx('cursor'); return draw(); }
       if (b.dataset.pick) { W.pick = +b.dataset.pick; sfx('cursor'); return draw(); }
@@ -128,12 +130,12 @@ function npcWindow(cfg) {
       if (busy) return;
       if (['ArrowUp', 'w'].includes(k)) move(-1);
       else if (['ArrowDown', 's'].includes(k)) move(1);
-      else if (['ArrowLeft', 'a'].includes(k)) { if (!slide(-1)) { sfx('cursor'); setTab(tab - 1); } }
-      else if (['ArrowRight', 'd'].includes(k)) { if (!slide(1)) { sfx('cursor'); setTab(tab + 1); } }
+      else if (['ArrowLeft', 'a'].includes(k)) { if (!slide(-1)) { sfx('cursor'); guard(() => setTab(tab - 1)); } }
+      else if (['ArrowRight', 'd'].includes(k)) { if (!slide(1)) { sfx('cursor'); guard(() => setTab(tab + 1)); } }
       else if (['-', 'q'].includes(k)) { if (!slide(-1)) setQty(-1); }
       else if (['=', '+', 'e'].includes(k)) { if (!slide(1)) setQty(1); }
       else if ([' ', 'Enter', 'z'].includes(k)) doAct();
-      else if (['Escape', 'x', 'Backspace'].includes(k)) { if (armed != null) { armed = null; draw(); } else { sfx('back'); finish(); } }
+      else if (['Escape', 'x', 'Backspace'].includes(k)) { if (armed != null) { armed = null; draw(); } else { sfx('back'); guard(finish); } }
     } };
     S.choice = keys;
     root.classList.remove('hidden');

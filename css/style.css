@@ -549,3 +549,30 @@ html, body {
 .b-tag .lv.low, #b-info .lv.low { background: #9a9a92; color: #eee; border-color: #6a6a64; }
 .b-tag .lv.mid, #b-info .lv.mid { background: #e8a23c; color: #fff; border-color: #a86a14; }
 .b-tag .lv.high, #b-info .lv.high { background: #c0301c; color: #fff; border-color: #7a1a0a; }
+/* 技能盤（星座） */
+#pw .sk-wrap { display: flex; gap: 10px; height: calc(100% - 38px); min-height: 180px; }
+#pw .sk-board { flex: 1.5; min-width: 0; border-radius: 6px; background: radial-gradient(ellipse at 50% 45%, #22305a 0%, #121a36 55%, #070a18 100%); box-shadow: inset 0 0 0 2px #5a3a1c, inset 0 0 24px rgba(0,0,0,.6); }
+#pw .sk-board svg { width: 100%; height: 100%; display: block; }
+#pw .sk-ln { stroke: #3a4670; stroke-width: 2; } #pw .sk-ln.on { stroke: #ffe39a; stroke-width: 2.5; } #pw .sk-ln.pend { stroke: #8fe3ff; stroke-dasharray: 4 3; } #pw .sk-ln.can { stroke: #5a6ea0; }
+#pw .sk-n { cursor: pointer; } #pw .sk-hit { fill: transparent; }
+#pw .sk-c { fill: #2a3352; stroke: #4a5680; stroke-width: 2; }
+#pw .sk-n.can .sk-c { fill: #1e2a4a; stroke: #8fe3ff; }
+#pw .sk-n.pend .sk-c { fill: #7fd8f0; stroke: #e0fbff; }
+#pw .sk-n.on .sk-c { fill: #ffe9a8; stroke: #fff7da; }
+#pw .sk-glow { fill: rgba(255,220,120,.25); } #pw .sk-n.pend .sk-glow { fill: rgba(143,227,255,.25); }
+#pw .sk-n.big .sk-c, #pw .sk-n.skill .sk-c, #pw .sk-n.passive .sk-c { stroke-width: 3; }
+#pw .sk-n.passive .sk-c { stroke-dasharray: 3 2; }
+#pw .sk-sel { fill: none; stroke: #ff9a6a; stroke-width: 2; }
+#pw .sk-tx { fill: #8a95b8; font-size: 13px; text-anchor: middle; font-weight: 700; paint-order: stroke; stroke: #0a0f22; stroke-width: 3px; }
+#pw .sk-tx.on { fill: #ffe9a8; } #pw .sk-tx.pend { fill: #8fe3ff; } #pw .sk-tx.can { fill: #c8d4f0; }
+#pw .sk-dir { fill: #c8a86a; font-size: 16px; text-anchor: middle; font-weight: 900; opacity: .8; }
+#pw .sk-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; overflow: auto; }
+#pw .sk-pts b { color: var(--red); font-size: 20px; }
+#pw .sk-info { min-height: 92px; } #pw .sk-name { font-size: 16px; } #pw .sk-kind { color: var(--ink2); }
+#pw .sk-desc { margin: 4px 0; font-size: 13px; } #pw .sk-st { margin: 0; font-size: 12px; font-weight: 700; color: var(--ink2); } #pw .sk-st.can, #pw .sk-st.pend { color: #2a6a8a; } #pw .sk-st.on { color: #8a6a14; }
+#pw .sk-btns { display: flex; gap: 6px; } #pw .sk-btns button { flex: 1; padding: 6px; font: inherit; font-weight: 700; border: 2px solid #5a3a1c; border-radius: 4px; background: #f0e0b8; color: var(--ink); cursor: pointer; }
+#pw .sk-btns .sk-ok:not(:disabled) { background: var(--red); color: #f6e7c4; } #pw .sk-btns button:disabled { opacity: .4; cursor: default; }
+#pw .sk-slots { font-size: 12px; color: var(--ink2); } #pw .sk-slots > div { margin-top: 4px; }
+#pw .sk-slot { margin: 2px 4px 2px 0; padding: 2px 8px; font: inherit; font-size: 13px; border: 1px dashed #8a6a40; border-radius: 12px; background: transparent; color: var(--ink2); cursor: pointer; }
+#pw .sk-slot.on { border-style: solid; background: #5a3a1c; color: #f6e7c4; }
+@media (max-height: 460px) { #pw .sk-board { flex: 2.2; } #pw .sk-side { font-size: 12px; } #pw .sk-btns button { padding: 3px; } #pw .sk-info { min-height: 60px; } #pw .sk-desc { font-size: 12px; } #pw .sk-pts b { font-size: 16px; } }

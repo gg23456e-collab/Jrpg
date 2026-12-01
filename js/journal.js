@@ -13,7 +13,7 @@ const pickParty = (W, f) => `<div class="pw-picks">${S.party.map((m, i) => `<but
 async function fieldMenu() {
   if (S.choice || S.busy || S.dialog || B.on) return;
   sfx('ok');
-  const tabs = [jTabBag(), jTabEquip(), jTabParty(), jTabBook(), jTabSystem()];
+  const tabs = [jTabBag(), jTabEquip(), jTabParty(), ...(S.party.some(m => treeOf(m)) ? [jTabSkill()] : []), jTabBook(), jTabSystem()];
   await npcWindow({ title: '冒險手記', npc: null, accent: S.map && S.map.dungeon ? 'dungeon' : 'journal', start: S.menuTab || 0, onTab: t => S.menuTab = t,
     money: () => `你的錢 <b>${S.gold}</b> G<br><small>背包 ${usedSlots()}/${bagCap()}</small>`, tabs });
 }
@@ -97,7 +97,7 @@ function jTabParty() {
       const eq = EQ_SLOTS.map((k, i) => { const e = m.eq[k];
         const nm = e ? pwLabel(e).replace(/<i class="ico[^>]*><\/i>/, '') : k === 'offhand' && twoHanded(m) ? '雙手武器' : '';
         return `<button class="cs-slot${e ? '' : ' empty'}" data-jump="1,${c},${i}" title="${SLOTS[k]}${e ? '：' + itemName(e) : ''}"><small>${SLOTS[k]}</small>${e ? iconHtml(e) : `<i class="cs-ghost" style="--i:${SLOT_GHOST[k]}"></i>`}<span>${nm}</span></button>`; }).join('');
-      const sk = (d.skills || []).map(id => SKILLS[id]).filter(Boolean).map(k => `<div class="cs-skill"><b>${k.name}</b><small>MP ${k.mp}</small><span>${k.desc}</span></div>`).join('');
+      const sk = slotsOf(m).active.map(id => SKILLS[id]).filter(Boolean).map(k => `<div class="cs-skill"><b>${k.name}</b><small>MP ${k.mp}</small><span>${k.desc}</span></div>`).join('');
       const rep = m.id === 'allen' && S.rep && (S.rep.mercy || S.rep.ruthless) ? `<div class="cs-box"><h4>名聲</h4><div class="cs-kv"><span>放過求饒的怪物</span><b>${S.rep.mercy || 0} 次</b><span>打倒求饒的怪物</span><b>${S.rep.ruthless || 0} 次</b></div></div>` : '';
       return `<div class="cs">
         <div class="cs-id">

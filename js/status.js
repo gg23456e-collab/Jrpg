@@ -23,6 +23,7 @@ const STATUS = {
   guardUp: { name: '舉盾', icon: 9, pow: 0.5, turns: 3, col: '#9fd0ff', text: s => `下一次受到的物理傷害 −${pc(s.pow)}` },
   mbarrier: { name: '魔力屏障', icon: 11, pow: 0.5, turns: 2, col: '#b8a0ff', text: s => `受到的魔法傷害 −${pc(s.pow)}` },
   stone: { name: '石化', icon: 9, pow: 0.8, turns: 2, col: '#c8c8d0', text: s => `受到的物理傷害 −${pc(s.pow)}，這回合不攻擊` },
+  ironwall: { name: '鐵壁', icon: 9, pow: 1, turns: 2, col: '#ffd75a', text: () => '物防 ×2，被打就反擊' },
   regen: { name: '再生', icon: 15, pow: 0.06, turns: 3, col: '#7fe07a', text: s => `每回合回復 ${pc(s.pow)} HP` },
 };
 const CTRL_COOL = 2;   // 睡眠、麻痺、混亂結束後，幾回合內不會再中同一種
@@ -57,7 +58,7 @@ const stPow = (u, t) => (u.sts && u.sts[t] ? u.sts[t].pow : 0);
 function eff(u) {
   const st = { ...u.st };
   st.atk *= (1 + stPow(u, 'atkUp') - stPow(u, 'atkDown')) * (hasSt(u, 'burn') ? 0.8 : 1);
-  st.def *= 1 + stPow(u, 'defUp') - stPow(u, 'defDown');
+  st.def *= (1 + stPow(u, 'defUp') - stPow(u, 'defDown')) * (hasSt(u, 'ironwall') ? 2 : 1);
   st.spd *= (1 + stPow(u, 'spdUp')) * (1 - stPow(u, 'slow'));
   st.matk *= 1 + stPow(u, 'matkUp');
   if (u.def && u.def.pack && B.enemies) st.atk *= 1 + 0.1 * (B.enemies.filter(e => e.alive && e.def.pack).length - 1);
