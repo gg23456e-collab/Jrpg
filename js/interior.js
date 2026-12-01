@@ -16,7 +16,8 @@ for (const k in INT_STYLE) { INT_FILES['int_' + k] = `assets/tiles/int-${k}.png`
 for (const o of ['bed', 'nightstand', 'wardrobe', 'bigchest', 'roundtable', 'chair', 'longtable', 'woodbench', 'fireplace', 'kitchen', 'bookshelf', 'desk', 'plant', 'woodpile', 'barrel2', 'weaponrack',
   'counter', 'bar', 'forge', 'anvil', 'pew', 'altar2', 'lectern', 'font', 'cauldron', 'potionshelf', 'dryrack', 'mortar', 'millstone', 'grainsacks', 'haystack', 'armorstand',
   'chair-d', 'chair-u', 'chair-l', 'chair-r', 'stool', 'table-round', 'table-long', 'table-sq', 'barstool', 'bed-top', 'rug', 'crate',
-  'pew-b', 'pew-bs', 'bench-l', 'bench-s', 'kneeler', 'donation', 'candlestand']) INT_FILES[o] = `assets/objects/${o}.png`;
+  'pew-b', 'pew-bs', 'bench-l', 'bench-s', 'kneeler', 'donation', 'candlestand',
+  'breadbasket', 'applecrate', 'grainsack', 'books', 'wallshelf', 'flowertable', 'tallplant', 'flowerpot', 'pinboard', 'menuboard', 'keg', 'mopbucket', 'screen', 'coatrack', 'floorcandle', 'boots', 'doormat']) INT_FILES[o] = `assets/objects/${o}.png`;
 
 // 室內地圖：style、大小、出口的 x、回村子的位置（out），後牆的樣式（wall：每格用第幾種牆面）
 // 家具座標跟村子一樣是「腳底中心」（格）。靠牆的家具 y 約 2.4～2.7
@@ -33,7 +34,7 @@ function interiorMap(id, d) {
 interiorMap('in_inn', { name: '旅館「月眠亭」', style: 'wood', w: 11, h: 9, exit: 5, out: [5.5, 13.8], wall: [0, 0, 2, 1, 0, 3, 0, 1, 2, 0, 0],   // 木造：0 素面 1 柱子 2 窗戶 3 架子
   objects: [
     { img: 'counter', x: 2.6, y: 3.6, inn: true, text: ['旅館的櫃檯。桌上放著一本住宿登記簿。'] },
-    { img: 'plant', x: 1.4, y: 2.6 }, { img: 'crate', x: 4.2, y: 2.7 }, { img: 'barrel2', x: 1.4, y: 4.6 },
+    { img: 'plant', x: 1.4, y: 2.6 }, { img: 'barrel2', x: 1.4, y: 4.6 },
     { img: 'bed-top', x: 6.5, y: 3.7, text: ['整理得很乾淨的床。'] }, { img: 'nightstand', x: 7.3, y: 2.6 },
     { img: 'bed-top', x: 8.1, y: 3.7, text: ['整理得很乾淨的床。'] }, { img: 'nightstand', x: 8.95, y: 2.6 },
     { img: 'bed-top', x: 9.8, y: 3.7, text: ['整理得很乾淨的床。'] },
@@ -41,6 +42,8 @@ interiorMap('in_inn', { name: '旅館「月眠亭」', style: 'wood', w: 11, h: 
     { img: 'table-round', x: 8.4, y: 6.3 }, { img: 'chair-r', x: 7.8, y: 6.2 }, { img: 'chair-l', x: 9.0, y: 6.2 },
     { img: 'table-sq', x: 2.6, y: 6.2 }, { img: 'chair-r', x: 2.0, y: 6.1 }, { img: 'chair-l', x: 3.2, y: 6.1 },
     { img: 'bench-l', x: 2.6, y: 7.7 }, { img: 'plant', x: 10.2, y: 7.7 }, { img: 'wardrobe', x: 10.1, y: 5.4 },
+    { img: 'pinboard', x: 4.3, y: 2.6, text: ['布告欄。貼著「徵求：採藥的幫手」之類的紙條。'] },
+    { img: 'flowertable', x: 4.4, y: 7.7 }, { img: 'floorcandle', x: 10.5, y: 6.6, kind: 'thin' }, { img: 'coatrack', x: 7.2, y: 7.7, kind: 'thin' },
   ] });
 interiorMap('in_tavern', { name: '酒館「醉月亭」', style: 'tavern', w: 12, h: 8, exit: 6, out: [11.0, 13.8], wall: [0, 0, 2, 0, 3, 1, 0, 2, 0, 3, 0, 0],   // 酒館：0 素面 1 柱子 2 油燈 3 鹿角
   objects: [
@@ -53,6 +56,8 @@ interiorMap('in_tavern', { name: '酒館「醉月亭」', style: 'tavern', w: 12
     { img: 'table-round', x: 10.0, y: 4.4 }, { img: 'chair-d', x: 10.0, y: 3.9 }, { img: 'chair-l', x: 10.6, y: 4.3 },
     { img: 'table-long', x: 3.2, y: 6.6 }, { img: 'chair-d', x: 2.7, y: 5.6 }, { img: 'chair-d', x: 3.7, y: 5.6 },
     { img: 'chair-l', x: 4.3, y: 6.5 }, { img: 'chair-r', x: 2.1, y: 6.5 },
+    { img: 'keg', x: 4.3, y: 2.7 }, { img: 'wallshelf', x: 7.0, y: 2.7 }, { img: 'breadbasket', x: 1.4, y: 4.8 },
+    { img: 'menuboard', x: 5.1, y: 6.9, text: ['今天的菜單：燉菜、黑麥麵包、蜂蜜酒。'] }, { img: 'mopbucket', x: 8.0, y: 6.9 },
   ] });
 interiorMap('in_smith', { name: '葛倫的鐵匠鋪', style: 'stone', w: 10, h: 8, exit: 5, out: [25.0, 20.8], wall: [0, 0, 0, 2, 1, 3, 0, 0, 2, 0],   // 石造：0 素面 1 木柱 2 鐵窗 3 工具架
   objects: [
@@ -63,6 +68,7 @@ interiorMap('in_smith', { name: '葛倫的鐵匠鋪', style: 'stone', w: 10, h: 
     { img: 'counter', x: 7.0, y: 5.3, shop: 'smith', text: ['鐵匠鋪的櫃檯。'] },
     { img: 'barrel2', x: 9.0, y: 4.3 }, { img: 'crate', x: 9.1, y: 5.5 }, { img: 'barrel2', x: 1.4, y: 4.6 },
     { img: 'woodpile', x: 1.9, y: 6.4 }, { img: 'crate', x: 3.4, y: 6.4 },
+    { img: 'menuboard', x: 8.4, y: 6.5, text: ['價目板。字寫得很大，看得出是葛倫的筆跡。'] }, { img: 'grainsack', x: 2.6, y: 4.9 },
   ] });
 interiorMap('in_church', { name: '教會', style: 'church', w: 11, h: 10, exit: 5, out: [20.0, 10.8], wall: [0, 1, 3, 2, 0, 0, 0, 2, 3, 1, 0], carpet: [5],   // 教會：0 素面 1 石柱 2 彩繪玻璃 3 燭台
   objects: [
@@ -78,6 +84,8 @@ interiorMap('in_church', { name: '教會', style: 'church', w: 11, h: 10, exit: 
     { img: 'pew-b', x: 3.2, y: 6.8 }, { img: 'pew-b', x: 7.8, y: 6.8 },
     { img: 'pew-bs', x: 3.6, y: 7.9 }, { img: 'pew-bs', x: 7.4, y: 7.9 },
     { img: 'donation', x: 9.6, y: 8.4, text: ['奉獻箱。投幣口被摸得發亮。'] },
+    { img: 'floorcandle', x: 1.4, y: 7.2, kind: 'thin' }, { img: 'floorcandle', x: 9.6, y: 7.2, kind: 'thin' },
+    { img: 'books', x: 1.3, y: 2.9 }, { img: 'flowerpot', x: 4.6, y: 8.6 }, { img: 'flowerpot', x: 6.4, y: 8.6 },
   ] });
 interiorMap('in_chief', { name: '村長的家', style: 'wood', w: 9, h: 8, exit: 4, out: [26.0, 13.8], wall: [0, 0, 0, 2, 0, 1, 0, 2, 0],
   objects: [
@@ -87,13 +95,16 @@ interiorMap('in_chief', { name: '村長的家', style: 'wood', w: 9, h: 8, exit:
     { img: 'nightstand', x: 6.5, y: 2.6 }, { img: 'bed-top', x: 7.4, y: 3.6 },
     { img: 'bigchest', x: 7.2, y: 6.4, storage: true, text: ['村長的儲藏箱。村長說可以借你放東西。'] },
     { img: 'rug', x: 4.4, y: 5.3, kind: 'flat' }, { img: 'table-sq', x: 4.4, y: 5.0 }, { img: 'chair-r', x: 3.8, y: 4.9 }, { img: 'chair-l', x: 5.0, y: 4.9 },
-    { img: 'plant', x: 1.4, y: 6.4 }, { img: 'barrel2', x: 1.4, y: 4.4 },
+    { img: 'plant', x: 1.4, y: 6.4 }, { img: 'barrel2', x: 1.4, y: 5.2 },
+    { img: 'books', x: 1.4, y: 3.6 }, { img: 'coatrack', x: 8.1, y: 5.0, kind: 'thin' }, { img: 'tallplant', x: 2.6, y: 6.5 },
+    { img: 'flowerpot', x: 6.2, y: 3.6 },
   ] });
 interiorMap('in_home', { name: '艾倫的家', style: 'wood', w: 8, h: 8, exit: 4, out: [38.0, 20.8], wall: [0, 0, 2, 0, 1, 0, 3, 0],
   objects: [
     { img: 'bed-top', x: 1.7, y: 3.6, bed: true, text: ['你的床。'] }, { img: 'crate', x: 2.8, y: 2.7 },
     { img: 'bigchest', x: 6.2, y: 2.7, text: ['空空的箱子。（修好房子之後可以當倉庫）'] },
     { img: 'woodpile', x: 6.2, y: 5.6, text: ['清理時拆下來的破木板。'] }, { img: 'crate', x: 6.7, y: 4.3 }, { img: 'barrel2', x: 1.4, y: 6.3 },
+    { img: 'mopbucket', x: 4.6, y: 2.7 }, { img: 'grainsack', x: 2.4, y: 6.4 }, { img: 'boots', x: 3.0, y: 2.8, kind: 'small' },
   ] });
 
 // 畫出室內的地面
