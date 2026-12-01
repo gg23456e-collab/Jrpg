@@ -358,12 +358,22 @@ function openDialog(name, pages, npc) {
   $('dlg-name').style.display = name ? '' : 'none';
   const pc = $('portrait'); pc.style.display = npc ? '' : 'none';
   if (npc) { const g = pc.getContext('2d'); g.clearRect(0, 0, 48, 48); drawFace(g, npc, 48); }
-  $('dlg-text').textContent = S.dialog.pages[0];
+  showPage(S.dialog);
+}
+// 手機的對話框只放得下 2 行：太長就切開，剩下的變成下一頁
+function showPage(d) {
+  const el = $('dlg-text'), txt = d.pages[d.i];
+  el.textContent = txt;
+  if (el.scrollHeight <= el.clientHeight + 2) return;
+  let lo = 1, hi = txt.length;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; el.textContent = txt.slice(0, m); if (el.scrollHeight <= el.clientHeight + 2) lo = m; else hi = m - 1; }
+  el.textContent = txt.slice(0, lo);
+  d.pages.splice(d.i, 1, txt.slice(0, lo), txt.slice(lo));
 }
 function advanceDialog() {
   const d = S.dialog; d.i++;
   if (d.i >= d.pages.length) { S.dialog = null; $('dialog').classList.add('hidden'); if (d.done) d.done(); return; }
-  $('dlg-text').textContent = d.pages[d.i];
+  showPage(d);
 }
 function toast(text) { const t = $('toast'); t.textContent = text; t.classList.remove('hidden'); S.toast = 2.2; }
 
