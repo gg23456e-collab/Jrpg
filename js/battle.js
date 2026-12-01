@@ -1041,9 +1041,11 @@ function renderBattle(dt) {
   if (B.freeze > 0) { B.freeze -= dt; dt = 0; }
   // 放大倍率：下方選單以外，至少留 150 像素高的戰場
   const dpr = window.devicePixelRatio || 1;
-  B.scale = Math.max(1, Math.floor((cv.height - 158 * dpr) / 150));
+  // 手機橫放（很寬很矮）：選單在左下、狀態在右下，中間是空的，下方只要留一點點
+  const wide = cv.width / cv.height > 2.4, resv = (wide ? 64 : 158) * dpr;
+  B.scale = Math.max(1, Math.floor((cv.height - resv) / 150));
   const sc = B.scale, w = cv.width / sc, h = cv.height / sc;
-  const uiTop = h - (158 * dpr) / sc;
+  const uiTop = h - resv / sc;
   let horizon = Math.round(Math.min(h * 0.3, uiTop - 120));
   // GPT 畫的背景：等比例放大蓋滿畫面，讓圖裡的泥土地對齊角色站的位置
   let bgDraw = null;
@@ -1079,10 +1081,20 @@ function renderBattle(dt) {
   // 站位
   const gT = horizon + 30, gB = Math.max(gT + 40, uiTop - 6), mid = w / 2;
   const slots = B.boss ? [[0.3, 0.42], [0.0, 0.9], [0.6, 0.95], [-0.02, 0.2]] : [[0.36, 0.3], [0.16, 0.6], [0.4, 0.95], [-0.02, 0.2]];   // 頭目戰：水晶在頭目的左前、右前
+  const pn = B.party.length;
+  if (wide) {
+    // 手機橫放：角色站在左邊選單和右邊狀態欄中間的空地，上下用整個畫面高度
+    const k = dpr / sc, mr = $('b-menu').getBoundingClientRect(), pr = $('b-party').getBoundingClientRect();
+    const L = (mr.width ? mr.right : 0) * k + 24, R = (pr.width ? pr.left : cv.width / dpr) * k - 18, top = gT, bot = h - 24;
+    B.enemies.forEach((e, i) => { const [sx, sy] = slots[i]; e.x = Math.round(L + (R - L) * (0.1 + sx * 0.55)); e.y = Math.round(top + (bot - top) * sy); });
+    const pg = Math.min(30, (bot - top - 10) / Math.max(1, pn - 1));
+    B.party.forEach((p, i) => { p.x = Math.round(R - 12 - (pn - 1 - i) * 22); p.y = Math.round((top + bot) / 2 + (i - (pn - 1) / 2) * pg); p.fh = HEROES[p.m.id].sheet ? 46 : 42; p.fw = 30; });
+  } else {
   B.enemies.forEach((e, i) => { const [sx, sy] = slots[i]; e.x = Math.round(mid - 70 - (0.34 - sx) * 260 - Math.max(0, w - 520) * 0.12); e.y = Math.round(gT + (gB - gT) * sy); });
   // 隊伍斜斜排成一列：前面的人靠上、靠左，每人往右下錯開
-  const pn = B.party.length, pgap = Math.min(30, (gB - gT - 10) / Math.max(1, pn - 1));
+  const pgap = Math.min(30, (gB - gT - 10) / Math.max(1, pn - 1));
   B.party.forEach((p, i) => { p.x = Math.round(mid + 70 + i * 22 + Math.max(0, w - 520) * 0.12); p.y = Math.round((gT + gB) / 2 + (i - (pn - 1) / 2) * pgap); p.fh = HEROES[p.m.id].sheet ? 46 : 42; p.fw = 30; });
+  }
   // 依 y 排序畫
   const all = [...B.enemies, ...B.party].sort((a, b) => (a.y + (a.oy || 0)) - (b.y + (b.oy || 0)));
   for (const a of all) {
