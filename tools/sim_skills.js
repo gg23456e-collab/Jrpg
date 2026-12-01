@@ -90,7 +90,7 @@ const N = +process.argv[2] || 30;
             const sum = pool.reduce((s, x) => s + x[1], 0); let r = Math.random() * sum, form = pool[0][0];
             for (const [ff, w] of pool) if ((r -= w) <= 0) { form = ff; break; }
             let res = null; window.battleFinished = x => { res = x; };
-            startBattle([...form]);
+            startBattle(partyForm(form));
             const t0 = Date.now();
             while (B.on && Date.now() - t0 < 20000) await new Promise(r => setTimeout(r, 0));
             if (B.on) { B.on = false; res = 'timeout'; }

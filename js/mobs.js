@@ -92,13 +92,22 @@ function mobStep(m, dx, dy, step) {
   if (Math.abs(dx) > 1) m.dir = dx < 0 ? 'left' : 'right';
   m.moving = true;
 }
+// 隊伍人越多、怪物越多：一個人 1～2 隻、兩個人 2～4 隻、三個人 3～5 隻
+function partyForm(form) {
+  const n = Math.max(1, S.party.filter(m => m.hp > 0).length);
+  const lo = n, hi = n === 1 ? 2 : Math.min(5, n + 2);
+  const want = Math.max(lo, Math.min(hi, form.length + (n - 1) + (n > 1 && Math.random() < 0.5 ? 1 : 0)));
+  const list = form.slice(0, want);
+  while (list.length < want) list.push(pick(form.filter(id => id !== 'gargoyle').length ? form.filter(id => id !== 'gargoyle') : form));   // 補上同一群的怪（石像鬼不多補）
+  return list;
+}
 // 碰到怪物：頭上跳「！」，畫面從四周暗下來，進入戰鬥
 async function mobEncounter(m) {
   S.busy = true; S.keys.clear(); S.input.x = S.input.y = 0;
   S.lastMob = m; m.alert = 0.7; if (!chainBattle()) sfx('alert');   // 連續戰鬥不再響驚嘆聲
   await wait(550);
   await irisTo(1, 520);
-  startBattle([...m.form]);
+  startBattle(partyForm(m.form));
   S.iris = 0; S.fade = 1; S.fadeColor = '#000';
   await fadeTo(0, 300);
   S.busy = false;

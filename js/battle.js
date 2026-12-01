@@ -1157,12 +1157,19 @@ function renderBattle(dt) {
   if (B.dim > 0) { ctx.fillStyle = `rgba(4,8,22,${B.dim * 0.78})`; ctx.fillRect(-10, -10, w + 20, h + 20); }
   // 站位
   const gT = horizon + 30, gB = Math.max(gT + 40, uiTop - 6), mid = w / 2;
-  const slots = B.boss ? [[0.3, 0.42], [0.0, 0.9], [0.6, 0.95], [-0.02, 0.2]] : [[0.36, 0.3], [0.16, 0.6], [0.4, 0.95], [-0.02, 0.2]];   // 頭目戰：水晶在頭目的左前、右前
+  const slots = B.boss ? [[0.3, 0.42], [0.0, 0.9], [0.6, 0.95], [-0.02, 0.2], [0.68, 0.6], [0.7, 0.15]] : [[0.36, 0.3], [0.16, 0.6], [0.4, 0.95], [-0.02, 0.2], [0.6, 0.62], [0.62, 0.1]];   // 頭目戰：水晶在頭目的左前、右前
   const pn = B.party.length;
   if (wide) {
     // 手機橫放：角色站在左邊選單和右邊狀態欄中間的空地，上下用整個畫面高度
     const k = dpr / sc, mr = $('b-menu').getBoundingClientRect(), pr = $('b-party').getBoundingClientRect();
     const L = (mr.width ? mr.right : 0) * k + 24, R = (pr.width ? pr.left : cv.width / dpr) * k - 18, top = gT, bot = h - 24;
+    // 怪多的時候（4 隻以上）：分前後兩排、上下拉開，名牌才不會疊在一起
+    // 怪多的時候（4 隻以上）：後排借用左邊選單上方的空地，名牌才不會疊在一起
+    if (!B.boss && B.enemies.length >= 4) {
+      const Mr = mr.width ? mr.right * k : L - 24, F = top + (bot - top) * 0.42;
+      const pos = [[Mr + 74, F], [Mr + 40, bot], [Mr + 32, top + 2], [Mr - 88, top + 2], [Mr - 28, top + 10], [Mr + 92, bot - 6]];
+      B.enemies.forEach((e, i) => { const [x, y] = pos[i]; e.x = Math.round(x); e.y = Math.round(y); });
+    } else
     B.enemies.forEach((e, i) => { const [sx, sy] = slots[i]; e.x = Math.round(L + (R - L) * (0.1 + sx * 0.55)); e.y = Math.round(top + (bot - top) * sy); });
     const pg = Math.min(30, (bot - top - 10) / Math.max(1, pn - 1));
     B.party.forEach((p, i) => { p.x = Math.round(R - 12 - (pn - 1 - i) * 22); p.y = Math.round((top + bot) / 2 + (i - (pn - 1) / 2) * pg); p.fh = HEROES[p.m.id].sheet ? 46 : 42; p.fw = 30; });
