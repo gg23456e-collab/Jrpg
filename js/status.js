@@ -24,6 +24,7 @@ const STATUS = {
   mbarrier: { name: '魔力屏障', icon: 11, pow: 0.5, turns: 2, col: '#b8a0ff', text: s => `受到的魔法傷害 −${pc(s.pow)}` },
   stone: { name: '石化', icon: 9, pow: 0.8, turns: 2, col: '#c8c8d0', text: s => `受到的物理傷害 −${pc(s.pow)}，這回合不攻擊` },
   ironwall: { name: '鐵壁', icon: 9, pow: 1, turns: 2, col: '#ffd75a', text: () => '物防 ×2，被打就反擊' },
+  stun: { name: '暈眩', icon: 1, bad: true, ctrl: true, pow: 1, turns: 2, col: '#ffd75a', text: () => '下一次行動不能動' },
   regen: { name: '再生', icon: 15, pow: 0.06, turns: 3, col: '#7fe07a', text: s => `每回合回復 ${pc(s.pow)} HP` },
 };
 const CTRL_COOL = 2;   // 睡眠、麻痺、混亂結束後，幾回合內不會再中同一種
@@ -31,6 +32,7 @@ const CTRL_COOL = 2;   // 睡眠、麻痺、混亂結束後，幾回合內不會
 // 套用狀態：成功回傳 true
 function applyStatus(u, spec, src) {
   const d = STATUS[spec.type]; if (!d || !u.alive) return false;
+  if (d.bad && u.tauntImmune && hasSt(u, 'taunt')) { popup(u.x, u.y - (u.fh || 46) - 6, '免疫', '#f2efe4', 0.8); return false; }   // 挑釁：免疫
   u.sts = u.sts || {}; u.cool = u.cool || {};
   const pow = spec.pow ?? d.pow, turns = spec.turns ?? d.turns;
   const res = (u.def && u.def.resist && u.def.resist[spec.type]) || 0;
@@ -58,7 +60,8 @@ const stPow = (u, t) => (u.sts && u.sts[t] ? u.sts[t].pow : 0);
 function eff(u) {
   const st = { ...u.st };
   st.atk *= (1 + stPow(u, 'atkUp') - stPow(u, 'atkDown')) * (hasSt(u, 'burn') ? 0.8 : 1);
-  st.def *= (1 + stPow(u, 'defUp') - stPow(u, 'defDown')) * (hasSt(u, 'ironwall') ? 2 : 1);
+  st.def *= (1 + stPow(u, 'defUp') - stPow(u, 'defDown')) * (hasSt(u, 'ironwall') ? 2 + (u.wallDef || 0) : 1);
+  if (hasSt(u, 'ironwall') && u.wallMdef) st.mdef *= 1 + u.wallMdef;
   st.spd *= (1 + stPow(u, 'spdUp')) * (1 - stPow(u, 'slow'));
   st.matk *= 1 + stPow(u, 'matkUp');
   if (u.def && u.def.pack && B.enemies) st.atk *= 1 + 0.1 * (B.enemies.filter(e => e.alive && e.def.pack).length - 1);
@@ -78,6 +81,9 @@ async function tickStatuses() {
       if (u.hp <= 0) { await knockOut(u); break; }
     }
     if (!u.alive) continue;
+    // 熟練度：挑釁、鐵壁期間回血
+    const rg = (hasSt(u, 'taunt') ? u.tauntRegen || 0 : 0) + (hasSt(u, 'ironwall') ? u.wallRegen || 0 : 0);
+    if (rg && u.hp < u.maxhp) { const h = Math.max(1, Math.round(u.maxhp * rg)); u.hp = Math.min(u.maxhp, u.hp + h); popup(u.x, u.y - 40, '+' + h, '#7fe07a'); }
     if (u.sts.regen) { const h = Math.max(1, Math.round(u.maxhp * u.sts.regen.pow)); u.hp = Math.min(u.maxhp, u.hp + h); popup(u.x, u.y - 40, '+' + h, '#7fe07a'); }
     for (const t in u.sts) if (--u.sts[t].turns <= 0) clearStatus(u, t);
     for (const t in u.cool || {}) if (--u.cool[t] <= 0) delete u.cool[t];
@@ -86,6 +92,7 @@ async function tickStatuses() {
 }
 // 行動前：睡著、麻痺就不能動；回傳 false 表示這回合不能行動
 async function canAct(u) {
+  if (hasSt(u, 'stun')) { msg(`${u.name}頭昏眼花，動不了！`); popup(u.x, u.y - (u.fh || 46) - 4, '暈眩', '#ffd75a', 0.9); u.shake = 1; await wait(600); clearStatus(u, 'stun'); return false; }
   if (hasSt(u, 'sleep')) { msg(`${u.name}睡得正熟……`); popup(u.x, u.y - (u.fh || 46) - 4, 'Zzz', '#7ab8ff', 0.9); await wait(600); return false; }
   if (hasSt(u, 'paralyze') && Math.random() < stPow(u, 'paralyze')) { msg(`${u.name}全身麻痺，動不了！`); sfx('zap'); u.shake = 1; await wait(600); return false; }
   return true;

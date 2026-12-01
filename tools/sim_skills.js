@@ -2,6 +2,7 @@
 // 用法：先開 python3 -m http.server 8765，再 node tools/sim_skills.js [每格場數]
 const { chromium } = require('playwright');
 const N = +process.argv[2] || 30;
+const PF = process.argv[3];   // 熟練度：不寫＝沒練；a＝全部練滿選左邊；b＝全部練滿選右邊
 (async () => {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 960, height: 540 } });
@@ -21,7 +22,7 @@ const N = +process.argv[2] || 30;
   await p.waitForTimeout(1500);
   for (let i = 0; i < 10; i++) if (await p.evaluate(() => !!S.dialog)) { await p.evaluate(() => advanceDialog()); await p.waitForTimeout(100); }
 
-  const result = await p.evaluate(async (N) => {
+  const result = await p.evaluate(async ([N, PF]) => {
     window.__fast = true;
     window.waitConfirm = () => Promise.resolve();
     window.battleFinished = () => {};
@@ -36,6 +37,7 @@ const N = +process.argv[2] || 30;
       if (order === 'rr') { for (let i = 1; m.tree.length < pts && i <= 9; i++) for (const d of ['a', 'd', 't']) if (m.tree.length < pts) m.tree.push(d + i); }
       else for (const d of order) for (let i = 1; i <= 9 && m.tree.length < pts; i++) m.tree.push(d + i);
       if (m.tree.length < pts) m.tree.push('core');
+      m.prof = {}; if (PF) for (const id of Object.keys(PROF)) m.prof[id] = { n: 60, pick: [0, 0, 0].map(() => PF === 'a' ? 0 : 1) };
       // 技能欄：大技優先，再來強力斬（單人時不帶挑釁）
       const sk = learnedSkills(m), pref = ['steelBreak', 'galeCombo', 'ironWall', 'slash', 'provoke'];
       m.slots = { active: pref.filter(id => sk.includes(id)).slice(0, 3), passive: learnedPassives(m).slice(0, 1) };
@@ -47,7 +49,7 @@ const N = +process.argv[2] || 30;
       const m = p.m, es0 = alive();
       if (!es0.length) return Promise.resolve({ actor: p, type: 'guard' });
       const es = es0, top = es.reduce((a, e) => e.hp > a.hp ? e : a, es[0]), low = es.reduce((a, e) => e.hp < a.hp ? e : a, es[0]);
-      const has = id => slotsOf(m).active.includes(id) && m.mp >= SKILLS[id].mp;
+      const has = id => slotsOf(m).active.includes(id) && m.mp >= skillMp(m, S_(id));
       if (m.id === 'allen') {
         if (has('ironWall') && es.length >= 2 && !hasSt(p, 'ironwall')) return Promise.resolve({ actor: p, type: 'skill', skill: S_('ironWall'), target: p });
         if (has('steelBreak') && top.hp > p.st.atk * 1.5) return Promise.resolve({ actor: p, type: 'skill', skill: S_('steelBreak'), target: top });
@@ -103,7 +105,7 @@ const N = +process.argv[2] || 30;
       }
     }
     return out;
-  }, N);
+  }, [N, PF]);
   let last = '';
   for (const r of result) { if (r.sc !== last) { console.log('\n## ' + r.sc); console.log('點法\t三連戰過關\t每場回合\t剩HP\t艾倫剩MP\t失敗原因'); last = r.sc; } console.log(`${r.build}\t${r.win}%\t${r.turns}\t${r.hp}%\t${r.mp}%\t${r.other}`); }
   await b.close();

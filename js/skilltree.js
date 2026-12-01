@@ -140,7 +140,7 @@ function icon(n, x, y, r, st) {
 }
 function nodeDesc(n) {
   if (n.id === 'attack') return '普通攻擊。一開始就會。';
-  if (n.skill) { const k = SKILLS[n.skill]; return `${k.desc}（MP ${k.mp}）`; }
+  if (n.skill) { const k = SKILLS[n.skill], m = SKUI.who, mp = m ? skillMp(m, { id: n.skill, ...k }) : k.mp; return `${k.desc}（MP ${mp}${mp < k.mp ? `，原本 ${k.mp}` : ''}）`; }
   if (n.passive) return PASSIVES[n.passive].desc;
   return Object.entries(n.stat).map(([k, v]) => treeStatText(k, v)).join('、');
 }
@@ -185,7 +185,7 @@ const skillBoard = {
           : side === 'r' ? `<text x="${x + r + 7}" y="${y + 5}" class="sk-tx ${st}" style="text-anchor:start">${nm}</text>`
           : side === 'l' ? `<text x="${x - r - 7}" y="${y + 5}" class="sk-tx ${st}" style="text-anchor:end">${nm}</text>`
           : `<text x="${x}" y="${y + r + 14}" class="sk-tx ${st}">${nm}</text>`;
-        return `<g class="sk-n ${st} ${n.type}${sel ? ' sel' : ''}" data-node="${n.id}"><circle cx="${x}" cy="${y}" r="${Math.max(16, r + 6)}" class="sk-hit"/>${st === 'can' ? `<circle cx="${x}" cy="${y}" r="${r + 5}" class="sk-can"/>` : ''}${st === 'on' || st === 'pend' ? `<circle cx="${x}" cy="${y}" r="${r + 4}" class="sk-glow"/>` : ''}<image href="assets/ui/sk/${NODE_FRAME[n.type]}-${st === 'pend' ? 'can' : st}.png" x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}" class="sk-fr"/>${icon(n, x, y, r, st)}${sel ? `<circle cx="${x}" cy="${y}" r="${r + 5}" class="sk-sel"/>` : ''}</g>${label}`;
+        return `<g class="sk-n ${st} ${n.type}${sel ? ' sel' : ''}" data-node="${n.id}"><circle cx="${x}" cy="${y}" r="${Math.max(16, r + 6)}" class="sk-hit"/>${st === 'can' ? `<circle cx="${x}" cy="${y}" r="${r + 5}" class="sk-can"/>` : ''}${st === 'on' || st === 'pend' ? `<circle cx="${x}" cy="${y}" r="${r + 4}" class="sk-glow"/>` : ''}<image href="assets/ui/sk/${NODE_FRAME[n.type]}-${st === 'pend' ? 'can' : st}.png" x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}" class="sk-fr"/>${icon(n, x, y, r, st)}${sel ? `<circle cx="${x}" cy="${y}" r="${r + 5}" class="sk-sel"/>` : ''}${st === 'on' && profPending(m, NODE_ICON(n)) ? `<circle cx="${x + r * 0.75}" cy="${y - r * 0.75}" r="5" class="sk-pdot"/>` : ''}</g>${label}`;
       });
       // 方向名稱、背後的線稿（這條路學越多格越亮）、裝飾星和裝飾線
       const learned = k => tr.nodes.filter(n => n.path === k && nodeState(m, n) === 'on').length;
@@ -205,7 +205,7 @@ const skillBoard = {
       const stars = SK_STARS.map(([x, y, r, o, tw, dl]) => `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r}" fill="#fff" opacity="${o.toFixed(2)}"${tw ? ` class="sk-tw${tw}" style="animation-delay:-${dl}s"` : ''}/>`).join('');
       // 右邊：選到的格子、點數、技能欄
       const n = SKUI.sel && nodeOf(tr, SKUI.sel), st = n && nodeState(m, n);
-      const info = n ? `${NODE_ICON(n) ? `<img class="sk-bigic" src="assets/ui/sk/${NODE_ICON(n)}.png" alt="">` : ''}<b class="sk-name">${nodeName(n)}</b> <small class="sk-kind">${NODE_KIND[n.type]}</small><p class="sk-desc">${nodeDesc(n)}</p><p class="sk-st ${st}">${{ on: '已學會', pend: '預定中（再點一次取消）', can: pts > 0 ? '可以點（點一下預定）' : '點數不夠', off: offWhy(m, tr, n) }[st]}</p>`
+      const info = n ? `${NODE_ICON(n) ? `<img class="sk-bigic" src="assets/ui/sk/${NODE_ICON(n)}.png" alt="">` : ''}<b class="sk-name">${nodeName(n)}</b> <small class="sk-kind">${NODE_KIND[n.type]}</small><p class="sk-desc">${nodeDesc(n)}</p><p class="sk-st ${st}">${{ on: '已學會', pend: '預定中（再點一次取消）', can: pts > 0 ? '可以點（點一下預定）' : '點數不夠', off: offWhy(m, tr, n) }[st]}</p>${st === 'on' && PROF[NODE_ICON(n)] ? profHtml(m, NODE_ICON(n)) : ''}`
         : '<p class="sk-desc">點星星看說明。</p>';
       const sl = slotsOf(m), chip = (id, kind) => { const on = sl[kind].includes(id), nm = kind === 'passive' ? PASSIVES[id].name : SKILLS[id].name; return `<button class="sk-slot${on ? ' on' : ''}" data-slot="${id}">${nm}</button>`; };
       const act = learnedSkills(m), pas = learnedPassives(m);
@@ -231,6 +231,7 @@ const skillBoard = {
         } else sfx('cursor');
         W.refresh();
       });
+      box.querySelectorAll('[data-pp]').forEach(b => b.onclick = e => { e.stopPropagation(); const [, id, c] = b.dataset.pp.split(':'); if (profPick(m, id, +c)) { sfx('levelup'); W.say(`${profName(id)}的熟練度升級了！`); } W.refresh(); });
       const ok = box.querySelector('[data-skok]'); if (ok) ok.onclick = e => { e.stopPropagation(); if (!SKUI.pending.length) return; skillCommit(m); sfx('levelup'); W.say('學會了！'); W.refresh(); };
       const cc = box.querySelector('[data-skcancel]'); if (cc) cc.onclick = e => { e.stopPropagation(); SKUI.pending = []; sfx('back'); W.refresh(); };
       box.querySelectorAll('[data-slot]').forEach(b => b.onclick = e => { e.stopPropagation(); if (toggleSlot(m, b.dataset.slot)) sfx('ok'); else { sfx('back'); W.say('技能欄滿了，先拿下一個。'); } W.refresh(); });

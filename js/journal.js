@@ -59,7 +59,7 @@ function jTabBag() {
 // 隊伍頁的狀態：mode＝null（角色卡）／'eq'（換裝）／'skill'（技能盤）
 const PUI = { mode: null, slot: null, hover: null };
 const PARTY_LINE = '點裝備格可以直接換裝；有技能盤的角色可以按「技能盤」。';
-const needDot = m => !!treeOf(m) && skillPoints(m) > 0;   // 還有技能點沒用：小紅點
+const needDot = m => !!treeOf(m) && (skillPoints(m) > 0 || profPendingList(m).length > 0);   // 技能點沒用完、熟練度還沒選   // 還有技能點沒用：小紅點
 const eqCands = (m, slot) => sortBag(S.bag.filter(s => typeOf(s) === 'equip' && ITEMS[s.id].slot === kindOfSlot(slot)));
 // 換上之後會怎樣（不真的換）
 function previewEquip(m, slot, s) {
@@ -106,7 +106,7 @@ function jTabParty() {
       const eq = EQ_SLOTS.map((k, i) => { const e = m.eq[k];
         const nm = e ? pwLabel(e).replace(/<i class="ico[^>]*><\/i>/, '') : k === 'offhand' && twoHanded(m) ? '雙手武器' : '';
         return `<button class="cs-slot${e ? '' : ' empty'}${PUI.mode === 'eq' && PUI.slot === k ? ' on' : ''}" data-eqslot="${k}" title="${SLOTS[k]}${e ? '：' + itemName(e) : ''}"><small>${SLOTS[k]}</small>${e ? iconHtml(e) : `<i class="cs-ghost" style="--i:${SLOT_GHOST[k]}"></i>`}<span>${nm}</span></button>`; }).join('');
-      const sk = slotsOf(m).active.map(id => SKILLS[id]).filter(Boolean).map(k => `<div class="cs-skill"><b>${k.name}</b><small>MP ${k.mp}</small><span>${k.desc}</span></div>`).join('');
+      const sk = slotsOf(m).active.filter(id => SKILLS[id]).map(id => { const k = { id, ...SKILLS[id] }; return `<div class="cs-skill"><b>${k.name}</b><small>MP ${skillMp(m, k)}${PROF[id] ? `　熟練 Lv${profLv(m, id)}${profPending(m, id) ? '<i class="pw-dot"></i>' : ''}` : ''}</small><span>${k.desc}</span></div>`; }).join('');
       const rep = m.id === 'allen' && S.rep && (S.rep.mercy || S.rep.ruthless) ? `<div class="cs-box"><h4>名聲</h4><div class="cs-kv"><span>放過求饒的怪物</span><b>${S.rep.mercy || 0} 次</b><span>打倒求饒的怪物</span><b>${S.rep.ruthless || 0} 次</b></div></div>` : '';
       return `<div class="cs">
         <div class="cs-id">

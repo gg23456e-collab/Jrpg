@@ -562,6 +562,15 @@ html, body {
 #pw .sk-fr, #pw .sk-ic { image-rendering: pixelated; pointer-events: none; }
 #pw .sk-ic.off { filter: grayscale(1) brightness(.45); } #pw .sk-ic.can { filter: grayscale(.5) brightness(.75); } #pw .sk-ic.pend { filter: brightness(.9) drop-shadow(0 0 2px #8fe3ff); }
 #pw .sk-n { cursor: pointer; }
+#pw .sk-pdot { fill: #e0362a; stroke: #fff6dc; stroke-width: 1.5; }
+.pf { margin-top: 6px; padding-top: 4px; border-top: 1px dashed rgba(90,58,28,.35); font-size: 13px; }
+.pf-h { font-weight: 900; color: #8a6a14; } .pf-got small, .pf-next { color: var(--ink2); } .pf-got b { color: var(--red); }
+.pf-ask { margin-top: 3px; font-weight: 700; color: #2a6a8a; }
+.pf-opts { display: flex; gap: 6px; margin-top: 3px; }
+.pf-opt { flex: 1; display: flex; flex-direction: column; gap: 1px; padding: 5px 6px; font: inherit; font-size: 12px; text-align: left; border: 2px solid #5a3a1c; border-radius: 4px; background: #fff3d6; color: var(--ink); cursor: pointer; }
+.pf-opt b { font-size: 14px; color: var(--red); } .pf-opt:hover { background: #ffe9b8; }
+#b-result .br-prof { border-top: 1px dashed rgba(90,58,28,.35); padding-top: 6px; margin-top: 4px; cursor: default; }
+#b-result .br-pf { margin: 4px 0; } #b-result .br-pf .pf { border: 0; margin: 0; padding: 0; }
 .pw-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #e0362a; box-shadow: 0 0 0 1.5px #fff6dc; margin-left: 4px; vertical-align: top; }
 #btn-menu.has-dot::after { content: ''; position: absolute; top: -2px; right: -2px; width: 11px; height: 11px; border-radius: 50%; background: #e0362a; box-shadow: 0 0 0 2px #fff6dc; }
 #pw .pw-tab { position: relative; }
@@ -588,7 +597,7 @@ html, body {
 #pw .sk-pts { display: flex; align-items: center; gap: 6px; } #pw .sk-pts b { color: var(--red); font-size: 20px; }
 #pw .sk-emb { width: 34px; height: 34px; image-rendering: pixelated; } #pw .sk-job { font-weight: 900; margin-right: 6px; }
 #pw .sk-bigic { width: 36px; height: 36px; image-rendering: pixelated; float: left; margin: 2px 8px 0 0; background: #1a2240; border-radius: 6px; padding: 3px; box-sizing: content-box; }
-#pw .sk-info { min-height: 92px; } #pw .sk-name { font-size: 16px; } #pw .sk-kind { color: var(--ink2); }
+#pw .sk-info { min-height: 92px; flex: none; } #pw .sk-btns, #pw .sk-slots, #pw .sk-pts { flex: none; } #pw .sk-name { font-size: 16px; } #pw .sk-kind { color: var(--ink2); }
 #pw .sk-desc { margin: 4px 0; font-size: 13px; } #pw .sk-st { margin: 0; font-size: 12px; font-weight: 700; color: var(--ink2); } #pw .sk-st.can, #pw .sk-st.pend { color: #2a6a8a; } #pw .sk-st.on { color: #8a6a14; }
 #pw .sk-btns { display: flex; gap: 6px; } #pw .sk-btns button { flex: 1; padding: 6px; font: inherit; font-weight: 700; border: 2px solid #5a3a1c; border-radius: 4px; background: #f0e0b8; color: var(--ink); cursor: pointer; }
 #pw .sk-btns .sk-ok:not(:disabled) { background: var(--red); color: #f6e7c4; } #pw .sk-btns button:disabled { opacity: .4; cursor: default; }

@@ -45,7 +45,7 @@ function startBattle(list, opt = {}) {
     if (p.m.poison && p.alive) { p.sts.poison = { pow: p.m.poison.pow, turns: 3, src: p.m.poison.src }; }   // 帶進戰鬥的毒
     delete p.m.poison;
   }
-  B_.spareExp = 0; B_.events = [];
+  B_.spareExp = 0; B_.events = []; B_.profCnt = {};
   for (const e of B_.enemies) bookSee(e.id);
   B_.bg = null;
   const bgs = (S.map.battleBgs || []).filter(n => IMG['bg_' + n]);
@@ -115,7 +115,7 @@ async function battleLoop() {
       const p = alive[i];
       p.guard = false;
       if (hasSt(p, 'sleep')) { orders.push({ actor: p, type: 'sleep' }); continue; }   // 睡著了：不用下指令
-      if (p.exhausted) { p.exhausted = false; orders.push({ actor: p, type: 'rest' }); continue; }   // 斷鋼斬之後：喘口氣
+      if (p.exhausted) { p.exhausted = false; p.restTurn = B.turn; orders.push({ actor: p, type: 'rest' }); continue; }   // 斷鋼斬之後：喘口氣
       const o = await chooseCommand(p);
       if (o === 'back') { if (i > 0) { orders.pop(); i -= 2; } else i--; continue; }
       orders.push(o);
@@ -205,7 +205,7 @@ function chooseCommand(p) {
     };
     const skills = () => {
       msg('選擇技能');
-      menu('技能', sk.map(s => ({ label: s.name, sub: hasSt(p, 'silence') && s.mp > 0 ? '沉默' : `MP ${s.mp}`, hint: s.desc, disabled: p.m.mp < s.mp || hasSt(p, 'silence') && s.mp > 0,
+      menu('技能', sk.map(s => ({ label: s.name, sub: hasSt(p, 'silence') && s.mp > 0 ? '沉默' : `MP ${skillMp(p.m, s)}`, hint: s.desc, disabled: p.m.mp < skillMp(p.m, s) || hasSt(p, 'silence') && s.mp > 0,
         pick: () => s.target === 'enemy' ? pickEnemy(t => done({ actor: p, type: 'skill', skill: s, target: t }), skills)
           : s.target === 'ally' ? pickAlly(t => done({ actor: p, type: 'skill', skill: s, target: t }), skills)
           : done({ actor: p, type: 'skill', skill: s, target: s.target === 'self' ? p : null }) })), main);
@@ -319,20 +319,40 @@ function battleTap(cx, cy) {
 function waitConfirm() { return new Promise(r => B.waitKey = r); }
 
 // ---------- 行動 ----------
+// 背水一戰生效中？（HP 低於門檻；「餘勁」：回到門檻以上後多留幾回合）
+function lsOn(u) {
+  if (!u || u.side !== 'party' || !hasPassive(u, 'lastStand')) return false;
+  if (u.hp < u.maxhp * (0.3 + pm(u, 'lastStand', 'lsTh'))) { u.lsTurn = B.turn; return true; }
+  const ln = pm(u, 'lastStand', 'lsLinger'); return !!ln && u.lsTurn != null && B.turn - u.lsTurn <= ln;
+}
+// 背水一戰「喘口氣」：每場第一次進入低血回一點
+function lsHealCheck(t) {
+  const h = t.side === 'party' && t.hp > 0 && !t.lsHealed && hasPassive(t, 'lastStand') && pm(t, 'lastStand', 'lsHeal');
+  if (!h || t.hp >= t.maxhp * (0.3 + pm(t, 'lastStand', 'lsTh'))) return;
+  t.lsHealed = true; const amt = Math.round(t.maxhp * h); t.hp = Math.min(t.maxhp, t.hp + amt); popup(t.x, t.y - 66, '+' + amt, '#7fe07a', 0.9);
+}
 // matk：指定魔攻（卷軸用）；我方的魔法會乘上魔法親和度
-function calcDamage(a, t, power, kind = 'phys', elem = null, matk = null) {
+function calcDamage(a, t, power, kind = 'phys', elem = null, matk = null, o = {}) {
   const A = eff(a), D = eff(t);
   let atk = kind === 'phys' ? A.atk : (matk ?? A.matk);
-  if (kind === 'phys' && a.side === 'party' && a.hp < a.maxhp * 0.3 && hasPassive(a, 'lastStand')) atk *= 1.3;   // 背水一戰
+  const lsA = kind === 'phys' && lsOn(a);
+  if (lsA) { atk *= 1.3 + pm(a, 'lastStand', 'lsPow'); profGain(a, 'lastStand'); }   // 背水一戰
+  if (a.nextBoost) { power *= 1 + a.nextBoost; a.nextBoost = 0; }                    // 看破後的下一招
   if (kind !== 'phys') atk *= a.st.affMul || 1;
-  const def = kind === 'phys' ? D.def : D.mdef;
+  const def = (kind === 'phys' ? D.def : D.mdef) * (1 - (o.pierce || 0));
   let dr = t.st.dr || 0;
   if (t.guard) dr += 0.5;
+  if (t.tauntDr && hasSt(t, 'taunt')) dr += t.tauntDr;                 // 挑釁：減傷
+  if (t.tiredDr && t.restTurn === B.turn) dr += t.tiredDr;             // 斷鋼斬：硬撐
+  if (lsOn(t)) dr += pm(t, 'lastStand', 'lsDr');                       // 背水一戰：咬牙
   dr = Math.min(0.75, dr);                       // 減傷上限 75%
   const el = elem && t.st.elem && t.st.elem[elem] || 1;
   const blind = kind === 'phys' && hasSt(a, 'blind');
-  const crit = !blind && Math.random() < a.st.crit;
-  let d = atk * power * 100 / (100 + def) * (1 - dr) * el * (crit ? a.st.critDmg : 1);
+  const crit = !blind && (o.forceCrit || Math.random() < a.st.crit + (o.crit || 0) + (lsA ? pm(a, 'lastStand', 'lsCrit') : 0));
+  let d = atk * power * 100 / (100 + def) * (1 - dr) * el * (crit ? a.st.critDmg + (o.critDmg || 0) : 1);
+  if (o.exec && t.hp < t.maxhp * 0.3) d *= 1 + o.exec;                // 斬殺
+  if (o.half) d *= 0.5;                                                // 看破：卸力
+  if (t.shieldPct) { d *= 1 - t.shieldPct; t.shieldPct = 0; popup(t.x, t.y - (t.fh || 46) - 18, '護盾', '#9fd0ff', 0.8); }
   if (blind) d *= 1 - stPow(a, 'blind');
   d *= 0.92 + Math.random() * 0.16;              // 一點點浮動
   if (kind === 'phys') {
@@ -423,7 +443,7 @@ async function cast(a, targets, power, elem, label, matk = null) {
   await wait(150);
 }
 
-async function strike(a, t, power, kind, label, status = null) {
+async function strike(a, t, power, kind, label, status = null, o = {}) {
   const dir = a.side === 'party' ? -1 : 1;
   msg(label ? `${a.name}的${label}！` : `${a.name}的攻擊！`);
   if (label) { a.flash = 0.7; a.glow = 1; sfx('buff'); await wait(300); }      // 技能：先蓄力
@@ -439,17 +459,24 @@ async function strike(a, t, power, kind, label, status = null) {
   if (a.side === 'party') { a.af = 1; await wait(35); a.af = 2; } else a.pose = a.useSpecial ? 'special' : 'attack';
   const style = a.side === 'party' ? 'slash' : ['hornwolf', 'bat', 'gargoyle'].includes(a.id) ? 'bite' : a.id === 'skeleton' ? 'slash' : 'blunt';
   // 飛行的怪：物理攻擊可能被閃開
-  const miss = a.side === 'party' && kind === 'phys' && t.def && t.def.evade && Math.random() < t.def.evade;
+  const miss = a.side === 'party' && kind === 'phys' && !o.sure && t.def && t.def.evade && Math.random() < t.def.evade;
+  // 看破：先決定這一下會不會被看破（卸力要在算傷害前知道）
+  const ins = !miss && a.side === 'enemy' && t.side === 'party' && t.alive && !B.countering && !hasSt(t, 'ironwall') && hasPassive(t, 'insight') && Math.random() < 0.15 + pm(t, 'insight', 'insChance');
+  if (ins && pm(t, 'insight', 'insHalf')) o = { ...o, half: 0.5 };
   let r = { dmg: 0 };
   if (miss) { sfx('swing'); popup(t.x, t.y - (t.fh || 40) - 6, '閃開了', '#c8d0e0', 0.9); tween(200, k => t.ox = -14 * Math.sin(Math.PI * k)); }
   else {
-    r = calcDamage(a, t, power, kind);
+    r = calcDamage(a, t, power, kind, null, null, o);
     t.hp = Math.max(0, t.hp - r.dmg);
+    lsHealCheck(t);
     hitFx(a, t, r, style);
     onHit(t);
     if (status && t.hp > 0) applyStatus(t, status, label ? `${a.name}的${label}` : a.name);
     // 吸血：招式本身（大蝙蝠）或裝備的附加屬性
-    const dr = a.side === 'enemy' ? (a.drainNow || 0) : (a.st.drain || 0);
+    if (o.stun && t.hp > 0 && Math.random() < o.stun) applyStatus(t, { type: 'stun' }, a.name);
+    if (o.armor && t.hp > 0) applyStatus(t, { type: 'defDown', pow: o.armor, turns: 2 }, a.name);
+    if (o.mpHit && a.m) { const mx = heroStats(a.m).mp; if (a.m.mp < mx) { a.m.mp = Math.min(mx, a.m.mp + o.mpHit); popup(a.x, a.y - (a.fh || 46) - 4, 'MP+' + o.mpHit, '#7ab8ff', 0.8); } }
+    const dr = a.side === 'enemy' ? (a.drainNow || 0) : (a.st.drain || 0) + (o.drain || 0);
     if (dr > 0 && a.alive) { const h = Math.max(1, Math.round(r.dmg * dr)); a.hp = Math.min(a.maxhp, a.hp + h); popup(a.x, a.y - (a.fh || 46) - 4, '+' + h, '#7fe07a', 0.9); }
   }
   a.lastDmg = r.dmg;
@@ -467,9 +494,15 @@ async function strike(a, t, power, kind, label, status = null) {
   if (t.hp <= 0) { t.lastFire = false; await knockOut(t); }
   else t.pose = t.guard ? 'guard' : 'idle';
   // 反擊：鐵壁反擊（必定）、看破（15%）
-  if (!miss && a.side === 'enemy' && t.side === 'party' && t.alive && a.alive && !B.countering && (hasSt(t, 'ironwall') || (hasPassive(t, 'insight') && Math.random() < 0.15))) {
-    B.countering = true; popup(t.x, t.y - 60, '反擊', '#ffd75a', 0.9);
-    try { await strike(t, a, hasSt(t, 'ironwall') ? 1.2 : 0.8, 'phys', null); } finally { B.countering = false; }   // 鐵壁反擊 ×1.2、看破 ×0.8
+  const wall = hasSt(t, 'ironwall');
+  if (!miss && a.side === 'enemy' && t.side === 'party' && t.alive && a.alive && !B.countering && (wall || ins)) {
+    B.countering = true; popup(t.x, t.y - 60, wall ? '反擊' : '看破', '#ffd75a', 0.9);
+    if (!wall) { profGain(t, 'insight'); const mpg = pm(t, 'insight', 'insMp'); if (mpg) { t.m.mp = Math.min(heroStats(t.m).mp, t.m.mp + mpg); renderParty(); } }
+    try {   // 鐵壁反擊 ×1.2、看破 ×0.8（熟練度會加）
+      if (wall) await strike(t, a, 1.2 * (1 + pm(t, 'ironWall', 'counter')), 'phys', null, null, { stun: pm(t, 'ironWall', 'counterStun') });
+      else await strike(t, a, 0.8 + pm(t, 'insight', 'insPow'), 'phys', null, null, { forceCrit: !!pm(t, 'insight', 'insCrit') });
+    } finally { B.countering = false; }
+    if (!wall && pm(t, 'insight', 'insNext')) t.nextBoost = pm(t, 'insight', 'insNext');
   }
 }
 async function knockOut(t) {
@@ -513,10 +546,11 @@ async function doAction(a) {
     a.target = pick([...B.party, ...B.enemies].filter(u => u.alive && u !== p));
     msg(`${p.name}混亂了，搞不清楚方向！`); popup(p.x, p.y - 56, '混亂', STATUS.confuse.col, 0.85); await wait(500);
   }
+  if (a.type === 'attack') profGain(p, 'attack'); else if (a.type === 'skill') profGain(p, a.skill.id);
   if (a.type === 'guard') { p.pose = 'guard'; sfx('guard'); p.flash = 0.5; msg(`${p.name}擺出防禦姿勢。`); await wait(550); return; }
   // 回復魔法
   if (a.type === 'skill' && a.skill.type === 'heal') {
-    p.m.mp -= a.skill.mp; renderParty();
+    p.m.mp -= skillMp(p.m, a.skill); renderParty();
     const targets = a.skill.target === 'allAlly' ? B.party.filter(q => q.alive) : [a.target.alive ? a.target : p];
     msg(`${p.name}的${a.skill.name}！`);
     p.pose = 'attack'; p.af = 0; p.glow = 1; sfx('charge'); await wait(380); p.af = 1; await wait(200);
@@ -559,35 +593,47 @@ async function doAction(a) {
     if (a.type === 'skill' && a.skill.target === 'all') targets = B.enemies.filter(targetable);
     else { let t = a.target; if (!t || !targetable(t)) t = B.enemies.find(targetable); targets = t ? [t] : []; }
     if (!targets.length) { msg(`${p.name}找不到目標……`); await wait(500); return; }
-    if (a.type === 'skill') { p.m.mp -= a.skill.mp; renderParty(); }
+    if (a.type === 'skill') { p.m.mp -= skillMp(p.m, a.skill); renderParty(); }
     return cast(p, targets, a.type === 'skill' ? a.skill.power : 1, a.type === 'skill' ? a.skill.elem : null, a.type === 'skill' ? a.skill.name : null);
   }
   if (a.type === 'attack' || a.type === 'skill' && a.skill.type === 'phys') {
     let t = a.target;
     if (!t || !targetable(t)) t = B.enemies.find(targetable);
     if (!t) { msg(`${p.name}找不到目標……`); await wait(500); return; }
-    if (a.type === 'skill') { p.m.mp -= a.skill.mp; renderParty(); }
-    const hits = a.type === 'skill' && a.skill.hits || 1;
+    if (a.type === 'skill') { p.m.mp -= skillMp(p.m, a.skill); renderParty(); }
+    // 熟練度：威力、爆擊、無視防禦……
+    const sid = a.type === 'skill' ? a.skill.id : 'attack', P = k => pm(p, sid, k);
+    const o = { crit: P('crit'), critDmg: P('critDmg'), pierce: P('pierce'), sure: P('sure'), exec: P('exec'), drain: P('drain'), stun: P('stun'), armor: P('armor'), mpHit: P('mpHit') };
+    const power = (a.type === 'skill' ? a.skill.power : 1) * (1 + P('pow'));
+    const hits = a.type === 'skill' && a.skill.hits || 1, shred = a.type === 'skill' && a.skill.shred ? a.skill.shred + P('shred') : 0;
+    let killed = false;
     for (let h = 0; h < hits; h++) {
+      if (P('spread') && h > 0) { const ls = B.enemies.filter(targetable); if (ls.length) t = ls[(ls.indexOf(t) + 1) % ls.length]; }   // 亂斬：換下一個敵人
       if (!t || !targetable(t)) t = B.enemies.find(targetable);
       if (!t) break;
-      await strike(p, t, a.type === 'skill' ? a.skill.power : 1, 'phys', a.type === 'skill' && h === 0 ? a.skill.name : null);
+      await strike(p, t, power, 'phys', a.type === 'skill' && h === 0 ? a.skill.name : null, null, o);
+      if (!t.alive) killed = true;
       // 疾風連斬：每刀破甲（物防 −10%，最多 −30%）
-      if (a.type === 'skill' && a.skill.shred && t.alive) { t.sts = t.sts || {}; const cur = stPow(t, 'defDown'); t.sts.defDown = { pow: Math.min(0.3, Math.round((cur + a.skill.shred) * 100) / 100), turns: 3, src: a.skill.name }; popup(t.x, t.y - (t.fh || 40) - 18, '破甲', STATUS.defDown.col, 0.7); }
+      if (shred && t.alive) { t.sts = t.sts || {}; const cur = stPow(t, 'defDown'); t.sts.defDown = { pow: Math.min(shred * 3, Math.round((cur + shred) * 100) / 100), turns: 3, src: a.skill.name }; popup(t.x, t.y - (t.fh || 40) - 18, '破甲', STATUS.defDown.col, 0.7); }
     }
-    if (a.type === 'skill' && a.skill.exhaust) p.exhausted = true;
+    // 第 4 刀、普攻的追擊
+    const more = P('extra') || (P('follow') && Math.random() < P('follow') ? 0.5 : 0);
+    if (more) { if (!t || !targetable(t)) t = B.enemies.find(targetable); if (t) { popup(p.x, p.y - 60, '追擊', '#ffd75a', 0.85); await strike(p, t, power * more, 'phys', null, null, o); if (!t.alive) killed = true; } }
+    if (a.type === 'skill' && a.skill.exhaust && !(killed && P('killFresh'))) { p.exhausted = true; p.tiredDr = P('tiredDr'); }
     return;
   }
   if (a.type === 'skill' && a.skill.type === 'ironwall') {
-    p.m.mp -= a.skill.mp;
+    p.m.mp -= skillMp(p.m, a.skill);
     msg(`${p.name}的${a.skill.name}！舉起盾牌，準備還手。`);
-    p.flash = 1; p.pose = 'guard'; sfx('guard'); B.quake = 2; applyStatus(p, { type: 'ironwall', pow: 1, turns: 2 }, a.skill.name);
+    p.flash = 1; p.pose = 'guard'; sfx('guard'); B.quake = 2; p.wallDef = pm(p, 'ironWall', 'wallDef'); p.wallMdef = pm(p, 'ironWall', 'wallMdef'); p.wallRegen = pm(p, 'ironWall', 'wallRegen'); applyStatus(p, { type: 'ironwall', pow: 1, turns: 2 }, a.skill.name);
     renderParty(); await wait(800); p.pose = 'idle'; return;
   }
   if (a.type === 'skill' && a.skill.type === 'taunt') {
-    p.m.mp -= a.skill.mp;
+    p.m.mp -= skillMp(p.m, a.skill);
     msg(`${p.name}使出${a.skill.name}！敵人的目光集中過來了。`);
-    p.flash = 1; sfx('buff'); B.quake = 2; applyStatus(p, { type: 'taunt', pow: 3, turns: 3 }, a.skill.name);
+    p.flash = 1; sfx('buff'); B.quake = 2; applyStatus(p, { type: 'taunt', pow: 3, turns: 3 + pm(p, 'provoke', 'turns') }, a.skill.name);
+    p.tauntDr = pm(p, 'provoke', 'tauntDr'); p.tauntRegen = pm(p, 'provoke', 'tauntRegen'); p.tauntImmune = !!pm(p, 'provoke', 'immune');
+    if (pm(p, 'provoke', 'shield')) { p.shieldPct = pm(p, 'provoke', 'shield'); popup(p.x, p.y - 70, '護盾', '#9fd0ff', 0.85); }
     renderParty(); await wait(800); return;
   }
   if (a.type === 'item') {
@@ -960,6 +1006,17 @@ async function showResult(exp, gold, got) {
     if (!skip) await wait(30);
   }
   skip = false;
+  // 熟練度升級：在結算畫面直接二選一（也可以之後到技能盤再選）
+  const pf = B.party.filter(p => treeOf(p.m) && profPendingList(p.m).length);
+  if (pf.length) {
+    const sec = document.createElement('div'); sec.className = 'br-prof'; box.querySelector('.br-next').before(sec);
+    const draw = () => {
+      const rows = pf.flatMap(p => profPendingList(p.m).map(id => `<div class="br-pf"><b>${p.name}・${profName(id)}</b> 熟練度升到 Lv${profOf(p.m, id).pick.length + 1}！${profHtml(p.m, id)}</div>`));
+      sec.innerHTML = rows.length ? '<div class="br-h">熟練度升級</div>' + rows.join('') + '<small class="dim">也可以先不選，之後到技能盤再選。</small>' : '<div class="br-h">熟練度選好了！</div>';
+      sec.querySelectorAll('[data-pp]').forEach(b => b.onclick = e => { e.stopPropagation(); const [mid, id, c] = b.dataset.pp.split(':'); const m = S.party.find(x => x.id === mid); if (m && profPick(m, id, +c)) sfx('levelup'); draw(); });
+    };
+    draw(); sfx('levelup'); sec.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
   await waitConfirm();
   box.classList.add('hidden'); box.onclick = null;
 }
@@ -967,6 +1024,7 @@ async function showResult(exp, gold, got) {
 // ---------- 戰鬥結束 ----------
 async function endBattle(result) {
   menu(null); B.active = null; renderParty();
+  for (const p of B.party) for (const id of treeOf(p.m) ? slotsOf(p.m).passive : []) profGain(p, id);   // 被動：裝著打一場 +1
   if (result === 'win') {
     const killed = B.enemies.filter(e => e.killed);
     // 比自己低很多級的怪（灰色）：經驗只有 3 成
