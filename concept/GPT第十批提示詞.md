@@ -13,3 +13,16 @@ Row 3, left to right: the left side wall seen from above (a thin dark wooden wal
 The floor in row 3 must match the attached honey-brown plank floor exactly. Warm indoor lighting.
 Real pixel art: every art pixel is a crisp square, no anti-aliasing, no blur.
 ```
+
+## 2. 家具補充：不同方向的椅子、桌子組
+**附圖**：`concept/gpt-furniture-a.png`（第九批的家具，畫風和大小要一樣）
+
+```
+Pixel art indoor furniture sheet for a top-down fantasy JRPG, exactly the same pixel art style, colors and scale as the attached furniture sheet, seen from a slightly top-down view (the same angle as a top-down JRPG map, mostly looking down from above).
+Solid flat magenta background (#FF00FF) everywhere, no grid lines, no text, no shadows on the background.
+Layout: exactly 4 columns x 3 rows = 12 objects, evenly spaced, each centered in its own cell with plenty of empty space around it.
+Row 1: the same simple wooden chair seen from above in four directions: facing down (we see the seat and the backrest at the top), facing up (we see the backrest at the bottom, closest to us), facing left (backrest on the right side), facing right (backrest on the left side).
+Row 2: a wooden stool seen from above; a round wooden table seen mostly from above with a cloth and a candle; a long wooden table seen mostly from above with plates and mugs; a small square wooden table seen mostly from above.
+Row 3: a tavern bar stool seen from above; a single bed seen mostly from above (pillow at the top, blanket covering most of it); a round woven rug lying flat on the floor; a wooden crate.
+Real pixel art: every art pixel is a crisp square, no anti-aliasing, no blur, no painterly strokes.
+```

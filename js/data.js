@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.10.0';
-const VERSION_NOTE = '村子重蓋：靠山、瀑布、小河、廣場、15 棟建築、旅館、艾倫的家';
+const VERSION = 'v0.10.1';
+const VERSION_NOTE = '可以走進建築了：旅館、酒館、鐵匠鋪、教會、村長家、艾倫的家';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -36,20 +36,20 @@ const VILLAGE = {
   links: [{ x: 0, y: 13, w: 1, h: 2, to: 'field', at: [26.2, 9.6] }],
   objects: [
     // 建築：door 是門在圖片中的水平位置（0～1），doorAt 是門要對準的 x（格）
-    { img: 'bld_inn', doorAt: 5.5, y: 13.15, kind: 'building', door: 0.44, inn: true, text: ['旅館「月眠亭」。招牌上畫著床和月亮。'] },
-    { img: 'tavern', doorAt: 11.0, y: 13.15, kind: 'building', door: 0.43, shop: 'tavern', text: ['酒館「醉月亭」。裡面傳來熱鬧的笑聲……（室內還沒做好，找門口的瑪莎買東西）'] },
+    { img: 'bld_inn', doorAt: 5.5, y: 13.15, kind: 'building', door: 0.44, enter: 'in_inn', text: ['旅館「月眠亭」。招牌上畫著床和月亮。'] },
+    { img: 'tavern', doorAt: 11.0, y: 13.15, kind: 'building', door: 0.43, enter: 'in_tavern' },
     { img: 'bld_house3', doorAt: 14.6, y: 11.15, kind: 'building', door: 0.51, text: ['羅莎婆婆的家。門邊的菜圃種著高麗菜。', '（室內還沒做好）'] },
-    { img: 'church', doorAt: 20.0, y: 10.15, kind: 'building', door: 0.5, heal: true, text: ['小小的教會。門口刻著「願光指引迷途之人」。'] },
-    { img: 'cottage', doorAt: 26.0, y: 13.15, kind: 'building', door: 0.5, storage: true, text: ['村長的家。', '村長說儲藏室可以借你放東西。'] },
+    { img: 'church', doorAt: 20.0, y: 10.15, kind: 'building', door: 0.5, enter: 'in_church' },
+    { img: 'cottage', doorAt: 26.0, y: 13.15, kind: 'building', door: 0.5, enter: 'in_chief' },
     { img: 'bld_mill', doorAt: 30.1, y: 13.15, kind: 'building', door: 0.40, text: ['水車磨坊。水車嘎啦嘎啦地轉著，裡面傳來石磨的聲音。', '（室內還沒做好）'] },
     { img: 'bld_herb', doorAt: 40.0, y: 11.15, kind: 'building', door: 0.51, text: ['藥草屋。門口掛著曬乾的藥草，聞起來有點苦。', '（現在沒有人住。之後會有人搬來）'] },
     { img: 'bld_house2', doorAt: 5.0, y: 20.15, kind: 'building', door: 0.56, text: ['衛兵洛克的家。門口擺著劈好的柴。', '（室內還沒做好）'] },
     { img: 'bld_house1', doorAt: 10.0, y: 20.15, kind: 'building', door: 0.5, text: ['瑪莎的家。窗台的花開得很漂亮。', '（室內還沒做好）'] },
     { img: 'bld_house2', doorAt: 15.0, y: 20.15, kind: 'building', door: 0.56, text: ['小葵的家。門上掛著一個小小的狐狸木雕。', '（室內還沒做好）'] },
-    { img: 'smith', doorAt: 25.0, y: 20.15, kind: 'building', door: 0.45, shop: 'smith', text: ['葛倫的鐵匠鋪。爐火燒得正旺。'] },
-    { img: 'bld_allen1', doorAt: 38.0, y: 20.15, kind: 'building', door: 0.64, home: true, when: 'home01' },
-    { img: 'bld_allen2', doorAt: 38.0, y: 20.15, kind: 'building', door: 0.66, home: true, when: 'home2' },
-    { img: 'bld_allen3', doorAt: 38.0, y: 20.15, kind: 'building', door: 0.60, home: true, when: 'home3' },
+    { img: 'smith', doorAt: 25.0, y: 20.15, kind: 'building', door: 0.45, enter: 'in_smith' },
+    { img: 'bld_allen1', doorAt: 38.0, y: 20.15, kind: 'building', door: 0.64, home: true, enter: 'in_home', when: 'home01' },
+    { img: 'bld_allen2', doorAt: 38.0, y: 20.15, kind: 'building', door: 0.66, home: true, enter: 'in_home', when: 'home2' },
+    { img: 'bld_allen3', doorAt: 38.0, y: 20.15, kind: 'building', door: 0.60, home: true, enter: 'in_home', when: 'home3' },
     { img: 'bld_house1', doorAt: 12.0, y: 27.15, kind: 'building', door: 0.5, text: ['農家。門口堆著剛收成的麥子。', '（室內還沒做好）'] },
     { img: 'bld_barn', doorAt: 16.5, y: 27.15, kind: 'building', door: 0.61, text: ['穀倉。裡面堆滿了乾草，旁邊的雞舍傳來咕咕聲。', '（室內還沒做好）'] },
     { img: 'bld_house3', doorAt: 25.0, y: 27.15, kind: 'building', door: 0.51, text: ['農家。院子裡曬著辣椒。', '（室內還沒做好）'] },
@@ -132,11 +132,11 @@ const NPCS = [
     id: 'smith', name: '鐵匠 葛倫', sheet: 'smith', speed: 34,
     schedule: [
       { from: 6, to: 8, act: 'stand', at: [26.6, 20.7], face: 'down' },
-      { from: 8, to: 18, act: 'stand', at: [25.0, 20.75], face: 'down' },
-      { from: 18, to: 22, act: 'stand', at: [12.4, 13.8], face: 'up' },          // 在酒館門口喝酒
+      { from: 8, to: 18, act: 'stand', map: 'in_smith', at: [5.0, 4.4], face: 'down' },   // 在鋪子裡打鐵
+      { from: 18, to: 22, act: 'stand', map: 'in_tavern', at: [8.7, 4.9], face: 'left' }, // 在酒館喝酒
       { from: 22, to: 6, act: 'home', at: [25.0, 20.2] },
     ],
-    start: [25.0, 20.75],
+    start: [25.0, 20.75], 
     talk(ctx) {
       if (ctx.hour >= 18) return pick([['收工了！', '今天的酒……你請？哈哈，開玩笑的。'], ['打了一整天的鐵，肩膀痠死了。']]);
       if (!ctx.flags.metSmith) {
@@ -153,9 +153,7 @@ const NPCS = [
   },  {
     id: 'martha', name: '酒館老闆娘 瑪莎', sheet: 'tavernkeeper', speed: 32,
     schedule: [
-      { from: 7, to: 11, act: 'stand', at: [10.2, 13.75], face: 'down' },
-      { from: 11, to: 17, act: 'wander', area: [9.4, 13.4, 12.6, 14.6] },
-      { from: 17, to: 23, act: 'stand', at: [10.2, 13.75], face: 'down' },
+      { from: 7, to: 23, act: 'stand', map: 'in_tavern', at: [3.2, 2.55], face: 'down' },   // 在吧台後面
       { from: 23, to: 7, act: 'home', at: [10.0, 20.2] },                         // 回西南邊的家
     ],
     start: [10.2, 13.75],
@@ -172,9 +170,9 @@ const NPCS = [
   {
     id: 'elvin', name: '神父 艾爾文', sheet: 'priest', speed: 24,
     schedule: [
-      { from: 6, to: 12, act: 'stand', at: [20.0, 10.8], face: 'down' },
+      { from: 6, to: 12, act: 'stand', map: 'in_church', at: [4.2, 3.4], face: 'down' },   // 在祭壇旁
       { from: 12, to: 17, act: 'wander', area: [17.6, 10.6, 22.6, 12.8] },
-      { from: 17, to: 21, act: 'stand', at: [20.8, 10.8], face: 'down' },
+      { from: 17, to: 21, act: 'stand', map: 'in_church', at: [4.2, 3.4], face: 'down' },
       { from: 21, to: 6, act: 'home', at: [20.0, 10.2] },
     ],
     start: [20.0, 10.8],
@@ -213,7 +211,7 @@ const NPCS = [
     schedule: [
       { from: 7, to: 12, act: 'stand', at: [23.6, 12.2], face: 'left' },         // 在井邊看書
       { from: 12, to: 18, act: 'wander', area: [26.0, 5.6, 28.4, 8.6] },        // 在瀑布邊
-      { from: 18, to: 23, act: 'stand', at: [11.8, 13.8], face: 'up' },           // 在酒館門口
+      { from: 18, to: 23, act: 'stand', map: 'in_tavern', at: [10.9, 5.6], face: 'left' },   // 在酒館
       { from: 23, to: 7, act: 'home', at: [5.5, 13.2] },                          // 住在旅館
     ],
     start: [23.6, 12.2],
@@ -236,7 +234,7 @@ const NPCS = [
     schedule: [
       { from: 7, to: 12, act: 'stand', at: [21.4, 10.9], face: 'left' },          // 在教會幫忙
       { from: 12, to: 17, act: 'wander', area: [17.6, 15.2, 22.6, 16.4] },
-      { from: 17, to: 23, act: 'stand', at: [13.0, 13.9], face: 'up' },           // 在酒館喝酒
+      { from: 17, to: 23, act: 'stand', map: 'in_tavern', at: [6.2, 4.9], face: 'right' },   // 在酒館喝酒
       { from: 23, to: 7, act: 'home', at: [5.5, 13.2] },                          // 住在旅館
     ],
     start: [21.4, 10.9],

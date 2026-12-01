@@ -34,6 +34,7 @@ for (const o of ['bridge', 'field-sprout', 'field-cabbage', 'field-wheat', 'scar
 for (const o of ['well', 'lamp', 'barrel', 'crates', 'signpost', 'haybale', 'rock', 'bench', 'market-stall', 'wagon', 'noticeboard',
   'flowerbed', 'fence', 'campfire', 'oak', 'pine', 'cherry', 'apple', 'bush', 'berry-bush', 'stump', 'dead-tree']) FILES[o] = `assets/objects/${o}.png`;
 FILES.smith_building = FILES.smith; FILES.smith = 'assets/chars/smith-walk.png';
+Object.assign(FILES, INT_FILES);   // 室內的地磚和家具（interior.js）
 
 // 換色版的怪物（不用另外畫圖）：金色史萊姆
 function recolorMonsters() {
@@ -91,7 +92,7 @@ function setupWorld() {
 }
 function useMap(id) {
   S.mapId = id; S.map = MAPS[id];
-  if (!S.mapCache[id]) S.mapCache[id] = S.map.dungeon ? dungeonBuild(S.map, id) : buildMap(S.map);
+  if (!S.mapCache[id]) S.mapCache[id] = S.map.dungeon ? dungeonBuild(S.map, id) : S.map.interior ? interiorBuild(S.map) : buildMap(S.map);
   Object.assign(S, S.mapCache[id]);
   $('loc').textContent = S.map.name;
 }
@@ -228,21 +229,27 @@ function updateNPC(n, dt) {
   n.moving = false;
   if (n.away && n.away()) { n.visible = false; n.map = 'away'; return; }   // 出遠門了
   if (S.dialog && S.dialog.npc === n) return;
-  // 換到另一張地圖：直接出現在那邊
-  const pm = plan.map || 'village';
-  if ((n.map || 'village') !== pm) {
-    n.map = pm; n.target = null; n.wait = 0;
-    const g = plan.at || (plan.points && plan.points[0]) || (plan.area && [(plan.area[0] + plan.area[2]) / 2, (plan.area[1] + plan.area[3]) / 2]);
-    if (g) { n.x = g[0] * T; n.y = g[1] * T; }
+  // 換地圖：要進室內的先走到門口再進去；從室內出來會出現在門口；其他地圖直接出現在那邊
+  const pm = plan.map || 'village', cur = n.map || 'village';
+  const inside = MAPS[pm] && MAPS[pm].interior ? MAPS[pm] : null, from = MAPS[cur] && MAPS[cur].interior ? MAPS[cur] : null;
+  let goal = null, toDoor = false;
+  if (cur !== pm) {
+    if (from && pm !== 'village' && inside) { n.map = 'village'; n.x = from.out[0] * T; n.y = from.out[1] * T; n.path = null; n.visible = true; return; }   // 室內→另一間室內：先出門
+    if (inside && cur === 'village' && n.visible !== false) { goal = inside.out; toDoor = true; }
+    else {
+      n.map = pm; n.target = null; n.wait = 0; n.path = null; n.visible = true;
+      const g = from && pm === 'village' ? from.out : plan.at || (plan.points && plan.points[0]) || (plan.area && [(plan.area[0] + plan.area[2]) / 2, (plan.area[1] + plan.area[3]) / 2]);
+      if (g) { n.x = g[0] * T; n.y = g[1] * T; }
+    }
   }
-  let goal = null;
-  if (plan.act === 'stand' || plan.act === 'home') goal = plan.at;
-  if (plan.act === 'patrol') {
+  if (!toDoor && from && cur === pm && plan.at && (n.x > from.w * T || n.y > from.h * T)) { n.x = plan.at[0] * T; n.y = plan.at[1] * T; }   // 室內但位置在房間外（舊存檔）：放回去
+  if (!toDoor && (plan.act === 'stand' || plan.act === 'home')) goal = plan.at;
+  if (!toDoor && plan.act === 'patrol') {
     // 巡邏：照順序走過每個點，每到一點停一下
     if (n.wait > 0) { n.wait -= dt; return; }
     n.pi = (n.pi || 0) % plan.points.length; goal = plan.points[n.pi];
   }
-  if (plan.act === 'wander') {
+  if (!toDoor && plan.act === 'wander') {
     if (!n.visible) { n.visible = true; }
     if (n.wait > 0) { n.wait -= dt; return; }
     if (!n.target) {
@@ -255,8 +262,9 @@ function updateNPC(n, dt) {
     }
     goal = n.target;
   }
-  if (plan.act !== 'home') n.visible = true;
+  if (plan.act !== 'home' || toDoor) n.visible = true;
   const gx = goal[0] * T, gy = goal[1] * T, dist = Math.hypot(gx - n.x, gy - n.y);
+  if (dist < 3 && toDoor) { n.path = null; n.map = pm; n.x = plan.at ? plan.at[0] * T : MAPS[pm].spawn[0] * T; n.y = plan.at ? plan.at[1] * T : MAPS[pm].spawn[1] * T; return; }   // 進門
   if (dist < 3) {
     n.path = null;
     if (plan.act === 'home') n.visible = false;
@@ -325,11 +333,13 @@ function interact() {
   if (!t) return;
   const text = t.obj && (typeof t.obj.text === 'function' ? t.obj.text() : t.obj.text);
   if (t.npc) talkTo(t.npc);
+  else if (t.obj.home && !(S.flags.home >= 1)) homeMenu();
+  else if (t.obj.enter) enterBuilding(t.obj);
+  else if (t.obj.bed) homeMenu();
   else if (t.obj.heal) churchMenu(t.obj);
   else if (t.obj.shop) shopDoor(t.obj.shop, text);
   else if (t.obj.storage) say(null, text).then(storageMenu);
   else if (t.obj.inn) innMenu();
-  else if (t.obj.home) homeMenu();
   else if (t.obj.act) { S.keys.clear(); t.obj.act(t.obj); }
   else openDialog(null, text);
 }
@@ -486,10 +496,11 @@ function render() {
   S.cam.x = Math.round(Math.max(0, Math.min(S.map.w * T - vw, p.x - vw / 2)));
   S.cam.y = Math.round(Math.max(0, Math.min(S.map.h * T - vh, p.y - 24 - vh / 2)));
   if (S.map.w * T < vw) S.cam.x = Math.round((S.map.w * T - vw) / 2);
+  if (S.map.h * T < vh) S.cam.y = Math.round((S.map.h * T - vh) / 2);
   ctx.setTransform(S.scale, 0, 0, S.scale, -S.cam.x * S.scale, -S.cam.y * S.scale);
   ctx.imageSmoothingEnabled = false;
   if (S.quake > 0) { S.quake = Math.max(0, S.quake - 1 / 60); ctx.translate(Math.round((Math.random() - 0.5) * 6) * S.scale, Math.round((Math.random() - 0.5) * 4) * S.scale); }
-  ctx.fillStyle = S.map.dungeon ? '#10121a' : '#2c5a2a'; ctx.fillRect(S.cam.x, S.cam.y, vw, vh);
+  ctx.fillStyle = S.map.dungeon ? '#10121a' : S.map.interior ? INT_STYLE[S.map.interior].dark : '#2c5a2a'; ctx.fillRect(S.cam.x, S.cam.y, vw, vh);
   ctx.drawImage(S.ground, 0, 0);
   if (S.map.dungeon) drawBarrier(S.map);
   // 依腳底位置排序，越下面越晚畫
@@ -517,7 +528,7 @@ function render() {
     ctx.globalAlpha = 1;
   }
   // 晝夜（地下城沒有白天晚上，改畫黑暗和火光）
-  const [night, warm] = S.map.dungeon ? [0, 0] : lightLevel(hourNow());
+  const [night, warm] = S.map.dungeon ? [0, 0] : S.map.interior ? [lightLevel(hourNow())[0] * 0.35, 0] : lightLevel(hourNow());   // 室內：晚上只暗一點（有燈）
   if (S.map.dungeon) drawDungeonLight();
   if (night > 0 || warm > 0) {
     ctx.globalCompositeOperation = 'multiply';
@@ -727,6 +738,7 @@ function sfx(name) {
     case 'cursor': tone('square', 1320, 1320, 0.04, 0.06); break;
     case 'ok': tone('square', 880, 880, 0.05, 0.07); tone('square', 1320, 1320, 0.07, 0.07, 0.05); break;
     case 'back': tone('square', 660, 440, 0.08, 0.06); break;
+    case 'door': noise(0.12, 0.35, 'lowpass', 900, 300, 1); tone('triangle', 180, 120, 0.12, 0.08, 0.03); break;
     case 'swing': noise(0.14, 0.5, 'bandpass', 900, 4000, 1.2); break;
     case 'hit': noise(0.12, 0.9, 'lowpass', 3000, 300); tone('sine', 140, 45, 0.16, 0.9); tone('square', 220, 80, 0.06, 0.15); break;
     case 'crit': noise(0.18, 1, 'lowpass', 5000, 300); tone('sine', 160, 40, 0.22, 1); tone('triangle', 1800, 1200, 0.25, 0.25, 0.02); tone('square', 2400, 1600, 0.12, 0.08, 0.02); break;
