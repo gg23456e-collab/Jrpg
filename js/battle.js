@@ -144,7 +144,7 @@ async function battleLoop() {
       if (await tryEscape(esc.actor)) return endBattle('escape');
       acts.splice(acts.indexOf(esc), 1);
     }
-    for (const a of acts) { a.r = eff(a.actor).spd + Math.random() * 0.9; if (a.type === 'guard') a.r += 1000; if (a.actor.hidden) a.r += 500; if (a.actor.downed) { a.r -= 1000; a.actor.downed = false; } }
+    for (const a of acts) { a.r = eff(a.actor).spd + Math.random() * 0.9; if (a.type === 'guard') a.r += 1000; if (a.type === 'skill' && a.actor.m && pm(a.actor, a.skill.id, 'first')) a.r += 900; /* 治療、祝福「先手」 */ if (a.actor.hidden) a.r += 500; if (a.actor.downed) { a.r -= 1000; a.actor.downed = false; } }
     acts.sort((a, b) => b.r - a.r);
     B.order = acts.map(a => a.actor); B.orderAt = -1; renderOrder();
     // 防禦在回合一開始就生效
@@ -153,7 +153,8 @@ async function battleLoop() {
     for (const a of acts) {
       B.orderAt = acts.indexOf(a); renderOrder();
       if (!a.actor.alive) continue;
-      if ((a.type === 'guard' && !hasSt(a.actor, 'stun')) || await canAct(a.actor)) await doAction(a);
+      const up = hasSt(a.actor, 'dmgUp');   // 振奮、鼓舞：用在「下一次行動」，用完就消失
+      if ((a.type === 'guard' && !hasSt(a.actor, 'stun')) || await canAct(a.actor)) { await doAction(a); if (up && (a.type === 'attack' || a.type === 'skill') && a.actor.sts) delete a.actor.sts.dmgUp; }
       // 這個人的這一次結束了：持續傷害發作、效果倒數（看自己輪到幾次）
       if (a.actor.alive) await endTurn(a.actor);
       renderParty();
@@ -221,9 +222,13 @@ function chooseCommand(p) {
       msg('選擇技能');
       const cdLeft = s => Math.max(0, ((p.cdAt || {})[s.id] || 0) - B.turn);   // 還要等幾次輪到自己
       const cdOf = s => skillCd(p.m, s);
-      menu('技能', sk.map(s => ({ label: s.name, sub: hasSt(p, 'silence') && s.mp > 0 ? '沉默' : cdLeft(s) ? `冷卻 ${cdLeft(s)}` : `MP ${skillMp(p.m, s)}`, hint: s.desc + (cdOf(s) ? `（冷卻 ${cdOf(s)} 回合）` : ''), disabled: p.m.mp < skillMp(p.m, s) || hasSt(p, 'silence') && s.mp > 0 || cdLeft(s) > 0,
+      // 救援：要有倒下的隊友、這場還能用（一場一次；熟練度「再一次」＝兩次）
+      const fallen = B.party.filter(q => !q.alive && !q.dead), rvLeft = s => s.type !== 'revive' ? 1 : 1 + pm(p, 'rescue', 'rvTimes') - (p.rescues || 0);
+      const why = s => s.type === 'revive' && rvLeft(s) <= 0 ? '這場用過了' : s.type === 'revive' && !fallen.length ? '沒有倒下的人' : '';
+      menu('技能', sk.map(s => ({ label: s.name, sub: hasSt(p, 'silence') && s.mp > 0 ? '沉默' : cdLeft(s) ? `冷卻 ${cdLeft(s)}` : why(s) || `MP ${skillMp(p.m, s)}`, hint: s.desc + (cdOf(s) ? `（冷卻 ${cdOf(s)} 回合）` : ''), disabled: p.m.mp < skillMp(p.m, s) || hasSt(p, 'silence') && s.mp > 0 || cdLeft(s) > 0 || !!why(s),
         pick: () => s.target === 'enemy' ? pickEnemy(t => done({ actor: p, type: 'skill', skill: s, target: t }), skills)
           : s.target === 'ally' ? pickAlly(t => done({ actor: p, type: 'skill', skill: s, target: t }), skills)
+          : s.target === 'fallen' ? pickAlly(t => done({ actor: p, type: 'skill', skill: s, target: t }), skills, fallen)
           : done({ actor: p, type: 'skill', skill: s, target: s.target === 'self' ? p : null }) })), main);
     };
     const items = () => {
@@ -253,8 +258,8 @@ function pickEnemy(ok, back) {
   menu('目標', list.map(e => ({ label: e.name, sub: enemyHpText(e), focus: () => B.target = e,
     pick: () => { B.target = null; B.pickFrom = null; ok(e); } })), () => { B.target = null; B.pickFrom = null; back(); }, { cols: 1 });
 }
-function pickAlly(ok, back) {
-  const list = B.party;
+function pickAlly(ok, back, only) {
+  const list = only || B.party;
   if (list.length === 1) return ok(list[0]);
   msg('對誰使用？');
   menu('對象', list.map(p => ({ label: p.name, sub: `${p.hp}/${p.maxhp}`, focus: () => B.target = p,
@@ -371,6 +376,7 @@ function calcDamage(a, t, power, kind = 'phys', elem = null, matk = null, o = {}
   let dr = t.st.dr || 0;
   if (t.guard) dr += 0.5;
   if (t.tauntDr && hasSt(t, 'taunt')) dr += t.tauntDr;                 // 挑釁：減傷
+  if (hasSt(t, 'drUp')) dr += stPow(t, 'drUp');                         // 救援「護住」、神佑「穩住」
   if (t.tiredDr && t.restTurn === B.turn) dr += t.tiredDr;             // 斷鋼斬：硬撐
   if (lsOn(t)) dr += pm(t, 'lastStand', 'lsDr');                       // 背水一戰：咬牙
   dr = Math.min(0.75, dr);                       // 減傷上限 75%
@@ -379,8 +385,13 @@ function calcDamage(a, t, power, kind = 'phys', elem = null, matk = null, o = {}
   // 魔法師的被動：弱點專精（打到弱點）、趁虛而入（敵人有異常狀態，只有魔法）
   const wp = el > 1 && hasPassive(a, 'weakPoint'), ex = kind !== 'phys' && hasPassive(a, 'exploit') && afflicted(t, pm(a, 'exploit', 'exDebuff'));
   if (a.boostNow) power *= 1 + a.boostNow;
-  const crit = !blind && (o.forceCrit || Math.random() < a.st.crit + (o.crit || 0) + (lsA ? pm(a, 'lastStand', 'lsCrit') : 0) + (ex ? pm(a, 'exploit', 'exCrit') : 0));
-  let d = atk * power * 100 / (100 + def) * (1 - dr) * el * (crit ? a.st.critDmg + (o.critDmg || 0) : 1);
+  // 看破（看出破綻）：敵人物防被降低時，爆擊率 +15%（熟練度：必中要害＝這次行動第一下必定爆擊）
+  const ins = a.side === 'party' && hasPassive(a, 'insight') && hasSt(t, 'defDown');
+  const insFirst = ins && pm(a, 'insight', 'insFirst') && !a.insFirstUsed;
+  if (insFirst) a.insFirstUsed = true;
+  const crit = !blind && (o.forceCrit || insFirst || Math.random() < a.st.crit + (o.crit || 0) + (lsA ? pm(a, 'lastStand', 'lsCrit') : 0) + (ex ? pm(a, 'exploit', 'exCrit') : 0) + (ins ? 0.15 + pm(a, 'insight', 'insCrit') : 0) + (o.undeadCrit && t.def && t.def.undead ? 1 : 0));
+  let d = atk * power * 100 / (100 + def) * (1 - dr) * el * (crit ? a.st.critDmg + (o.critDmg || 0) + (ins ? pm(a, 'insight', 'insCd') : 0) : 1);
+  if (hasSt(a, 'dmgUp')) d *= 1 + stPow(a, 'dmgUp');                  // 振奮、鼓舞：下一次行動傷害 +
   if (o.exec && t.hp < t.maxhp * 0.3) d *= 1 + o.exec;                // 斬殺
   if (wp) d *= 1.2 + pm(a, 'weakPoint', 'wpPow');                      // 弱點專精
   if (ex) d *= 1.2 + pm(a, 'exploit', 'exPow');                        // 趁虛而入
@@ -395,7 +406,11 @@ function calcDamage(a, t, power, kind = 'phys', elem = null, matk = null, o = {}
   } else if (hasSt(t, 'mbarrier')) d *= 1 - stPow(t, 'mbarrier');
   if (t.def && t.def.boss && B.enemies.some(x => x.alive && x.def.shieldBoss)) d *= 0.3;   // 藍水晶在：守衛幾乎打不動
   if (t.def && t.def.hard && kind === 'phys' && !crit) d = 1;   // 很硬：只有爆擊、魔法打得動
-  return { dmg: Math.max(1, Math.round(d)), crit, el, wp, ex };
+  let dmg = Math.max(1, Math.round(d)), shieldHit = 0;
+  // 聖盾：先扣護盾，扣完才扣 HP
+  const sh = t.sts && t.sts.holyShield;
+  if (sh && sh.pow > 0) { shieldHit = Math.min(sh.pow, dmg); sh.pow -= shieldHit; dmg -= shieldHit; popup(t.x, t.y - (t.fh || 46) - 18, `護盾 −${shieldHit}`, '#ffe08a', 0.8); if (sh.pow <= 0) { delete t.sts.holyShield; if (sh.reflect) t.reflectTo = { who: a, matk: sh.reflect }; } }
+  return { dmg, crit, el, wp, ex, ins, shieldHit };
 }
 function tauntOf(p) { return p.st.taunt * (hasSt(p, 'taunt') ? stPow(p, 'taunt') : 1) * (p.guard ? 0.8 : 1); }
 // 敵人選目標：one＝照嘲諷加權　back＝打後排（不受嘲諷）　random＝隨機
@@ -443,7 +458,7 @@ function hitFx(a, t, r, style, col) {
   if (t.guard) popup(t.x, t.y - h - 8, '防禦', '#9fd0ff', 0.8);
 }
 // 魔法：在原地詠唱，發射魔法彈（落雷則從天上打下來），可以一次打很多個
-const ELEM_COLOR = { fire: ['#ff9a3a', '#ffe08a'], wind: ['#fff27a', '#ffffff'], water: ['#8fdcff', '#ffffff'], null: ['#7ab8ff', '#e0f0ff'] };
+const ELEM_COLOR = { light: ['#fff3b0', '#ffffff'], fire: ['#ff9a3a', '#ffe08a'], wind: ['#fff27a', '#ffffff'], water: ['#8fdcff', '#ffffff'], null: ['#7ab8ff', '#e0f0ff'] };
 async function cast(a, targets, power, elem, label, matk = null, o = {}) {
   msg(label ? `${a.name}的${label}！` : `${a.name}的魔力彈！`);
   const col = ELEM_COLOR[elem] || ELEM_COLOR.null;
@@ -473,6 +488,7 @@ async function cast(a, targets, power, elem, label, matk = null, o = {}) {
       if (o.burnCh && Math.random() < o.burnCh) applyStatus(t, { type: 'burn', pow: 0.05, turns: 2 }, `${a.name}的${label || '魔法'}`, (o.sid || '') + 'Burn');
       if (o.para && Math.random() < o.para) applyStatus(t, { type: 'paralyze', turns: 2 }, `${a.name}的${label || '魔法'}`, (o.sid || '') + 'Para');
       if (o.frost) applyStatus(t, { type: 'slow', pow: 0.3, turns: 2 }, `${a.name}的${label || '魔法'}`, (o.sid || '') + 'Frost');
+      if (o.weakCh && Math.random() < o.weakCh) applyStatus(t, { type: 'atkDown', pow: 0.15, turns: 2 }, `${a.name}的${label || '魔法'}（削弱）`, (o.sid || '') + 'Weak');
     }
     if (o.mpHit) gainMp(a, o.mpHit);
     afterPassives(a, t, r);
@@ -482,6 +498,7 @@ async function cast(a, targets, power, elem, label, matk = null, o = {}) {
   await wait(420);
   a.pose = 'idle'; a.glow = 0;
   for (const t of targets) if (t.hp <= 0 && t.alive) { t.lastFire = elem === 'fire'; await knockOut(t); } else if (t.alive) t.pose = 'idle';
+  for (const t of targets) await reflectCheck(t);
   await wait(150);
   return res;
 }
@@ -494,6 +511,15 @@ function gainMp(a, n) {
 const afflicted = (t, debuff) => Object.keys(t.sts || {}).some(k => STATUS[k].bad) || (debuff && (t.mods || []).some(m => STATUS[m.type].bad));
 // 打中之後：弱點專精、趁虛而入的附帶效果（熟練度）
 function afterPassives(a, t, r) {
+  if (r.ins) {
+    profGain(a, 'insight');
+    if (r.crit) {
+      const P = k => pm(a, 'insight', k);
+      if (P('insMp')) gainMp(a, P('insMp'));
+      if (P('insShred') && t.hp > 0) applyStatus(t, { type: 'defDown', pow: P('insShred'), turns: 2 }, `${a.name}的看破（破綻擴大）`, 'insShred');
+    }
+  }
+  if (r.crit && a.side === 'party' && hasPassive(a, 'insight') && pm(a, 'insight', 'insNext')) a.nextBoost = pm(a, 'insight', 'insNext');   // 看破「乘勝追擊」
   if (r.wp) {
     const P = k => pm(a, 'weakPoint', k); profGain(a, 'weakPoint');
     if (P('wpMp')) gainMp(a, P('wpMp'));
@@ -526,13 +552,10 @@ async function strike(a, t, power, kind, label, status = null, o = {}) {
   const style = a.side === 'party' ? 'slash' : ['hornwolf', 'bat', 'gargoyle'].includes(a.id) ? 'bite' : a.id === 'skeleton' ? 'slash' : 'blunt';
   // 飛行的怪：物理攻擊可能被閃開
   const miss = a.side === 'party' && kind === 'phys' && !o.sure && t.def && t.def.evade && Math.random() < t.def.evade;
-  // 看破：先決定這一下會不會被看破（卸力要在算傷害前知道）
-  const ins = !miss && a.side === 'enemy' && t.side === 'party' && t.alive && !B.countering && !hasSt(t, 'ironwall') && hasPassive(t, 'insight') && Math.random() < 0.15 + pm(t, 'insight', 'insChance');
-  if (ins && pm(t, 'insight', 'insHalf')) o = { ...o, half: 0.5 };
   let r = { dmg: 0 };
   if (miss) { sfx('swing'); popup(t.x, t.y - (t.fh || 40) - 6, '閃開了', '#c8d0e0', 0.9); tween(200, k => t.ox = -14 * Math.sin(Math.PI * k)); }
   else {
-    r = calcDamage(a, t, power, kind, null, null, o);
+    r = calcDamage(a, t, power, kind, o.elem || null, null, o);
     t.hp = Math.max(0, t.hp - r.dmg);
     lsHealCheck(t);
     hitFx(a, t, r, style);
@@ -560,17 +583,23 @@ async function strike(a, t, power, kind, label, status = null, o = {}) {
   await wait(200);
   if (t.hp <= 0) { t.lastFire = false; await knockOut(t); }
   else t.pose = t.guard ? 'guard' : 'idle';
-  // 反擊：鐵壁反擊（必定）、看破（15%）
+  await reflectCheck(t);
+  // 反擊：鐵壁反擊（必定）
   const wall = hasSt(t, 'ironwall');
-  if (!miss && a.side === 'enemy' && t.side === 'party' && t.alive && a.alive && !B.countering && (wall || ins)) {
-    B.countering = true; popup(t.x, t.y - 60, wall ? '反擊' : '看破', '#ffd75a', 0.9);
-    if (!wall) { profGain(t, 'insight'); const mpg = pm(t, 'insight', 'insMp'); if (mpg) { t.m.mp = Math.min(heroStats(t.m).mp, t.m.mp + mpg); renderParty(); } }
-    try {   // 鐵壁反擊 ×1.2、看破 ×0.8（熟練度會加）
-      if (wall) await strike(t, a, 1.2 * (1 + pm(t, 'ironWall', 'counter')), 'phys', null, null, { stun: pm(t, 'ironWall', 'counterStun') });
-      else await strike(t, a, 0.8 + pm(t, 'insight', 'insPow'), 'phys', null, null, { forceCrit: !!pm(t, 'insight', 'insCrit') });
-    } finally { B.countering = false; }
-    if (!wall && pm(t, 'insight', 'insNext')) t.nextBoost = pm(t, 'insight', 'insNext');
+  if (!miss && a.side === 'enemy' && t.side === 'party' && t.alive && a.alive && !B.countering && wall) {
+    B.countering = true; popup(t.x, t.y - 60, '反擊', '#ffd75a', 0.9);
+    try { await strike(t, a, 1.2 * (1 + pm(t, 'ironWall', 'counter')), 'phys', null, null, { stun: pm(t, 'ironWall', 'counterStun') }); }   // 鐵壁反擊 ×1.2（熟練度會加）
+    finally { B.countering = false; }
   }
+}
+// 聖盾「反彈」：護盾被打破時，對攻擊者造成魔攻 ×1.0 的聖傷害
+async function reflectCheck(t) {
+  const rf = t.reflectTo; if (!rf) return; t.reflectTo = null;
+  const e = rf.who; if (!e || !e.alive || e.side !== 'enemy') return;
+  const el = (e.st.elem && e.st.elem.light) || 1, d = Math.max(1, Math.round(rf.matk * 100 / (100 + eff(e).mdef) * el));
+  e.hp = Math.max(0, e.hp - d); e.flash = 1; sfx('zap'); popup(e.x, e.y - (e.fh || 40) - 6, String(d), '#ffe08a', 1);
+  msg(`聖盾碎裂的光反彈到${e.name}身上！`); renderParty(); await wait(450);
+  if (e.hp <= 0) await knockOut(e);
 }
 async function knockOut(t) {
   // 劇毒之霧「擴散」：倒下時毒傳給一隻還沒中毒的
@@ -614,7 +643,7 @@ async function doAction(a) {
   // 冷卻：cd 1＝下一次輪到自己不能用，再下一次就可以（記「第幾回合起可以再用」）
   if (a.type === 'skill' && p.m && skillCd(p.m, a.skill)) { p.cdAt = p.cdAt || {}; p.cdAt[a.skill.id] = B.turn + skillCd(p.m, a.skill) + 1; }
   // 弱點專精「乘勝追擊」：上一招打到弱點，這一招威力 +；「連鎖」一次行動只算一次
-  if (p.side === 'party') { p.boostNow = p.boostNext || 0; p.boostNext = 0; p.chainUsed = false; }
+  if (p.side === 'party') { p.boostNow = p.boostNext || 0; p.boostNext = 0; p.chainUsed = false; p.insFirstUsed = false; }
   // 隕石「餘震」：上一次的隕石，這次輪到時自動再打一次全體
   if (p.aftershock) { const q = p.aftershock; p.aftershock = null; const ts = B.enemies.filter(targetable); if (ts.length) await cast(p, ts, q.power, q.elem, '餘震'); if (enemiesGone()) return; }
   // 混亂：可能打到隨機的人（包括自己人）
@@ -624,19 +653,71 @@ async function doAction(a) {
   }
   if (a.type === 'attack') profGain(p, p.m ? atkProf(p.m) : 'attack'); else if (a.type === 'skill') profGain(p, a.skill.id);
   if (a.type === 'guard') { p.pose = 'guard'; sfx('guard'); p.flash = 0.5; msg(`${p.name}擺出防禦姿勢。`); await wait(550); return; }
-  // 回復魔法
+  // 回復魔法（治療、祝福；熟練度：治療量、大成功、驅毒、振奮、魔防加護、鼓舞；被動：神佑）
   if (a.type === 'skill' && a.skill.type === 'heal') {
     p.m.mp -= skillMp(p.m, a.skill); renderParty();
-    const targets = a.skill.target === 'allAlly' ? B.party.filter(q => q.alive) : [a.target.alive ? a.target : p];
+    const sid = a.skill.id, P = k => pm(p, sid, k), all = a.skill.target === 'allAlly';
+    const targets = all ? B.party.filter(q => q.alive) : [a.target && a.target.alive ? a.target : p];
     msg(`${p.name}的${a.skill.name}！`);
     p.pose = 'attack'; p.af = 0; p.glow = 1; sfx('charge'); await wait(380); p.af = 1; await wait(200);
     sfx('heal');
+    const big = P('hcrit') && Math.random() < P('hcrit');
+    if (big) popup(p.x, p.y - 70, '大成功', '#ffe08a', 0.9);
     for (const t of targets) {
-      const amt = Math.round((p.st.matk * a.skill.power + 10) * p.st.affMul), before = t.hp;
-      t.hp = Math.min(t.maxhp, t.hp + amt);
+      let amt = (p.st.matk * a.skill.power + 10) * p.st.affMul * (1 + P('pow')) * (big ? 1.5 : 1);
+      // 神佑：治療 HP 低於 30% 的隊友 +30%
+      const bs = hasPassive(p, 'blessing') && t.hp < t.maxhp * (0.3 + pm(p, 'blessing', 'bsTh'));
+      if (bs) {
+        const Q = k => pm(p, 'blessing', k); profGain(p, 'blessing');
+        amt *= 1.3 + Q('bsPow');
+        if (Q('bsMiracle') && !p.miracleUsed) { p.miracleUsed = true; amt *= 2; popup(t.x, t.y - 72, '奇蹟', '#ffe08a', 0.9); }
+        if (Q('bsDr')) applyStatus(t, { type: 'drUp', pow: Q('bsDr'), turns: 1 }, `${p.name}的神佑`, 'bsDr');
+        if (Q('bsWard')) applyStatus(t, { type: 'ward', pow: 1, turns: 1 }, `${p.name}的神佑`, 'bsWard');
+        if (Q('bsMp')) gainMp(p, Q('bsMp'));
+      }
+      const before = t.hp; t.hp = Math.min(t.maxhp, t.hp + Math.round(amt));
       popup(t.x, t.y - 50, '+' + (t.hp - before), '#7fe07a');
       for (let i = 0; i < 12; i++) B.parts.push({ x: t.x + (Math.random() - 0.5) * 24, y: t.y - Math.random() * 40, vx: 0, vy: -20 - Math.random() * 30, t: 0, life: 0.7, c: ['#fff6a0', '#fff'][i % 2], s: 1, g: -10 });
+      if (P('cleansePsn') && hasSt(t, 'poison')) { clearStatus(t, 'poison'); popup(t.x, t.y - 66, '毒解掉了', '#c08aff', 0.8); }
+      if (P('cheer')) applyStatus(t, { type: 'dmgUp', pow: P('cheer'), turns: 2 }, `${p.name}的${a.skill.name}`, sid + 'Cheer');
+      if (P('mdefUp')) applyStatus(t, { type: 'mdefUp', pow: P('mdefUp'), turns: 2 }, `${p.name}的${a.skill.name}`, sid + 'Mdef');
     }
+    renderParty(); await wait(700); p.pose = 'idle'; p.glow = 0; return;
+  }
+  // 救援：倒下（還沒真正死亡）的隊友站起來（傷痕不清；一場一次）
+  if (a.type === 'skill' && a.skill.type === 'revive') {
+    const P = k => pm(p, 'rescue', k);
+    let t = a.target; if (!t || t.alive || t.dead) t = B.party.find(q => !q.alive && !q.dead);
+    p.m.mp -= skillMp(p.m, a.skill); renderParty();
+    msg(`${p.name}的${a.skill.name}！`);
+    p.pose = 'attack'; p.af = 0; p.glow = 1; sfx('charge'); await wait(500); p.af = 1;
+    if (!t) { msg('沒有倒下的隊友……'); await wait(500); p.pose = 'idle'; p.glow = 0; return; }
+    p.rescues = (p.rescues || 0) + 1;
+    sfx('heal'); B.flashScreen = 0.3;
+    t.alive = true; t.hp = Math.max(1, Math.round(t.maxhp * (0.2 + P('rvHp')))); t.pose = 'idle'; t.flash = 1; t.sts = {}; t.mods = [];
+    for (let i = 0; i < 20; i++) B.parts.push({ x: t.x + (Math.random() - 0.5) * 30, y: t.y - Math.random() * 50, vx: 0, vy: -30 - Math.random() * 40, t: 0, life: 0.9, c: ['#fff6a0', '#fff', '#ffe08a'][i % 3], s: 1, g: -10 });
+    popup(t.x, t.y - 50, '+' + t.hp, '#7fe07a');
+    msg(`${t.name}站起來了！`);
+    if (P('rvDr')) applyStatus(t, { type: 'drUp', pow: P('rvDr'), turns: 1 }, `${p.name}的救援`, 'rvDr');
+    if (P('rvMp') && t.m) gainMp(t, Math.round(heroStats(t.m).mp * P('rvMp')));
+    renderParty(); await wait(800); p.pose = 'idle'; p.glow = 0;
+    // 熟練度「馬上起身」：救起來的人馬上行動一次
+    if (P('rvAct')) { const o = await chooseCommand(t); menu(null); if (o && o !== 'back' && o.type !== 'escape') { await doAction(o); if (t.alive) await endTurn(t); } }
+    return;
+  }
+  // 聖盾：一個隊友的護盾（吸收魔攻 ×2.5 的傷害），同時解除異常狀態
+  if (a.type === 'skill' && a.skill.type === 'shield') {
+    const P = k => pm(p, 'holyShield', k);
+    let t = a.target; if (!t || !t.alive) t = p;
+    p.m.mp -= skillMp(p.m, a.skill); renderParty();
+    msg(`${p.name}的${a.skill.name}！`);
+    p.pose = 'attack'; p.af = 0; p.glow = 1; sfx('charge'); await wait(380); p.af = 1; sfx('buff');
+    const hp = Math.round(p.st.matk * a.skill.power * p.st.affMul * (1 + P('pow'))), turns = 3 + P('turns'), reflect = P('reflect') ? Math.round(p.st.matk * p.st.affMul) : 0;
+    const give = (u, v) => { applyStatus(u, { type: 'holyShield', pow: v, turns }, `${p.name}的聖盾`, 'holyShield'); if (u.sts.holyShield) u.sts.holyShield.reflect = reflect; u.flash = 1; };
+    for (const k of Object.keys(t.sts || {})) if (STATUS[k] && STATUS[k].bad) clearStatus(t, k);
+    t.mods = (t.mods || []).filter(m => !STATUS[m.type].bad);
+    give(t, hp);
+    if (P('twin') && t !== p) give(p, Math.round(hp * P('twin')));
     renderParty(); await wait(700); p.pose = 'idle'; p.glow = 0; return;
   }
   // 偷竊
@@ -675,7 +756,7 @@ async function doAction(a) {
     const elem = a.type === 'skill' ? a.skill.elem : null, label = a.type === 'skill' ? a.skill.name : null;
     let power = (a.type === 'skill' ? a.skill.power : 1) * (1 + P('pow'));
     if (all && P('focus') && targets.length === 1) power *= 1 + P('focus');   // 落雷「集中」
-    const o = { crit: P('crit'), pierce: P('pierce'), critDmg: P('critDmg'), burnCh: P('burnCh'), para: P('para'), frost: P('frost'), mpHit: P('mpHit'), sid };
+    const o = { crit: P('crit'), pierce: P('pierce'), critDmg: P('critDmg'), burnCh: P('burnCh'), para: P('para'), frost: P('frost'), mpHit: P('mpHit'), weakCh: P('weakCh'), undeadCrit: P('undeadCrit'), exec: P('exec'), sid };
     const res = await cast(p, targets, power, elem, label, null, o);
     const kills = res.filter(h => h.killed);
     if (P('killMp') && kills.length) gainMp(p, P('killMp') * kills.length);                          // 普攻「回收」
@@ -712,7 +793,7 @@ async function doAction(a) {
     if (a.type === 'skill') { p.m.mp -= skillMp(p.m, a.skill); renderParty(); }
     // 熟練度：威力、爆擊、無視防禦……
     const sid = a.type === 'skill' ? a.skill.id : atkProf(p.m), P = k => pm(p, sid, k);
-    const o = { crit: P('crit'), critDmg: P('critDmg'), pierce: P('pierce'), sure: P('sure'), exec: P('exec'), drain: P('drain'), stun: P('stun'), armor: P('armor'), mpHit: P('mpHit') };
+    const o = { crit: P('crit'), critDmg: P('critDmg'), pierce: P('pierce'), sure: P('sure'), exec: P('exec'), drain: P('drain'), stun: P('stun'), armor: P('armor'), mpHit: P('mpHit'), elem: P('holy') ? 'light' : null };
     const power = (a.type === 'skill' ? a.skill.power : 1) * (1 + P('pow'));
     const hits = a.type === 'skill' && a.skill.hits || 1, shred = a.type === 'skill' && a.skill.shred ? a.skill.shred + P('shred') : 0;
     let killed = false;

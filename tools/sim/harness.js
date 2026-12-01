@@ -13,6 +13,8 @@
   // ---------- 點技能盤 ----------
   // tree：'rr'＝三條輪流點；[]＝只有中心；['w','p','c']＝照順序一條一條點滿；{nodes:[...]}＝直接指定格子
   const SLOT_PREF = { allen: ['steelBreak', 'galeCombo', 'ironWall', 'slash', 'provoke'], lia: ['iceLance', 'meteor', 'poisonMist', 'thunder', 'fireball'] };
+  // 布羅：治療一定帶，其他照先點的路
+  const BRO_PREF = { h: ['cure', 'blessAll', 'rescue', 'holyLight', 'divinePunish', 'holyShield'], j: ['cure', 'divinePunish', 'holyLight', 'blessAll', 'rescue', 'holyShield'], g: ['cure', 'holyShield', 'blessAll', 'holyLight', 'rescue', 'divinePunish'] };
   function buildHero(h) {
     const m = newHero(h.id, h.lv); const tr = treeOf(m);
     m.tree = []; m.slots = null; m.slotOff = [];
@@ -31,7 +33,9 @@
     // 技能欄：有指定就用指定的，不然照偏好自動排
     if (tr) {
       const sk = learnedSkills(m), pas = learnedPassives(m);
-      const act = h.slots?.active || (SLOT_PREF[h.id] || sk).filter(id => sk.includes(id)).slice(0, SLOT_MAX.active);
+      const first = Array.isArray(h.tree) && h.tree.length ? h.tree[0] : null;
+      const pref = h.id === 'bro' ? BRO_PREF[first] || ['cure', 'blessAll', 'holyLight', 'rescue', 'divinePunish', 'holyShield'] : SLOT_PREF[h.id] || sk;
+      const act = h.slots?.active || pref.filter(id => sk.includes(id)).slice(0, SLOT_MAX.active);
       let pv = h.slots?.passive;
       if (!pv) {
         if (h.id === 'lia') { const first = Array.isArray(h.tree) && h.tree.length ? h.tree[0] : 'p'; const want = first === 'c' ? 'exploit' : 'weakPoint'; pv = pas.includes(want) ? [want] : pas.slice(0, 1); }
@@ -71,8 +75,16 @@
       return go('attack', { target: low });
     }
     if (m.id === 'bro') {
-      const hurt = B.party.filter(q => q.alive && q.hp < q.maxhp * 0.5).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0];
-      if (hurt && m.mp >= 4) return skill('cure', hurt);
+      const alive = B.party.filter(q => q.alive), fallen = B.party.filter(q => !q.alive && !q.dead);
+      const rvOk = 1 + pm(p, 'rescue', 'rvTimes') - (p.rescues || 0) > 0;
+      if (has('rescue') && fallen.length && rvOk) return skill('rescue', fallen[0]);
+      const hurt = alive.filter(q => q.hp < q.maxhp * 0.5).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp);
+      if (has('blessAll') && alive.filter(q => q.hp < q.maxhp * 0.6).length >= 2) return skill('blessAll', null);
+      if (hurt.length && has('cure')) return skill('cure', hurt[0]);
+      if (has('holyShield') && es.length >= 2) { const tank = alive.filter(q => !hasSt(q, 'holyShield')).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0]; if (tank) return skill('holyShield', tank); }
+      const undead = es.find(e => e.def.undead || (e.st.elem || {}).light > 1);
+      if (has('divinePunish') && (undead || top.hp > eff(p).matk * 2)) return skill('divinePunish', undead || top);
+      if (has('holyLight')) return skill('holyLight', undead || top);
     }
     if (m.id === 'lia') {
       const weakTo = el => es.find(e => (e.st.elem || {})[el] > 1);
@@ -95,7 +107,12 @@
       r.uses[k] = (r.uses[k] || 0) + 1;
       if (a.type === 'skill') r.mp[k] = (r.mp[k] || 0) + skillMp(a.actor.m, a.skill);
     }
-    try { return await doAction0(a); } finally { ACT = prev; }
+    const healer = CTX && a.actor.side === 'party' && a.type === 'skill' && (a.skill.type === 'heal' || a.skill.type === 'revive');
+    const hp0 = healer ? B.party.reduce((x, q) => x + Math.max(0, q.hp), 0) : 0;
+    try { return await doAction0(a); } finally {
+      ACT = prev;
+      if (healer && CTX) { const k = a.actor.m.id + '|' + a.skill.id, d = B.party.reduce((x, q) => x + Math.max(0, q.hp), 0) - hp0; CTX.rec.heal[k] = (CTX.rec.heal[k] || 0) + Math.max(0, d); }
+    }
   };
   const keyOf = att => {
     if (!ACT || ACT.actor !== att) return att.m.id + '|反擊／其他';
@@ -107,6 +124,7 @@
     const x = calc0(a, ...rest);
     if (CTX) {
       if (a.side === 'party' && a.m) addDmg(keyOf(a), x.dmg);
+      if (x.shieldHit) CTX.rec.absorb = (CTX.rec.absorb || 0) + x.shieldHit;
       CTX.trace.push(x.dmg);
     }
     return x;
@@ -175,7 +193,7 @@
     const heroes = sc.party.map(h => ({ ...(typeof h === 'string' ? { id: h } : h) })).map(h => ({ lv: sc.lv, ...h, ...((row.heroes || {})[h.id] || {}) }));
     S.party = heroes.map(buildHero);
     const rngForm = SIM.makeRng(mix(t.seed, t.sec, t.k, 1)), rngBattle = SIM.makeRng(mix(t.seed, t.sec, t.k, 2));
-    CTX = { rec: { dmg: {}, uses: {}, mp: {}, ko: 0 }, trace: [], turnCap: sc.dummy ? (sc.turns || 10) : 60, capped: false, dummy: null };
+    CTX = { rec: { dmg: {}, uses: {}, mp: {}, heal: {}, absorb: 0, ko: 0 }, trace: [], turnCap: sc.dummy ? (sc.turns || 10) : 60, capped: false, dummy: null };
     const out = { fights: [], ok: true };
     if (sc.dummy) {
       CTX.dummy = { hero: row.hero || heroes[0].id, skill: row.skill };

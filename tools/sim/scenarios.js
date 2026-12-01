@@ -62,6 +62,31 @@ SC['莉雅木樁'] = {
   })),
 };
 
+SC['神官點法'] = {
+  desc: '比較布羅（神官）的點法；艾倫、莉雅固定平均點',
+  focus: 'bro',
+  sections: [
+    RUIN_SECTIONS[2], RUIN_SECTIONS[4],
+    { name: 'Lv10 艾倫＋布羅・遺跡深處（怪 Lv7～9）', lv: 10, map: 'ruin3', party: ['allen', 'bro'] },
+  ],
+  rows: [
+    { name: '只有中心', heroes: { bro: { tree: [] } } },
+    { name: '治癒→審判', heroes: { bro: { tree: ['h', 'j', 'g'] } } },
+    { name: '審判→治癒', heroes: { bro: { tree: ['j', 'h', 'g'] } } },
+    { name: '守護→治癒', heroes: { bro: { tree: ['g', 'h', 'j'] } } },
+    { name: '平均點', heroes: { bro: { tree: 'rr' } } },
+  ],
+};
+
+SC['布羅木樁'] = {
+  desc: '布羅 Lv10 技能盤全點、熟練度沒練，攻擊招式單獨對木樁打 10 回合（木樁像 Lv8 骷髏兵：怕聖屬性）',
+  focus: 'bro',
+  sections: [{ name: '單體木樁（像 Lv8 骷髏兵）', lv: 10, party: ['bro'], dummy: { like: 'skeleton', n: 1, lv: 8 }, turns: 10 }],
+  rows: ['attack', 'holyLight', 'divinePunish'].map(id => ({
+    name: id, hero: 'bro', skill: id, heroes: { bro: { tree: { nodes: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'h7', 'h8', 'h9', 'j1', 'j2', 'j3', 'j4', 'j5', 'j6', 'j7', 'j8', 'j9', 'g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8', 'g9', 'core'] }, slots: { active: id === 'attack' ? [] : [id], passive: [] } } },
+  })),
+};
+
 // 驗證：加速版和照真實時間跑的慢速版，結果要完全一致（不同隊伍 × 不同怪物，約 10 種）
 SC['驗證'] = {
   desc: '加速版 vs 慢速版的對照組合',

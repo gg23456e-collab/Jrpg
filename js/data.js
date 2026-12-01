@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.16.1';
-const VERSION_NOTE = '電腦全螢幕不會再突然放大（視窗和全螢幕同一個倍率）';
+const VERSION = 'v0.17.0';
+const VERSION_NOTE = '布羅（神官）的技能盤：治癒／審判／守護三條路、救援、聖光、神罰、聖盾、神佑';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -411,7 +411,7 @@ const HEROES = {
     name: '布羅', sheet: 'bro_b', walk: 'bro', job: '神官', race: '矮人', aff: 38, joinLv: 2,
     base: { hp: 85, mp: 24, atk: 11, matk: 12, def: 11, mdef: 12, spd: 7 },
     grow: { hp: 10, mp: 3, atk: 1.4, matk: 1.8, def: 1.6, mdef: 1.6, spd: 0.6 },
-    skills: ['cure', 'blessAll'], taunt: 100,
+    skills: ['cure', 'blessAll'], tree: 'priest', taunt: 100,
   },
   fei: {
     name: '菲', sheet: 'fei_b', walk: 'fei', job: '盜賊', race: '貓族', aff: 35, joinLv: 2, crit: 0.2,
@@ -440,7 +440,7 @@ const SKILLS = {
   provoke: { name: '挑釁', mp: 2, type: 'taunt', target: 'self', desc: '三回合內嘲諷值 ×3，敵人更容易打你' },
   fireball: { name: '火焰彈', mp: 4, type: 'magic', elem: 'fire', power: 1.5, target: 'enemy', desc: '火屬性魔法，魔攻 ×1.5（史萊姆怕火）' },
   thunder: { name: '落雷', mp: 8, type: 'magic', elem: 'wind', power: 0.95, target: 'all', desc: '打全部敵人的雷魔法，魔攻 ×0.95' },
-  cure: { name: '治癒', mp: 4, type: 'heal', power: 2.2, target: 'ally', desc: '回復一個隊友的 HP（魔攻 ×2.2 + 10）' },
+  cure: { name: '治療', mp: 4, type: 'heal', power: 2.2, target: 'ally', desc: '回復一個隊友的 HP（魔攻 ×2.2 + 10）' },
   blessAll: { name: '祝福', mp: 9, type: 'heal', power: 1.3, target: 'allAlly', desc: '回復全體隊友的 HP（魔攻 ×1.3 + 10）' },
   double: { name: '二連擊', mp: 4, type: 'phys', power: 0.85, hits: 2, target: 'enemy', desc: '快速砍兩刀，每刀物攻 ×0.85' },
   steal: { name: '偷竊', mp: 0, type: 'steal', target: 'enemy', desc: '從敵人身上偷東西（每隻只能偷一次）' },
@@ -452,6 +452,11 @@ const SKILLS = {
   iceLance: { name: '冰槍', mp: 9, cd: 2, type: 'magic', elem: 'water', power: 3.0, target: 'enemy', desc: '水屬性的冰槍，魔攻 ×3.0' },
   meteor: { name: '隕石', mp: 16, cd: 3, type: 'magic', elem: 'fire', power: 1.2, target: 'all', desc: '打全部敵人的火屬性大魔法，魔攻 ×1.2' },
   poisonMist: { name: '劇毒之霧', mp: 8, cd: 2, type: 'mist', target: 'all', desc: '全部敵人 70% 機率中毒（每回合 −6% HP，3 回合）' },
+  // 神官（布羅）
+  rescue: { name: '救援', mp: 20, type: 'revive', target: 'fallen', desc: '讓一個倒下的隊友站起來，回復 20% HP（傷痕不會清掉；一場一次）' },
+  holyLight: { name: '聖光', mp: 5, type: 'magic', elem: 'light', power: 1.6, target: 'enemy', desc: '聖屬性魔法，魔攻 ×1.6（不死系怕聖屬性）' },
+  divinePunish: { name: '神罰', mp: 10, cd: 2, type: 'magic', elem: 'light', power: 2.6, target: 'enemy', desc: '從天而降的聖光之槍，聖屬性、魔攻 ×2.6' },
+  holyShield: { name: '聖盾', mp: 10, cd: 2, type: 'shield', power: 2.5, target: 'ally', desc: '給一個隊友護盾（吸收魔攻 ×2.5 的傷害，3 回合），同時解除他身上的異常狀態' },
   smash: { name: '重錘', mp: 4, type: 'phys', power: 2.0, target: 'enemy', desc: '用鍛造錘全力一擊，物攻 ×2.0' },
 };
 

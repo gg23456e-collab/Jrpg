@@ -30,6 +30,11 @@ const STATUS = {
   stone: { name: '石化', icon: 9, pow: 0.8, turns: 2, col: '#c8c8d0', text: s => `受到的物理傷害 −${pc(s.pow)}，這回合不攻擊` },
   ironwall: { name: '鐵壁', icon: 9, pow: 1, turns: 2, col: '#ffd75a', text: () => '物防 ×2，被打就反擊' },
   stun: { name: '暈眩', icon: 1, bad: true, ctrl: true, pow: 1, turns: 1, col: '#ffd75a', text: () => '下一次行動不能動' },
+  mdefUp: { mod: 'mdef', name: '魔防提升', icon: 11, pow: 0.1, turns: 2, col: '#b8a0ff', text: s => `魔防 +${pc(s.pow)}` },
+  dmgUp: { name: '振奮', icon: 8, pow: 0.1, turns: 2, col: '#ffb86a', text: s => `下一次行動的傷害 +${pc(s.pow)}` },
+  drUp: { name: '守護', icon: 9, pow: 0.15, turns: 1, col: '#9fd0ff', text: s => `受到的傷害 −${pc(s.pow)}` },
+  holyShield: { name: '聖盾', icon: 9, pow: 30, turns: 3, col: '#ffe08a', text: s => `護盾：還能吸收 ${s.pow} 傷害` },
+  ward: { name: '庇護', icon: 15, pow: 1, turns: 1, col: '#fff3b0', text: () => '不會中異常狀態' },
   regen: { name: '再生', icon: 15, pow: 0.06, turns: 3, col: '#7fe07a', text: s => `每回合回復 ${pc(s.pow)} HP` },
 };
 const CTRL_COOL = 2;   // 控制類結束後，那個人再輪到 2 次之前，不會再中同一種
@@ -38,6 +43,7 @@ const MOD_CAP = 0.5;   // 數值增減的上限：增益加總最多 +50%、減�
 // 套用狀態：成功回傳 true。key＝哪一招（同一招重複放＝刷新；不同招的數值增減可以相加）
 function applyStatus(u, spec, src, key) {
   const d = STATUS[spec.type]; if (!d || !u.alive) return false;
+  if (d.bad && u.sts && u.sts.ward) { popup(u.x, u.y - (u.fh || 46) - 6, '庇護', '#fff3b0', 0.8); return false; }   // 神佑「庇護」
   if (d.bad && u.tauntImmune && hasSt(u, 'taunt')) { popup(u.x, u.y - (u.fh || 46) - 6, '免疫', '#f2efe4', 0.8); return false; }   // 挑釁：免疫
   u.sts = u.sts || {}; u.cool = u.cool || {}; u.mods = u.mods || [];
   const pow = spec.pow ?? d.pow, turns = spec.turns ?? d.turns, at = B.turn || 0;
@@ -83,6 +89,7 @@ function eff(u) {
   if (hasSt(u, 'ironwall') && u.wallMdef) st.mdef *= 1 + u.wallMdef;
   st.spd *= modMul(u, 'spd');
   st.matk *= modMul(u, 'matk');
+  st.mdef *= modMul(u, 'mdef');
   if (u.def && u.def.pack && B.enemies) st.atk *= 1 + 0.1 * (B.enemies.filter(e => e.alive && e.def.pack).length - 1);
   if (u.prefix) st.atk *= PREFIXES[u.prefix].atk || 1;
   return st;

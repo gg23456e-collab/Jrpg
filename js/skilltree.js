@@ -10,7 +10,8 @@ const treeStatText = (k, v) => k === 'crit' || k === 'critDmg' ? `${TSTAT_NAME[k
 
 const PASSIVES = {
   lastStand: { name: '背水一戰', desc: 'HP 低於 30% 時，物攻 +30%' },
-  insight: { name: '看破', desc: '被攻擊時，有 15% 機率自動反擊（物攻 ×0.8）' },
+  insight: { name: '看破', desc: '看出破綻：敵人物防被降低時，打牠的爆擊率 +15%' },
+  blessing: { name: '神佑', desc: '治療 HP 低於 30% 的隊友時，效果 +30%' },
   weakPoint: { name: '弱點專精', desc: '打到弱點時，傷害再 +20%' },
   exploit: { name: '趁虛而入', desc: '敵人身上有異常狀態時，魔法打牠傷害 +20%' },
 };
@@ -54,7 +55,7 @@ const TREES = {
 };
 // 魔法師：破壞（單體、弱點）往上／殲滅（全體）左下／控制（異常狀態）右下
 TREES.mage = {
-  name: '魔法師', emblem: 'e1', center: ['attack', 'fire0', 'core'],
+  name: '魔法師', emblem: 'e2', center: ['attack', 'fire0', 'core'],
   nodes: [
     { id: 'attack', type: 'start', path: 'core', i: 0, name: '普攻', free: true, icon: 'staffAttack', prof: 'staffAttack' },
     { id: 'fire0', type: 'start', path: 'core', i: 0, skill: 'fireball', free: true },
@@ -79,6 +80,34 @@ TREES.mage = {
     c: { img: 'sk-snake', rect: [100, -50, 215, 218], label: [250, 205],
       pts: [[0.05, 0.93], [0.28, 0.87], [0.52, 0.84], [0.68, 0.68], [0.55, 0.5], [0.33, 0.4], [0.27, 0.24], [0.5, 0.13], [0.84, 0.08]], tx: { 4: 'r', 9: 'b' } },
   },
+};
+// 神官：治癒（補血、救援）往上／審判（聖屬性攻擊）左下／守護（護盾、保住快倒的隊友）右下
+TREES.priest = {
+  name: '神官', emblem: 'e3', center: ['attack', 'cure0', 'core'],
+  nodes: [
+    { id: 'attack', type: 'start', path: 'core', i: 0, name: '普攻', free: true, icon: 'maceAttack', prof: 'maceAttack' },
+    { id: 'cure0', type: 'start', path: 'core', i: 0, skill: 'cure', free: true },
+    { id: 'core', type: 'stat', path: 'core', i: 0, prev: 'root', stat: { mp: 4 } },
+    ...treePath('h', [{ type: 'stat', stat: { matk: 1 } }, { type: 'stat', stat: { mp: 4 } }, { type: 'stat', stat: { matk: 1 } },
+      { type: 'skill', skill: 'blessAll' }, { type: 'stat', stat: { mp: 4 } }, { type: 'stat', stat: { matk: 1 } },
+      { type: 'mid', stat: { mp: 12 } }, { type: 'stat', stat: { matk: 1 } }, { type: 'big', skill: 'rescue' }]),
+    ...treePath('j', [{ type: 'stat', stat: { matk: 1 } }, { type: 'stat', stat: { crit: 0.01 } }, { type: 'stat', stat: { matk: 1 } },
+      { type: 'skill', skill: 'holyLight' }, { type: 'stat', stat: { matk: 1 } }, { type: 'stat', stat: { crit: 0.01 } },
+      { type: 'mid', stat: { matk: 3 } }, { type: 'stat', stat: { matk: 1 } }, { type: 'big', skill: 'divinePunish' }]),
+    ...treePath('g', [{ type: 'stat', stat: { mdef: 1 } }, { type: 'stat', stat: { def: 1 } }, { type: 'stat', stat: { hp: 5 } },
+      { type: 'passive', passive: 'blessing' }, { type: 'stat', stat: { mdef: 1 } }, { type: 'stat', stat: { def: 1 } },
+      { type: 'mid', stat: { dr: 0.05 } }, { type: 'stat', stat: { hp: 5 } }, { type: 'big', skill: 'holyShield' }]),
+  ],
+  // 星座：聖杯（救援在杯口）／天秤（神罰在頂端的環）／城塔（聖盾在塔頂的旗子）
+  shapes: {
+    h: { img: 'sk-chalice', rect: [-80, -250, 160, 201], label: [-118, -150],
+      pts: [[0.5, 0.95], [0.5, 0.8], [0.5, 0.62], [0.5, 0.46], [0.22, 0.34], [0.05, 0.1], [0.5, 0.24], [0.95, 0.1], [0.5, 0.02]], tx: { 4: 'r', 9: 'r' } },
+    j: { img: 'sk-scales', rect: [-312, 44, 216, 178], label: [-60, 212],
+      pts: [[0.5, 0.95], [0.5, 0.76], [0.5, 0.5], [0.5, 0.22], [0.17, 0.22], [0.18, 0.66], [0.82, 0.66], [0.83, 0.22], [0.5, 0.05]], tx: { 4: 'b', 9: 'r' } },
+    g: { img: 'sk-tower', rect: [150, 14, 110, 222], label: [300, 236],
+      pts: [[0.48, 0.9], [0.1, 0.8], [0.2, 0.45], [0.49, 0.53], [0.8, 0.45], [0.9, 0.22], [0.1, 0.22], [0.68, 0.2], [0.85, 0.06]], tx: { 4: 'b', 9: 'r' } },
+  },
+  dirs: { h: { ang: -90, name: '治癒', desc: '魔攻、MP，補得多也補得久；大技：救援（讓倒下的隊友站起來）' }, j: { ang: 150, name: '審判', desc: '魔攻、爆擊，聖屬性攻擊、不死系特別痛；大技：神罰' }, g: { ang: 30, name: '守護', desc: '魔防、物防、HP，保住快倒的隊友；大技：聖盾' } },
 };
 // 普攻的熟練度：每個職業的普攻不一樣（魔法師＝法杖）
 const atkProf = m => { const tr = treeOf(m), n = tr && nodeOf(tr, 'attack'); return (n && n.prof) || 'attack'; };

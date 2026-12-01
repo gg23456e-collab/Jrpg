@@ -138,7 +138,7 @@ Object.assign(ENEMIES, {
   skeleton: {
     name: '骷髏兵', img: 'skeleton', fw: 64, fh: 48, frames5: true,
     hp: 48, atk: 13, matk: 2, def: 10, mdef: 3, spd: 8, exp: 20, gold: 10,
-    elem: { fire: 1.5 }, resist: { poison: 1, paralyze: 1 }, undead: true, revive: 0.3,
+    elem: { fire: 1.5, light: 1.5 }, resist: { poison: 1, paralyze: 1 }, undead: true, revive: 0.3,
     moves: [
       { w: 60, name: null, power: 1 },
       { w: 25, name: '舉盾', special: 'shield', desc: '舉起盾牌，下一次受到的物理傷害減半' },

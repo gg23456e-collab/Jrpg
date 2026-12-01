@@ -120,10 +120,10 @@ function cellOf(sc, res, s, r, n) {
     ko: gs.map(g => g.rec.ko / Math.max(1, g.fights.length)),
   };
   // 招式：每場用幾次、占 focus 傷害多少
-  const uses = {}, dmg = {}; let fights = 0, myDmg = 0;
-  for (const g of gs) { fights += g.fights.length; for (const [k, v] of Object.entries(g.rec.uses)) if (k.startsWith(focus + '|')) uses[k] = (uses[k] || 0) + v; for (const [k, v] of Object.entries(g.rec.dmg)) if (k.startsWith(focus + '|')) { dmg[k] = (dmg[k] || 0) + v; myDmg += v; } }
-  const skills = [...new Set([...Object.keys(uses), ...Object.keys(dmg)])].map(k => ({ id: k.split('|')[1], perFight: (uses[k] || 0) / Math.max(1, fights), share: myDmg ? (dmg[k] || 0) / myDmg : 0 })).sort((a, b) => b.share - a.share);
-  return { per, skills, fails: gs.reduce((o, g) => { for (const f of g.fights) if (f.res !== 'win') o[f.res] = (o[f.res] || 0) + 1; return o; }, {}) };
+  const uses = {}, dmg = {}, heal = {}; let fights = 0, myDmg = 0, absorb = 0;
+  for (const g of gs) { fights += g.fights.length; absorb += g.rec.absorb || 0; for (const [k, v] of Object.entries(g.rec.uses)) if (k.startsWith(focus + '|')) uses[k] = (uses[k] || 0) + v; for (const [k, v] of Object.entries(g.rec.dmg)) if (k.startsWith(focus + '|')) { dmg[k] = (dmg[k] || 0) + v; myDmg += v; } for (const [k, v] of Object.entries(g.rec.heal || {})) if (k.startsWith(focus + '|')) heal[k] = (heal[k] || 0) + v; }
+  const skills = [...new Set([...Object.keys(uses), ...Object.keys(dmg)])].map(k => ({ id: k.split('|')[1], perFight: (uses[k] || 0) / Math.max(1, fights), share: myDmg ? (dmg[k] || 0) / myDmg : 0, heal: heal[k] ? heal[k] / Math.max(1, fights) : 0 })).sort((a, b) => (b.share + b.heal / 1e4) - (a.share + a.heal / 1e4));
+  return { per, skills, absorb: absorb / Math.max(1, fights), fails: gs.reduce((o, g) => { for (const f of g.fights) if (f.res !== 'win') o[f.res] = (o[f.res] || 0) + 1; return o; }, {}) };
 }
 
 const NAME = { attack: '普攻', '反擊／其他': '反擊／其他', '中毒（持續）': '中毒（持續）', '灼燒（持續）': '灼燒（持續）' };
@@ -177,7 +177,7 @@ function report(sc, res, n) {
       lines.push([row.name, fmt(P.win, Q && Q.win, 'p', paired), fmt(P.turns, Q && Q.turns, 'n', paired), fmt(P.hp, Q && Q.hp, '%', paired),
         P.minHp.some(x => x != null) ? Math.round(Math.min(...P.minHp.filter(x => x != null)) * 100) + '%' : '-',
         fmt(P.mp, Q && Q.mp, '%', paired), fmt(P.share, Q && Q.share, '%', paired), fmt(P.ko, Q && Q.ko, 'n2', paired)].join('\t') + (Object.keys(c.fails).length ? '\t失敗：' + JSON.stringify(c.fails) : ''));
-      extra.push(`　${row.name}：` + c.skills.map(x => /持續|反擊/.test(x.id) ? `${skName(x.id)} ${Math.round(x.share * 100)}%` : `${skName(x.id)} ${x.perFight.toFixed(1)}次/場 ${Math.round(x.share * 100)}%`).join('｜'));
+      extra.push(`　${row.name}：` + c.skills.map(x => /持續|反擊/.test(x.id) ? `${skName(x.id)} ${Math.round(x.share * 100)}%` : x.heal ? `${skName(x.id)} ${x.perFight.toFixed(1)}次/場 每場補 ${Math.round(x.heal)}` : `${skName(x.id)} ${x.perFight.toFixed(1)}次/場 ${Math.round(x.share * 100)}%`).join('｜') + (c.absorb ? `｜護盾每場擋下 ${Math.round(c.absorb)}` : ''));
     });
     if (extra.length) lines.push(`（${focusName}的招式：每場用幾次、占${focusName}傷害多少）`, ...extra);
   });
