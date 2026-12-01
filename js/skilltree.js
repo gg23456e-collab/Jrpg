@@ -221,6 +221,8 @@ const skillBoard = {
     },
     after: (m, W) => {
       const box = $('pw-sheet'); if (!treeOf(m)) return;
+      // 鍵盤游標移到格子上：右邊顯示那一格的說明（不會學）
+      box.querySelectorAll('[data-node]').forEach(g => g.addEventListener('kfocus', () => { if (SKUI.sel !== g.dataset.node) { SKUI.sel = g.dataset.node; W.refresh(); } }));
       box.querySelectorAll('[data-node]').forEach(g => g.onclick = e => {
         e.stopPropagation();
         const id = g.dataset.node, n = nodeOf(treeOf(m), id), st = nodeState(m, n);

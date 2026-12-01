@@ -293,7 +293,16 @@ function menuSel() {
   if (it && it.focus) it.focus();
 }
 function battleKey(k) {
-  if (B.waitKey) { if ([' ', 'Enter', 'z', 'e', 'Escape', 'x'].includes(k)) { const f = B.waitKey; B.waitKey = null; f(); } return; }
+  if (B.waitKey) {
+    // 結算畫面的熟練度二選一：方向鍵選、Enter 決定；沒有游標時 Enter 就是繼續
+    const pf = document.querySelector('#b-result .br-prof');
+    if (pf && pf.querySelector('[data-pp]')) {
+      const dir = KN_DIR[k]; if (dir) return knMove(pf, dir[0], dir[1], '[data-pp]');
+      if ([' ', 'Enter', 'z', 'e'].includes(k) && knPress(pf)) return;
+    }
+    if ([' ', 'Enter', 'z', 'e', 'Escape', 'x'].includes(k)) { knReset(); const f = B.waitKey; B.waitKey = null; f(); }
+    return;
+  }
   const m = B.menu; if (!m) return;
   const n = m.items.length, step = d => { if (!n) return; let i = m.sel; do { i = (i + d + n) % n; } while (m.items[i].disabled && i !== m.sel); m.sel = i; menuSel(); sfx('cursor'); };
   // 選單排成兩欄：上下一次跳兩格，左右一次一格

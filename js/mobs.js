@@ -136,7 +136,7 @@ function mobDrawList() {
 }
 function drawMob(m) {
   const d = ENEMIES[m.leader], im = IMG['mon_' + d.img]; if (!im) return;
-  const k = m.leader === 'hornwolf' || m.leader === 'goblin' ? 0.62 : m.leader.includes('slime') ? 0.7 : 0.62;
+  const k = 1;   // 跟戰鬥裡一樣大（1A）
   const w = d.fw * k, h = d.fh * k, f = !m.awake ? 4 : Math.floor(m.phase / 0.4) % 2;
   const fly = d.fly ? 8 + Math.sin(m.phase * 4) * 2 : 0;
   const hop = m.leader.includes('slime') ? Math.abs(Math.sin(m.phase * 5)) * 3 : (m.chase && !d.fly ? Math.abs(Math.sin(m.phase * 12)) * 1.5 : 0);

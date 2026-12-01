@@ -608,3 +608,6 @@ html, body {
 #pw .sk-slot { margin: 2px 4px 2px 0; padding: 2px 8px; font: inherit; font-size: 13px; border: 1px dashed #8a6a40; border-radius: 12px; background: transparent; color: var(--ink2); cursor: pointer; }
 #pw .sk-slot.on { border-style: solid; background: #5a3a1c; color: #f6e7c4; }
 @media (max-height: 460px) { #pw .sk-board { flex: 2.2; } #pw .sk-tx { font-size: 17px; } #pw .sk-dir { font-size: 20px; } #pw .sk-side { font-size: 12px; } #pw .sk-btns button { padding: 3px; } #pw .sk-info { min-height: 60px; } #pw .sk-desc { font-size: 12px; } #pw .sk-pts b { font-size: 16px; } #pw .sk-emb { width: 26px; height: 26px; } #pw .sk-bigic { width: 26px; height: 26px; } }
+/* 鍵盤游標框（js/keynav.js） */
+#kn-ring { position: fixed; z-index: 9999; pointer-events: none; display: none; border: 2px solid #ffd75a; box-shadow: 0 0 0 1px rgba(60,30,10,.8), 0 0 10px rgba(255,215,90,.75); animation: kn-pulse 1.2s ease-in-out infinite; }
+@keyframes kn-pulse { 50% { box-shadow: 0 0 0 1px rgba(60,30,10,.8), 0 0 16px rgba(255,215,90,1); } }

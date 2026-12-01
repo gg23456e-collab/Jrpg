@@ -33,7 +33,7 @@ function npcWindow(cfg) {
     const T = () => cfg.tabs[tab];
     // 離開這一頁之前：分頁可以先問一下（技能盤有預定的格子）
     const guard = async go => { if (T().leave && !(await T().leave(W))) return; go(); };
-    const finish = () => { S.choice = null; root.classList.add('hidden'); if (cfg.onTab) cfg.onTab(tab); done(); };
+    const finish = () => { knReset(); S.choice = null; root.classList.add('hidden'); if (cfg.onTab) cfg.onTab(tab); done(); };
 
     // 店主的臉（跟對話框一樣，從走路圖裁下來）
     const fc = $('pw-face'), g = fc.getContext('2d');
@@ -42,7 +42,7 @@ function npcWindow(cfg) {
     $('pw-title').textContent = cfg.title;
     root.dataset.accent = cfg.accent || '';
 
-    const setTab = i => { tab = (i + cfg.tabs.length) % cfg.tabs.length; sel = 0; qty = 1; chip = 0; armed = null; W.pick = null; W.info = null; W.say(T().line || cfg.line || ''); draw(); };
+    const setTab = i => { knReset(); tab = (i + cfg.tabs.length) % cfg.tabs.length; sel = 0; qty = 1; chip = 0; armed = null; W.pick = null; W.info = null; W.say(T().line || cfg.line || ''); draw(); };
     const move = d => { if (T().sheet && T().chips) { const n = Math.max(0, Math.min(T().chips.length - 1, chip + d)); if (n !== chip) guard(() => { chip = n; sfx('cursor'); draw(); }); return; } if (!items.length) return; const n = Math.max(0, Math.min(items.length - 1, sel + d)); if (n !== sel) { sel = n; qty = 1; armed = null; W.pick = null; W.info = null; sfx('cursor'); draw(); } };
     // 拉桿（音量）：←→ 或拖動
     const slide = d => { const it = items[sel]; if (!it || !it.slider) return false; it.slider.set(it.slider.get() + d * 0.05); if (it.slider.test) it.slider.test(); updSliders(); return true; };
@@ -129,6 +129,15 @@ function npcWindow(cfg) {
     pwHold($('pw-up'), () => move(-1)); pwHold($('pw-down'), () => move(1));
     const keys = { list: true, key: k => {
       if (busy) return;
+      // 整頁（角色卡、換裝備、技能盤）：方向鍵移動游標、Enter 按下去、Q／E 換分頁、Esc 先回上一層
+      if (T().sheet) {
+        const box = $('pw-sheet'), dir = KN_DIR[k];
+        if (dir) return knMove(box, dir[0], dir[1], KN_PREF);
+        if (['q', '[', 'PageUp'].includes(k)) { sfx('cursor'); return guard(() => setTab(tab - 1)); }
+        if (['e', ']', 'PageDown'].includes(k)) { sfx('cursor'); return guard(() => setTab(tab + 1)); }
+        if ([' ', 'Enter', 'z'].includes(k)) { if (!knPress(box)) knMove(box, 0, 0, KN_PREF); return; }
+        if (['Escape', 'x', 'Backspace'].includes(k)) { const b = box.querySelector('[data-psback], [data-eqback]'); if (b) { b.click(); return; } }
+      }
       if (['ArrowUp', 'w'].includes(k)) move(-1);
       else if (['ArrowDown', 's'].includes(k)) move(1);
       else if (['ArrowLeft', 'a'].includes(k)) { if (!slide(-1)) { sfx('cursor'); guard(() => setTab(tab - 1)); } }
