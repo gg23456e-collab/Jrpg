@@ -14,7 +14,8 @@ const INT_STYLE = {
 const INT_FILES = {};
 for (const k in INT_STYLE) { INT_FILES['int_' + k] = `assets/tiles/int-${k}.png`; if (INT_STYLE[k].kit) INT_FILES[INT_STYLE[k].kit] = `assets/tiles/int-${k}-kit.png`; }
 for (const o of ['bed', 'nightstand', 'wardrobe', 'bigchest', 'roundtable', 'chair', 'longtable', 'woodbench', 'fireplace', 'kitchen', 'bookshelf', 'desk', 'plant', 'woodpile', 'barrel2', 'weaponrack',
-  'counter', 'bar', 'forge', 'anvil', 'pew', 'altar2', 'lectern', 'font', 'cauldron', 'potionshelf', 'dryrack', 'mortar', 'millstone', 'grainsacks', 'haystack', 'armorstand']) INT_FILES[o] = `assets/objects/${o}.png`;
+  'counter', 'bar', 'forge', 'anvil', 'pew', 'altar2', 'lectern', 'font', 'cauldron', 'potionshelf', 'dryrack', 'mortar', 'millstone', 'grainsacks', 'haystack', 'armorstand',
+  'chair-d', 'chair-u', 'chair-l', 'chair-r', 'stool', 'table-round', 'table-long', 'table-sq', 'barstool', 'bed-top', 'rug', 'crate']) INT_FILES[o] = `assets/objects/${o}.png`;
 
 // 室內地圖：style、大小、出口的 x、回村子的位置（out），後牆的樣式（wall：每格用第幾種牆面）
 // 家具座標跟村子一樣是「腳底中心」（格）。靠牆的家具 y 約 2.4～2.7
@@ -32,15 +33,20 @@ interiorMap('in_inn', { name: '旅館「月眠亭」', style: 'wood', w: 11, h: 
   objects: [
     { img: 'counter', x: 3.0, y: 3.5, inn: true, text: ['旅館的櫃檯。桌上放著一本住宿登記簿。'] },
     { img: 'plant', x: 1.5, y: 2.6 },
-    { img: 'bed', x: 7.3, y: 3.0, text: ['整理得很乾淨的床。'] }, { img: 'nightstand', x: 8.4, y: 2.6 }, { img: 'bed', x: 9.4, y: 3.0, text: ['整理得很乾淨的床。'] },
-    { img: 'roundtable', x: 8.2, y: 5.7 }, { img: 'woodbench', x: 2.6, y: 6.3 },
+    { img: 'bed-top', x: 7.2, y: 3.9, text: ['整理得很乾淨的床。'] }, { img: 'nightstand', x: 8.4, y: 2.7 }, { img: 'bed-top', x: 9.5, y: 3.9, text: ['整理得很乾淨的床。'] },
+    { img: 'rug', x: 5.5, y: 6.4, kind: 'flat' },
+    { img: 'table-round', x: 8.4, y: 6.6 }, { img: 'chair-r', x: 7.2, y: 6.4 }, { img: 'chair-l', x: 9.6, y: 6.4 },
+    { img: 'woodbench', x: 2.6, y: 6.6 },
   ] });
 interiorMap('in_tavern', { name: '酒館「醉月亭」', style: 'tavern', w: 12, h: 8, exit: 6, out: [11.0, 13.8], wall: [0, 0, 2, 0, 1, 0, 0, 0, 1, 0, 0, 0],
   objects: [
     { img: 'bar', x: 3.2, y: 3.4, shop: 'tavern', text: ['吧台。瑪莎擦著杯子。'] },
     { img: 'barrel2', x: 1.5, y: 2.6 }, { img: 'barrel2', x: 5.0, y: 2.6 },
     { img: 'fireplace', x: 10.0, y: 2.5, light: true },
-    { img: 'roundtable', x: 7.4, y: 4.8 }, { img: 'roundtable', x: 9.8, y: 5.6 }, { img: 'longtable', x: 3.4, y: 6.2 },
+    { img: 'barstool', x: 2.4, y: 4.2 }, { img: 'barstool', x: 4.0, y: 4.2 },
+    { img: 'table-round', x: 7.6, y: 5.0 }, { img: 'chair-r', x: 6.6, y: 4.8 }, { img: 'chair-l', x: 8.6, y: 4.8 },
+    { img: 'table-round', x: 10.0, y: 6.6 }, { img: 'chair-r', x: 9.0, y: 6.4 }, { img: 'chair-l', x: 11.0, y: 6.4 },
+    { img: 'table-long', x: 3.4, y: 6.6 }, { img: 'chair-d', x: 2.8, y: 5.5 }, { img: 'chair-d', x: 4.0, y: 5.5 },
   ] });
 interiorMap('in_smith', { name: '葛倫的鐵匠鋪', style: 'stone', w: 10, h: 8, exit: 5, out: [25.0, 20.8], wall: [0, 0, 1, 0, 0, 0, 2, 0, 0, 0],
   objects: [
@@ -61,13 +67,13 @@ interiorMap('in_chief', { name: '村長的家', style: 'wood', w: 9, h: 8, exit:
   objects: [
     { img: 'bookshelf', x: 1.8, y: 2.5, text: ['書架上擺滿了村子的紀錄和舊地圖。'] },
     { img: 'desk', x: 3.5, y: 2.7 },
-    { img: 'bed', x: 7.2, y: 3.0 },
+    { img: 'bed-top', x: 7.4, y: 3.9 },
     { img: 'bigchest', x: 6.6, y: 6.2, storage: true, text: ['村長的儲藏箱。村長說可以借你放東西。'] },
-    { img: 'roundtable', x: 4.2, y: 4.6 }, { img: 'plant', x: 1.5, y: 6.5 },
+    { img: 'rug', x: 4.3, y: 5.4, kind: 'flat' }, { img: 'table-sq', x: 4.3, y: 4.9 }, { img: 'chair-r', x: 3.4, y: 4.8 }, { img: 'plant', x: 1.5, y: 6.5 },
   ] });
 interiorMap('in_home', { name: '艾倫的家', style: 'wood', w: 8, h: 8, exit: 4, out: [38.0, 20.8], wall: [0, 0, 2, 0, 1, 0, 3, 0],
   objects: [
-    { img: 'bed', x: 1.7, y: 3.0, bed: true, text: ['你的床。'] },
+    { img: 'bed-top', x: 1.8, y: 3.9, bed: true, text: ['你的床。'] }, { img: 'crate', x: 3.2, y: 2.8 },
     { img: 'bigchest', x: 6.3, y: 2.7, text: ['空空的箱子。（修好房子之後可以當倉庫）'] },
     { img: 'woodpile', x: 6.4, y: 5.6, text: ['清理時拆下來的破木板。'] },
   ] });
@@ -123,7 +129,7 @@ function interiorBuild(map) {
   const g = bakeInterior(map);
   const objs = map.objects.map(o => {
     const im = IMG[o.img], w = im.width, h = im.height, fx = o.x * T, fy = o.y * T;
-    const box = [fx - w * 0.44, fy - Math.min(h * 0.5, 34), w * 0.88, Math.min(h * 0.5, 34) - 2];
+    const box = o.kind === 'flat' ? [0, 0, 0, 0] : [fx - w * 0.44, fy - Math.min(h * 0.5, 34), w * 0.88, Math.min(h * 0.5, 34) - 2];
     return { ...o, im, w, h, fx, fy, box };
   });
   return { ground: g.canvas, blocked: g.blocked, objects: objs };

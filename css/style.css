@@ -457,7 +457,7 @@ html, body {
 #battle-ui .b-item span { display: flex; align-items: center; gap: 6px; }
 #b-menu .b-hint { color: var(--ink2); font-size: 12px; min-height: 1.4em; padding: 2px 4px 0; border-top: 1px dashed var(--pl); }
 #b-menu .b-hint:empty { border: 0; }
-.bico { width: 24px; height: 24px; flex: none; background: url(../assets/ui/battle.png?v=0.10.2) no-repeat; background-size: 192px 24px; background-position: calc(var(--i) * -24px) 0; image-rendering: pixelated; }
+.bico { width: 24px; height: 24px; flex: none; background: url(../assets/ui/battle.png?v=0.10.3) no-repeat; background-size: 192px 24px; background-position: calc(var(--i) * -24px) 0; image-rendering: pixelated; }
 .bico.shield { background-image: url(../assets/ui/slots.png); background-size: 176px 22px; background-position: -22px 0; opacity: .75; }
 #battle-ui .b-item.sel .bico { filter: brightness(1.15); }
 .b-face { width: 26px; height: 26px; image-rendering: pixelated; border-radius: 50%; background: rgba(255,248,225,.75); border: 1.5px solid #5a3a1c; flex: none; }
