@@ -1,0 +1,84 @@
+// 存起來的模擬情境：node tools/sim.js <名字>
+//
+// 一個情境 = 幾段「戰場」(sections) × 幾種「點法／變化」(rows)，每一格跑 N 組
+//   sections：{ name, lv, map（照這張地圖的出怪表抽）, period（'day'/'night'，草原用）, party, fights（連戰幾場，預設 3）,
+//               foes（指定怪物，例 ['skeleton','gargoyle']；或每場不同 [['bat'],['ghost','ghost']]）, monLv（怪物等級固定成這個） }
+//   party：['allen','lia'] 或 [{ id:'lia', lv:12 }]
+//   rows：{ name, heroes: { lia: { tree, prof, slots } } }
+//     tree：'rr'＝三條輪流點、[]＝只有中心、['w','p','c']＝照順序一條一條點滿、{ nodes:[...] }＝直接指定格子
+//     prof：'none'／'a'（全部練滿選左邊）／'b'（選右邊）／{ base:'none', fireball:{ n:60, pick:[1,0,0] } }
+//     slots：{ active:[...], passive:[...] }（不寫就自動排）
+//   focus：表格裡「MP、傷害占比、招式」看哪個人
+//
+// 木樁模式（單測技能）：sections 寫 dummy: { like: 'skeleton'（防禦、弱點、最大 HP 照這隻怪）, n: 1（幾根）, lv, keepResist（保留狀態抗性，預設不保留） }，turns: 10
+//   rows：{ name, hero, skill（只用這招，不能用就普攻；'attack'＝只普攻）, heroes }
+const SC = {};
+
+const RUIN_SECTIONS = [
+  { name: 'Lv4 艾倫單人・草原（怪 Lv1～4）', lv: 4, map: 'field', period: 'day', party: ['allen'] },
+  { name: 'Lv7 艾倫單人・遺跡上層（怪 Lv4～6）', lv: 7, map: 'ruin2', party: ['allen'] },
+  { name: 'Lv7 三人・遺跡上層（怪 Lv4～6）', lv: 7, map: 'ruin2', party: ['allen', 'lia', 'bro'] },
+  { name: 'Lv10 艾倫單人・遺跡深處（怪 Lv7～9）', lv: 10, map: 'ruin3', party: ['allen'] },
+  { name: 'Lv10 三人・遺跡深處（怪 Lv7～9）', lv: 10, map: 'ruin3', party: ['allen', 'lia', 'bro'] },
+];
+
+SC['劍士點法'] = {
+  desc: '比較艾倫（劍士）的點法；莉雅固定平均點',
+  focus: 'allen',
+  sections: RUIN_SECTIONS,
+  rows: [
+    { name: '只有中心', heroes: { allen: { tree: [] }, lia: { tree: 'rr' } } },
+    { name: '攻擊→技巧', heroes: { allen: { tree: ['a', 't', 'd'] }, lia: { tree: 'rr' } } },
+    { name: '防守→攻擊', heroes: { allen: { tree: ['d', 'a', 't'] }, lia: { tree: 'rr' } } },
+    { name: '平均點', heroes: { allen: { tree: 'rr' }, lia: { tree: 'rr' } } },
+  ],
+};
+
+SC['魔法師點法'] = {
+  desc: '比較莉雅（魔法師）的點法；艾倫固定平均點',
+  focus: 'lia',
+  sections: [
+    RUIN_SECTIONS[2], RUIN_SECTIONS[4],
+    { name: 'Lv10 艾倫＋莉雅・遺跡深處（怪 Lv7～9）', lv: 10, map: 'ruin3', party: ['allen', 'lia'] },
+  ],
+  rows: [
+    { name: '只有中心', heroes: { lia: { tree: [] } } },
+    { name: '破壞→殲滅', heroes: { lia: { tree: ['p', 'w', 'c'] } } },
+    { name: '殲滅→破壞', heroes: { lia: { tree: ['w', 'p', 'c'] } } },
+    { name: '控制→殲滅', heroes: { lia: { tree: ['c', 'w', 'p'] } } },
+    { name: '平均點', heroes: { lia: { tree: 'rr' } } },
+  ],
+};
+
+SC['莉雅木樁'] = {
+  desc: '莉雅 Lv10 技能盤全點、熟練度沒練，每招單獨對木樁打 10 回合（木樁的防禦照 Lv8 骷髏兵）',
+  focus: 'lia',
+  sections: [
+    { name: '單體木樁（像 Lv8 骷髏兵）', lv: 10, party: ['lia'], dummy: { like: 'skeleton', n: 1, lv: 8 }, turns: 10 },
+    { name: '三根木樁（像 Lv8 骷髏兵）', lv: 10, party: ['lia'], dummy: { like: 'skeleton', n: 3, lv: 8 }, turns: 10 },
+  ],
+  rows: ['attack', 'fireball', 'thunder', 'iceLance', 'meteor', 'poisonMist'].map(id => ({
+    name: id, hero: 'lia', skill: id, heroes: { lia: { tree: { nodes: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9', 'w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7', 'w8', 'w9', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'core'] }, slots: { active: id === 'attack' ? [] : [id], passive: [] } } },
+  })),
+};
+
+// 驗證：加速版和照真實時間跑的慢速版，結果要完全一致（不同隊伍 × 不同怪物，約 10 種）
+SC['驗證'] = {
+  desc: '加速版 vs 慢速版的對照組合',
+  focus: 'allen', fights: 1,
+  sections: [
+    { name: 'Lv2 艾倫單人・草原白天', lv: 2, map: 'field', period: 'day', party: ['allen'], fights: 1 },
+    { name: 'Lv4 艾倫單人・草原晚上', lv: 4, map: 'field', period: 'night', party: ['allen'], fights: 1 },
+    { name: 'Lv5 艾倫＋莉雅・遺跡入口', lv: 5, map: 'ruin1', party: ['allen', 'lia'], fights: 1 },
+    { name: 'Lv6 三人・遺跡上層', lv: 6, map: 'ruin2', party: ['allen', 'lia', 'bro'], fights: 1 },
+    { name: 'Lv9 三人・遺跡深處', lv: 9, map: 'ruin3', party: ['allen', 'lia', 'bro'], fights: 1 },
+    { name: 'Lv10 艾倫＋布羅 vs 石像鬼＋骷髏兵', lv: 10, party: ['allen', 'bro'], foes: ['gargoyle', 'skeleton'], map: 'ruin3', fights: 1 },
+    { name: 'Lv10 莉雅單人 vs 幽靈×2', lv: 10, party: ['lia'], foes: ['ghost', 'ghost'], map: 'ruin3', fights: 1 },
+    { name: 'Lv8 三人 vs 遺跡史萊姆×3', lv: 8, party: ['allen', 'lia', 'bro'], foes: ['ruinslime', 'ruinslime', 'ruinslime'], map: 'ruin2', fights: 1 },
+    { name: 'Lv10 三人 vs 守衛（頭目）', lv: 10, party: ['allen', 'lia', 'bro'], foes: ['guardian'], map: 'ruin3', fights: 1 },
+    { name: 'Lv7 艾倫＋莉雅 vs 蝙蝠×3（莉雅熟練度全滿）', lv: 7, party: ['allen', { id: 'lia', prof: 'a' }], foes: ['bat', 'bat', 'bat'], map: 'ruin2', fights: 1 },
+  ],
+  rows: [{ name: '平均點', heroes: { allen: { tree: 'rr' }, lia: { tree: 'rr' } } }],
+};
+
+module.exports = SC;

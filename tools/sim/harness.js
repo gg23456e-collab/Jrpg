@@ -1,0 +1,215 @@
+// 模擬用：遊戲載入後注入到頁面裡。負責「打一組」：建隊伍、抽怪、自動下指令、記錄數據
+(() => {
+  const SIM = window.__SIM;
+  const H = window.SIMH = {};
+  const S_ = id => ({ id, ...SKILLS[id] });
+  // 種子：主種子 + 第幾段情境 + 第幾組 + 用途（1＝抽怪、2＝戰鬥）→ 一個獨立的數字
+  const mix = (...xs) => { let h = 2166136261; for (const x of xs) { h ^= x >>> 0; h = Math.imul(h, 16777619); h ^= h >>> 13; } return h >>> 0; };
+
+  // ---------- 音樂、音效：模擬不需要 ----------
+  for (const f of ['startMusic', 'stopMusic', 'playJingle', 'stopJingle', 'sfx']) window[f] = () => Promise.resolve();
+  window.waitConfirm = () => Promise.resolve();
+
+  // ---------- 點技能盤 ----------
+  // tree：'rr'＝三條輪流點；[]＝只有中心；['w','p','c']＝照順序一條一條點滿；{nodes:[...]}＝直接指定格子
+  const SLOT_PREF = { allen: ['steelBreak', 'galeCombo', 'ironWall', 'slash', 'provoke'], lia: ['iceLance', 'meteor', 'poisonMist', 'thunder', 'fireball'] };
+  function buildHero(h) {
+    const m = newHero(h.id, h.lv); const tr = treeOf(m);
+    m.tree = []; m.slots = null; m.slotOff = [];
+    if (tr) {
+      const pts = m.lv - 1, dirs = Object.keys(tr.dirs), order = h.tree ?? 'rr';
+      if (order.nodes) m.tree = [...order.nodes];
+      else if (order === 'rr') { for (let i = 1; m.tree.length < pts && i <= 9; i++) for (const d of dirs) if (m.tree.length < pts) m.tree.push(d + i); }
+      else for (const d of order) for (let i = 1; i <= 9 && m.tree.length < pts; i++) m.tree.push(d + i);
+      if (!order.nodes && m.tree.length < pts) m.tree.push('core');
+    }
+    // 熟練度：'none'／'a'（全部練滿選左邊）／'b'（選右邊）／{ 技能: { n, pick:[...] } }（只改這幾個，其他照 base）
+    m.prof = {};
+    const pf = h.prof || 'none', base = typeof pf === 'string' ? pf : (pf.base || 'none');
+    if (base === 'a' || base === 'b') for (const id of Object.keys(PROF)) m.prof[id] = { n: 60, pick: [0, 0, 0].map(() => base === 'a' ? 0 : 1) };
+    if (typeof pf === 'object') for (const id in pf) if (id !== 'base') m.prof[id] = { ...pf[id] };
+    // 技能欄：有指定就用指定的，不然照偏好自動排
+    if (tr) {
+      const sk = learnedSkills(m), pas = learnedPassives(m);
+      const act = h.slots?.active || (SLOT_PREF[h.id] || sk).filter(id => sk.includes(id)).slice(0, SLOT_MAX.active);
+      let pv = h.slots?.passive;
+      if (!pv) {
+        if (h.id === 'lia') { const first = Array.isArray(h.tree) && h.tree.length ? h.tree[0] : 'p'; const want = first === 'c' ? 'exploit' : 'weakPoint'; pv = pas.includes(want) ? [want] : pas.slice(0, 1); }
+        else if (h.id === 'allen') { const first = Array.isArray(h.tree) && h.tree.length ? h.tree[0] : 'a'; pv = pas.includes('lastStand') && pas.includes('insight') ? [first === 't' ? 'insight' : 'lastStand'] : pas.slice(0, 1); }
+        else pv = pas.slice(0, SLOT_MAX.passive);
+      }
+      m.slots = { active: act, passive: pv };
+    }
+    const st = heroStats(m); m.hp = st.hp; m.mp = st.mp;
+    return m;
+  }
+  H.buildHero = buildHero;
+
+  // ---------- 自動下指令 ----------
+  let CTX = null;   // 這一組的設定和記錄
+  const alive = () => B.enemies.filter(e => e.alive && targetable(e));
+  window.chooseCommand = p => {
+    const m = p.m, es = alive(), go = (type, extra) => Promise.resolve({ actor: p, type, ...extra });
+    // 回合上限：木樁打到指定回合、一般戰鬥 60 回合還沒打完就算「超時」
+    if (B.turn > CTX.turnCap) { if (!CTX.capped) { CTX.capped = true; CTX.capStats = snapshot(); } B.on = false; return go('guard'); }
+    if (!es.length) return go('guard');
+    const has = id => slotsOf(m).active.includes(id) && m.mp >= skillMp(m, S_(id)) && !(((p.cdAt || {})[id] || 0) > B.turn);   // MP 夠、不在冷卻
+    const skill = (id, target) => go('skill', { skill: S_(id), target });
+    const top = es.reduce((a, e) => e.hp > a.hp ? e : a, es[0]), low = es.reduce((a, e) => e.hp < a.hp ? e : a, es[0]);
+    // 木樁模式：指定的人只用指定的招（不能用就普攻），其他人防禦
+    if (CTX.dummy) {
+      if (m.id !== CTX.dummy.hero) return go('guard');
+      const id = CTX.dummy.skill;
+      if (id && id !== 'attack') { if (has(id)) return skill(id, SKILLS[id].target === 'self' ? p : top); if (CTX.mpOutTurn == null && m.mp < skillMp(m, S_(id))) CTX.mpOutTurn = B.turn; }
+      return go('attack', { target: top });
+    }
+    if (m.id === 'allen') {
+      if (has('ironWall') && es.length >= 2 && !hasSt(p, 'ironwall')) return skill('ironWall', p);
+      if (has('steelBreak') && top.hp > p.st.atk * 1.5) return skill('steelBreak', top);
+      if (has('galeCombo') && top.hp > p.st.atk) return skill('galeCombo', top);
+      if (has('slash') && low.hp > p.st.atk * 0.8) return skill('slash', low);
+      return go('attack', { target: low });
+    }
+    if (m.id === 'bro') {
+      const hurt = B.party.filter(q => q.alive && q.hp < q.maxhp * 0.5).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0];
+      if (hurt && m.mp >= 4) return skill('cure', hurt);
+    }
+    if (m.id === 'lia') {
+      const weakTo = el => es.find(e => (e.st.elem || {})[el] > 1);
+      if (has('meteor') && es.length >= 3) return skill('meteor', low);
+      if (has('poisonMist') && es.filter(e => !hasSt(e, 'poison')).length >= 2) return skill('poisonMist', low);
+      if (has('iceLance') && top.hp > eff(p).matk * 2) return skill('iceLance', weakTo('water') || top);
+      if (has('thunder') && es.length >= 2) return skill('thunder', low);
+      if (has('fireball')) return skill('fireball', weakTo('fire') || top);
+    }
+    return go('attack', { target: low });
+  };
+
+  // ---------- 記錄：誰用哪一招打了多少 ----------
+  let ACT = null;   // 正在進行的行動
+  const doAction0 = doAction;
+  window.doAction = doAction = async a => {
+    const prev = ACT; ACT = a;
+    if (CTX && a.actor.side === 'party' && (a.type === 'skill' || a.type === 'attack')) {
+      const id = a.type === 'skill' ? a.skill.id : 'attack', k = a.actor.m.id + '|' + id, r = CTX.rec;
+      r.uses[k] = (r.uses[k] || 0) + 1;
+      if (a.type === 'skill') r.mp[k] = (r.mp[k] || 0) + skillMp(a.actor.m, a.skill);
+    }
+    try { return await doAction0(a); } finally { ACT = prev; }
+  };
+  const keyOf = att => {
+    if (!ACT || ACT.actor !== att) return att.m.id + '|反擊／其他';
+    return att.m.id + '|' + (ACT.type === 'skill' ? ACT.skill.id : 'attack');
+  };
+  const addDmg = (k, d) => { const r = CTX.rec; r.dmg[k] = (r.dmg[k] || 0) + d; };
+  const calc0 = calcDamage;
+  window.calcDamage = calcDamage = (a, ...rest) => {
+    const x = calc0(a, ...rest);
+    if (CTX) {
+      if (a.side === 'party' && a.m) addDmg(keyOf(a), x.dmg);
+      CTX.trace.push(x.dmg);
+    }
+    return x;
+  };
+  // 中毒、灼燒：記住是誰、哪一招上的，發作時算到他頭上
+  const apply0 = applyStatus;
+  window.applyStatus = applyStatus = (u, spec, src, key) => {
+    const r = apply0(u, spec, src, key);
+    if (CTX && ACT && ACT.actor.side === 'party' && u.side === 'enemy' && (spec.type === 'poison' || spec.type === 'burn') && u.sts[spec.type]) u.sts[spec.type].__by = keyOf(ACT.actor);
+    return r;
+  };
+  const end0 = endTurn;
+  window.endTurn = endTurn = async u => {
+    if (CTX && u.alive && u.side === 'enemy') {
+      let left = u.hp;
+      for (const t of ['poison', 'burn']) { const s = u.sts && u.sts[t]; if (s && s.__by && left > 0) { const d = Math.min(left, Math.max(1, Math.round(u.maxhp * s.pow))); addDmg(s.__by.replace(/\|.*/, '|' + (t === 'poison' ? '中毒（持續）' : '灼燒（持續）')), d); left -= d; } }
+    }
+    const hp0 = u.hp; await end0(u);
+    if (CTX && u.hp !== hp0) CTX.trace.push(-(hp0 - u.hp));
+  };
+  // 戰鬥主迴圈還在不在跑（超過回合上限時，要等它自己停下來）
+  const loop0 = battleLoop;
+  window.battleLoop = battleLoop = async () => { H.loop = true; try { return await loop0(); } finally { H.loop = false; } };
+  const ko0 = knockOut;
+  window.knockOut = knockOut = async t => { if (CTX && t.side === 'party') CTX.rec.ko++; return ko0(t); };
+
+  const snapshot = () => JSON.parse(JSON.stringify({ dmg: CTX.rec.dmg, uses: CTX.rec.uses, mp: CTX.rec.mp, turn: Math.min(B.turn, CTX.turnCap) }));
+
+  // ---------- 木樁 ----------
+  // 血量：真的血量放大 1000 倍（打不死），但「最大 HP」維持原本的，所以中毒、灼燒（照最大 HP 的 %）跟打真的怪一樣
+  // 抗性：預設拿掉（不然像骷髏兵就不會中毒），要保留就寫 keepResist: true
+  function makeDummy(like, keepResist) {
+    const d = ENEMIES[like];
+    ENEMIES.__dummy = { ...d, resist: keepResist ? d.resist : {}, hp: d.hp, passive: '（木樁一動也不動）', noPrefix: true, flee: 0, fleeLow: 0, stone: false, boss: false, shieldBoss: false, phase2At: 0, exp: 0, gold: 0 };
+    MON_LV.__dummy = MON_LV[like] || 1;
+  }
+
+  // ---------- 一場戰鬥 ----------
+  function fight(list, rngForm, rngBattle) {
+    return new Promise(res => {
+      window.battleFinished = r => res(r);
+      SIM.rng = rngForm;
+      startBattle(list);            // 建怪物（等級、前綴）都用「抽怪」那條亂數
+      SIM.rng = rngBattle;          // 之後的戰鬥用「戰鬥」那條
+      CTX.onCap = res;
+    });
+  }
+  // 等戰鬥結束（超過回合上限時，chooseCommand 會把 B.on 關掉，這裡收尾）
+  async function runFight(list, rngForm, rngBattle) {
+    const p = fight(list, rngForm, rngBattle);
+    while (true) {
+      const r = await Promise.race([p, SIM.realWait(20).then(() => null)]);
+      if (r) return r;
+      if (CTX.capped && !B.on && !H.loop) { await SIM.drain(); return 'timeout'; }
+    }
+  }
+
+  // ---------- 一組（連戰） ----------
+  // t = { seed, sec, k, sc（情境）, row（點法／變化）, mode: 'virt'|'real' }
+  H.runGroup = async t => {
+    SIM.mode = t.mode; SIM.noRaf = true;
+    if (t.mode === 'virt') { SIM.q.length = 0; SIM.now = 0; }
+    Object.assign(S, JSON.parse(H.base));   // 每組都從同樣的存檔狀態開始
+    const sc = t.sc, row = t.row;
+    useMap(sc.map || 'ruin3'); window.__monLv = sc.monLv || 0;
+    const heroes = sc.party.map(h => ({ ...(typeof h === 'string' ? { id: h } : h) })).map(h => ({ lv: sc.lv, ...h, ...((row.heroes || {})[h.id] || {}) }));
+    S.party = heroes.map(buildHero);
+    const rngForm = SIM.makeRng(mix(t.seed, t.sec, t.k, 1)), rngBattle = SIM.makeRng(mix(t.seed, t.sec, t.k, 2));
+    CTX = { rec: { dmg: {}, uses: {}, mp: {}, ko: 0 }, trace: [], turnCap: sc.dummy ? (sc.turns || 10) : 60, capped: false, dummy: null };
+    const out = { fights: [], ok: true };
+    if (sc.dummy) {
+      CTX.dummy = { hero: row.hero || heroes[0].id, skill: row.skill };
+      makeDummy(sc.dummy.like || 'skeleton', sc.dummy.keepResist); window.__monLv = sc.dummy.lv || sc.lv;
+      const st0 = startBattle;
+      window.startBattle = startBattle = (...a) => { st0(...a); for (const e of B.enemies) e.hp = e.maxhp * 1000; };
+      let r; try { r = await runFight(Array(sc.dummy.n || 1).fill('__dummy'), rngForm, rngBattle); } finally { window.startBattle = startBattle = st0; }
+      const cs = CTX.capStats || snapshot();
+      out.dummy = { ...cs, mpOutTurn: CTX.mpOutTurn ?? null, result: r };
+    } else {
+      const sp = SPAWNS[sc.map], pool = sp[sc.period] || sp.all || sp.day;
+      for (let f = 0; f < (sc.fights || 3) && out.ok; f++) {
+        for (const m of S.party) if (m.hp <= 0) m.hp = 1;   // 倒下的人用 1 HP 站起來
+        SIM.rng = rngForm;
+        let list;
+        if (sc.foes) list = Array.isArray(sc.foes[0]) ? sc.foes[f % sc.foes.length] : sc.foes;
+        else { const sum = pool.reduce((s, x) => s + x[1], 0); let r = Math.random() * sum, form = pool[0][0]; for (const [ff, w] of pool) if ((r -= w) <= 0) { form = ff; break; } list = partyForm(form); }
+        CTX.trace = []; CTX.capped = false;
+        const res = await runFight(list, rngForm, rngBattle);
+        await SIM.drain();
+        out.fights.push({ res, turns: B.turn, foes: list.join(','), hp: S.party.map(m => m.hp), trace: t.trace ? CTX.trace.join(',') : undefined });
+        if (res !== 'win') out.ok = false;
+      }
+      const ok = out.ok;
+      out.hp = ok ? S.party.reduce((s, m) => s + Math.max(0, m.hp) / heroStats(m).hp, 0) / S.party.length : null;
+      out.minHp = ok ? Math.min(...S.party.map(m => Math.max(0, m.hp) / heroStats(m).hp)) : null;
+      const fm = S.party.find(m => m.id === sc.focus) || S.party[0];
+      out.mp = ok ? fm.mp / Math.max(1, heroStats(fm).mp) : null;
+      out.rec = CTX.rec;
+    }
+    SIM.rng = null; CTX = null;
+    return out;
+  };
+
+  // 開始前的存檔狀態（每組都還原成這樣）
+  H.base = JSON.stringify({ bag: S.bag, gold: S.gold, flags: S.flags, minutes: S.minutes, day: S.day });
+})();

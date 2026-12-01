@@ -1,0 +1,36 @@
+# 驗證：加速版 vs 慢速版（同一個種子，每一場要完全一致）
+驗證：種子 823983628，10 種組合 × 3 組，加速版 vs 慢速版
+
+
+✅ Lv4 艾倫單人・草原晚上 第1場：怪物 hornwolf,slime　加速 win/3回合/HP 77　慢速 win/3回合/HP 77　傷害記錄 6 筆一致
+✅ Lv2 艾倫單人・草原白天 第1場：怪物 slime,slime　加速 win/2回合/HP 87　慢速 win/2回合/HP 87　傷害記錄 3 筆一致
+✅ Lv5 艾倫＋莉雅・遺跡入口 第1場：怪物 bat,bat,bat　加速 win/3回合/HP 110,57　慢速 win/3回合/HP 110,57　傷害記錄 7 筆一致
+✅ Lv6 三人・遺跡上層 第1場：怪物 skeleton,ruinslime,ruinslime,skeleton,ruinslime　加速 win/3回合/HP 128,70,135　慢速 win/3回合/HP 128,70,135　傷害記錄 10 筆一致
+✅ Lv10 艾倫＋布羅 vs 石像鬼＋骷髏兵 第1場：怪物 gargoyle,skeleton　加速 win/4回合/HP 181,146　慢速 win/4回合/HP 181,146　傷害記錄 9 筆一致
+✅ Lv10 莉雅單人 vs 幽靈×2 第1場：怪物 ghost,ghost　加速 win/2回合/HP 94　慢速 win/2回合/HP 94　傷害記錄 3 筆一致
+✅ Lv9 三人・遺跡深處 第1場：怪物 ghost,ghost,ghost　加速 win/3回合/HP 155,100,165　慢速 win/3回合/HP 155,100,165　傷害記錄 8 筆一致
+✅ Lv8 三人 vs 遺跡史萊姆×3 第1場：怪物 ruinslime,ruinslime,ruinslime　加速 win/2回合/HP 161,94,155　慢速 win/2回合/HP 161,94,155　傷害記錄 4 筆一致
+✅ Lv2 艾倫單人・草原白天 第1場：怪物 goblin,goblin　加速 win/4回合/HP 67　慢速 win/4回合/HP 67　傷害記錄 6 筆一致
+✅ Lv7 艾倫＋莉雅 vs 蝙蝠×3（莉雅熟練度全滿） 第1場：怪物 bat,bat,bat　加速 win/2回合/HP 143,88　慢速 win/2回合/HP 143,88　傷害記錄 4 筆一致
+✅ Lv4 艾倫單人・草原晚上 第1場：怪物 hornwolf　加速 win/2回合/HP 89　慢速 win/2回合/HP 89　傷害記錄 4 筆一致
+✅ Lv10 三人 vs 守衛（頭目） 第1場：怪物 guardian　加速 win/5回合/HP 149,83,127　慢速 win/5回合/HP 149,83,127　傷害記錄 20 筆一致
+✅ Lv5 艾倫＋莉雅・遺跡入口 第1場：怪物 bat,bat,bat,bat　加速 win/3回合/HP 93,60　慢速 win/3回合/HP 93,60　傷害記錄 10 筆一致
+✅ Lv9 三人・遺跡深處 第1場：怪物 ghost,skeleton,skeleton,skeleton,skeleton　加速 win/3回合/HP 171,100,127　慢速 win/3回合/HP 171,100,127　傷害記錄 10 筆一致
+✅ Lv10 艾倫＋布羅 vs 石像鬼＋骷髏兵 第1場：怪物 gargoyle,skeleton　加速 win/2回合/HP 181,158　慢速 win/2回合/HP 181,158　傷害記錄 4 筆一致
+✅ Lv6 三人・遺跡上層 第1場：怪物 ruinslime,ruinslime,ruinslime,ruinslime　加速 win/2回合/HP 141,82,135　慢速 win/2回合/HP 141,82,135　傷害記錄 6 筆一致
+✅ Lv7 艾倫＋莉雅 vs 蝙蝠×3（莉雅熟練度全滿） 第1場：怪物 bat,bat,bat　加速 win/2回合/HP 144,78　慢速 win/2回合/HP 144,78　傷害記錄 5 筆一致
+✅ Lv10 三人 vs 守衛（頭目） 第1場：怪物 guardian　加速 win/5回合/HP 142,70,139　慢速 win/5回合/HP 142,70,139　傷害記錄 22 筆一致
+✅ Lv10 莉雅單人 vs 幽靈×2 第1場：怪物 ghost,ghost　加速 win/1回合/HP 110　慢速 win/1回合/HP 110　傷害記錄 1 筆一致
+✅ Lv8 三人 vs 遺跡史萊姆×3 第1場：怪物 ruinslime,ruinslime,ruinslime　加速 win/2回合/HP 161,94,155　慢速 win/2回合/HP 161,94,155　傷害記錄 4 筆一致
+✅ Lv4 艾倫單人・草原晚上 第1場：怪物 goblin,goblin　加速 win/2回合/HP 102　慢速 win/2回合/HP 102　傷害記錄 3 筆一致
+✅ Lv2 艾倫單人・草原白天 第1場：怪物 slime,slime　加速 win/2回合/HP 87　慢速 win/2回合/HP 87　傷害記錄 3 筆一致
+✅ Lv9 三人・遺跡深處 第1場：怪物 ghost,ghost,ghost,ghost　加速 win/4回合/HP 171,100,152　慢速 win/4回合/HP 171,100,152　傷害記錄 11 筆一致
+✅ Lv6 三人・遺跡上層 第1場：怪物 skeleton,ruinslime,skeleton,skeleton,ruinslime　加速 win/4回合/HP 141,68,74　慢速 win/4回合/HP 141,68,74　傷害記錄 15 筆一致
+✅ Lv5 艾倫＋莉雅・遺跡入口 第1場：怪物 skeleton,skeleton,skeleton　加速 win/3回合/HP 108,76　慢速 win/3回合/HP 108,76　傷害記錄 6 筆一致
+✅ Lv10 莉雅單人 vs 幽靈×2 第1場：怪物 ghost,ghost　加速 win/2回合/HP 95　慢速 win/2回合/HP 95　傷害記錄 3 筆一致
+✅ Lv10 艾倫＋布羅 vs 石像鬼＋骷髏兵 第1場：怪物 gargoyle,skeleton　加速 win/2回合/HP 181,158　慢速 win/2回合/HP 181,158　傷害記錄 4 筆一致
+✅ Lv8 三人 vs 遺跡史萊姆×3 第1場：怪物 ruinslime,ruinslime,ruinslime　加速 win/2回合/HP 161,94,149　慢速 win/2回合/HP 161,94,149　傷害記錄 5 筆一致
+✅ Lv10 三人 vs 守衛（頭目） 第1場：怪物 guardian　加速 win/5回合/HP 181,67,175　慢速 win/5回合/HP 181,67,175　傷害記錄 14 筆一致
+✅ Lv7 艾倫＋莉雅 vs 蝙蝠×3（莉雅熟練度全滿） 第1場：怪物 bat,bat,bat　加速 win/2回合/HP 142,69　慢速 win/2回合/HP 142,69　傷害記錄 6 筆一致
+
+結果：30/30 場完全一致　加速版 5.3 秒、慢速版 151.9 秒
