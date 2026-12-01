@@ -125,6 +125,27 @@ function drawRoomEdges(g, map, top, bot) {
   sh(ix, top, 12, bot - top, ix, 0, ix + 12, 0);
   sh(ix + iw - 12, top, 12, bot - top, ix + iw, 0, ix + iw - 12, 0);
 }
+// 門口：下牆開一個缺口——地板延伸出去一點、兩邊門柱、外面的光照進來、門內放地墊
+function drawDoorway(g, map, bot) {
+  const st = INT_STYLE[map.interior], ex = map.exitX * T, H = map.h;
+  // 缺口裡：地板多鋪 12px 當門檻，再往下是門外的光（從亮到暗）
+  const f = IMG[st.tiles + '_floor'];
+  g.drawImage(f, (map.exitX % 2) * T, ((H - 1) % 2) * T, T, 12, ex, bot, T, 12);
+  if (map.carpet.includes(map.exitX)) g.drawImage(IMG.int_carpet, 0, 0, T, 12, ex, bot, T, 12);
+  let gr = g.createLinearGradient(0, bot + 10, 0, bot + T);
+  gr.addColorStop(0, 'rgba(255,226,150,0.95)'); gr.addColorStop(0.45, 'rgba(255,214,130,0.35)'); gr.addColorStop(1, 'rgba(255,214,130,0)');
+  g.fillStyle = gr; g.fillRect(ex, bot + 10, T, T - 10);
+  g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(ex, bot + 10, T, 2);   // 門檻的邊
+  // 光照進門內的地板
+  gr = g.createRadialGradient(ex + T / 2, bot, 4, ex + T / 2, bot, T * 1.3);
+  gr.addColorStop(0, 'rgba(255,224,150,0.38)'); gr.addColorStop(1, 'rgba(255,224,150,0)');
+  g.fillStyle = gr; g.fillRect(ex - T, bot - T * 1.3, T * 3, T * 1.3 + 10);
+  // 門柱：下牆兩邊各一根，比牆邊粗一點
+  const post = x => { g.fillStyle = st.edge; g.fillRect(x, bot - 8, 7, 22); g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(x, bot - 8, 7, 2); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x + 5, bot - 6, 2, 20); };
+  post(ex - 5); post(ex + T - 2);
+  // 地墊
+  const mat = IMG.doormat; if (mat && !map.carpet.includes(map.exitX)) g.drawImage(mat, Math.round(ex + (T - mat.width) / 2), bot - mat.height - 4);
+}
 function bakeInteriorKit(map) {
   const st = INT_STYLE[map.interior], kit = IMG[st.kit], W = map.w, H = map.h;
   const [c, g] = makeCanvas(W * T, H * T), blocked = new Set();
@@ -137,8 +158,7 @@ function bakeInteriorKit(map) {
     drawFloor(g, map, x, y);
   }
   drawRoomEdges(g, map, 2 * T, (H - 1) * T);
-  // 門口：只取門框和光（下半），疊在地板上
-  g.drawImage(kit, 3 * T, 2 * T + 20, T, T - 20, map.exitX * T, (H - 2) * T + 20, T, T - 20);
+  drawDoorway(g, map, (H - 1) * T);
   return { canvas: c, blocked };
 }
 function bakeInterior(map) {
