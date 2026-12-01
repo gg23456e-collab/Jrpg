@@ -243,7 +243,7 @@ function menu(title, items, back, opt = {}) {
   el.insertAdjacentHTML('beforeend', `<div class="b-title">${title}${back && !document.body.classList.contains('touch') ? '　<span class="dim">（Esc 返回）</span>' : ''}</div>`);
   items.forEach((it, i) => {
     const b = document.createElement('button'); b.className = 'b-item'; b.disabled = !!it.disabled;
-    const ic = BATTLE_ICON[it.label] != null ? `<i class="bico" style="--i:${BATTLE_ICON[it.label]}"></i>` : it.label === '防禦' ? '<i class="bico shield"></i>' : '';
+    const ic = BATTLE_ICON[it.label] != null ? `<i class="bico" style="--i:${BATTLE_ICON[it.label]}"></i>` : '';
     b.innerHTML = `<span>${ic}${it.label}</span><small>${it.sub || ''}</small>`;
     b.onclick = () => { if (!it.disabled) { B.menu.sel = i; menuSel(); sfx('ok'); it.pick(); } };
     b.onmouseenter = () => { if (!it.disabled) { B.menu.sel = i; menuSel(); } };
@@ -939,7 +939,7 @@ async function endBattle(result) {
 
 // ---------- 頭像、行動順序、敵人名牌 ----------
 const faceImg = id => IMG['por_' + id] ? `<img class="b-face" src="assets/portraits/${id}.png?${VERSION}" alt="">` : '';
-const BATTLE_ICON = { 攻擊: 6, 技能: 9, 道具: 5, 查看: 8, 逃跑: 10 };
+const BATTLE_ICON = { 攻擊: 0, 技能: 1, 防禦: 2, 道具: 3, 查看: 4, 逃跑: 5, 放過牠: 6, 不理牠: 0, 等待: 7 };
 // 下指令的時候：照速度預測這回合的順序（實際會有一點隨機）
 function predictOrder() {
   const us = [...B.party, ...B.enemies].filter(u => u.alive);
