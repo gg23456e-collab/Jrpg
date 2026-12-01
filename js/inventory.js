@@ -369,6 +369,7 @@ function shopState(id) {
 function shopClosed(id) {
   const sh = SHOPS[id], n = shopNpc(id);
   if (sh.marco && !marcoHere()) return '篷車不在。';
+  if (S.fallen && S.fallen[n.id]) return '店門緊閉著。門口放著一束已經乾掉的花……';
   if (n.inParty) return `${shortName(n)}跟你一起去冒險了，店暫時沒開。`;
   if (!inSpan(hourNow(), sh.hours[0], sh.hours[1])) return `現在不是營業時間。（${sh.hours[0]}:00～${sh.hours[1]}:00）`;
   if (!n.visible || (n.map || 'village') !== S.mapId) return `${shortName(n)}不在這裡。`;

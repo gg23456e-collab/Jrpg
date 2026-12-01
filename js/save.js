@@ -52,7 +52,7 @@ function makeSave() {
     minutes: S.minutes, day: S.day, flags: S.flags,
     party: S.party, left: S.left || {}, bag: S.bag, gold: S.gold, encounter: S.encounter,
     bagCap: S.bagCap, storage: S.storage, shops: S.shops, buyback: S.buyback, marco: S.marco, sortQ: !!S.sortQ,
-    book: S.book || {}, rep: S.rep || {}, spared: S.spared || [], dun: S.dun || {},
+    book: S.book || {}, rep: S.rep || {}, fallen: S.fallen || {}, spared: S.spared || [], dun: S.dun || {},
     npcs: S.npcs.map(n => ({ id: n.id, x: n.x, y: n.y, dir: n.dir, visible: n.visible, pi: n.pi || 0, map: n.map || 'village' })),
   };
 }
@@ -66,7 +66,7 @@ function applySave(d) {
   S.bag = Array.isArray(d.bag) ? d.bag : Object.entries(d.bag || {}).filter(([k, n]) => ITEMS[k] && n > 0).map(([k, n]) => makeStack(k, n));
   S.bag = S.bag.filter(x => ITEMS[x.id]);
   S.bagCap = d.bagCap || BAG_START; S.storage = d.storage || []; S.shops = d.shops || {}; S.buyback = d.buyback || {}; S.marco = d.marco || null; S.sortQ = !!d.sortQ;
-  S.book = d.book || {}; S.rep = d.rep || {}; S.spared = d.spared || []; S.mobs = {}; S.lastMob = null;
+  S.book = d.book || {}; S.rep = d.rep || {}; S.fallen = d.fallen || {}; S.spared = d.spared || []; S.mobs = {}; S.lastMob = null;
   S.dun = d.dun || {}; S.mapCache = {};
   for (const n of S.npcs) n.inParty = S.party.some(m => m.id === n.id);
   for (const sn of d.npcs || []) { const n = S.npcs.find(x => x.id === sn.id); if (n) Object.assign(n, sn, { target: null, wait: 0 }); }
@@ -85,18 +85,59 @@ function slotLabel(i) {
 }
 
 // ---------- 教會 ----------
+// 救瀕死免費；治療 HP／MP 看實際恢復多少收奉獻金；清傷痕另外收費（數字暫定）
+const repMul = () => 1;   // 聲望倍率：聲望系統還沒做，先固定 ×1（之後：很好 0.7／普通 1／不好 1.5／很差 2）
+function healCost() {
+  let hp = 0, mp = 0;
+  for (const m of S.party) { const st = heroStats(m); hp += st.hp - Math.max(m.hp, 1); mp += st.mp - m.mp; }
+  return Math.ceil((hp * 0.2 + mp * 1) * repMul());
+}
+const scarCost = m => Math.ceil((m.scars || 0) * 30 * Math.max(1, m.lv / 5) * repMul());
+async function churchHeal(elvin) {
+  const downed = S.party.filter(m => m.hp <= 0), cost = healCost(), poisoned = S.party.some(m => m.poison);
+  if (!downed.length && !cost && !poisoned) return say('神父 艾爾文', ['大家看起來都很健康。願光守護你們。'], elvin);
+  const opts = [], acts = [];
+  if (cost || poisoned) { opts.push(`全部治好（奉獻 ${cost} 金）`); acts.push('all'); }
+  if (downed.length) { opts.push('只救起倒下的人（免費）'); acts.push('revive'); }
+  opts.push('算了'); acts.push(null);
+  const lines = [downed.length ? `${downed.map(m => HEROES[m.id].name).join('、')}倒下了……我先把他們救起來，這不用錢。` : '要治療嗎？']
+    .concat(cost ? [`要把大家的傷和魔力都補滿的話，需要奉獻 ${cost} 金。（你有 ${S.gold} 金）`] : []);
+  await say('神父 艾爾文', lines, elvin);
+  const a = acts[await choose('治療', opts)];
+  if (!a) return;
+  if (a === 'all' && S.gold < cost) return say('神父 艾爾文', ['……奉獻金好像不太夠呢。', downed.length ? '倒下的人我還是可以免費救起來。' : '等手頭寬裕一點再來吧。'], elvin);
+  for (const m of downed) m.hp = 1;
+  if (a === 'all') { S.gold -= cost; for (const m of S.party) { const st = heroStats(m); m.hp = st.hp; m.mp = st.mp; delete m.poison; } }
+  sfx('heal');
+  await say(null, a === 'all' ? ['神父為大家祈禱，溫暖的光包住了身體……', '（HP、MP 全部回復了，身上的毒也解了）'] : ['神父把倒下的人扶了起來。', '（瀕死的隊友回到 1 HP。傷痕還在）']);
+}
+async function churchScars(elvin) {
+  const list = S.party.filter(m => m.scars);
+  await say('神父 艾爾文', ['傷痕是靈魂上的裂縫。再多幾道，就算是我也救不回來了。', '要清掉的話，需要舉行一個小小的儀式。'], elvin);
+  const total = list.reduce((t, m) => t + scarCost(m), 0);
+  const opts = list.map(m => `${HEROES[m.id].name}（傷痕 ${m.scars}）　${scarCost(m)} 金`);
+  if (list.length > 1) opts.push(`全部（${total} 金）`);
+  opts.push('算了');
+  const k = await choose(`清除傷痕（你有 ${S.gold} 金）`, opts);
+  if (k < 0 || k === opts.length - 1) return;
+  const who = k < list.length ? [list[k]] : list, cost = who.reduce((t, m) => t + scarCost(m), 0);
+  if (S.gold < cost) return say('神父 艾爾文', ['……奉獻金好像不太夠呢。'], elvin);
+  S.gold -= cost; for (const m of who) delete m.scars;
+  sfx('levelup');
+  await say(null, [`神父低聲唸著禱詞……${who.map(m => HEROES[m.id].name).join('、')}身上的傷痕消失了。`]);
+}
 async function churchMenu(obj) {
   const elvin = S.npcs.find(n => n.id === 'elvin');
   await say(null, obj.text);
   while (true) {
-    const opts = ['休息（回復 HP、MP）', '買東西', '存檔', '存檔碼（匯出／匯入）', '離開'];
+    const scarred = S.party.some(m => m.scars);
+    const opts = ['治療', ...(scarred ? ['清除傷痕'] : []), '買東西', '存檔', '存檔碼（匯出／匯入）', '離開'];
     const o = opts[await choose('教會', opts)];
-    const i = ['休息（回復 HP、MP）', '存檔', '存檔碼（匯出／匯入）'].indexOf(o);
+    const i = ['治療', '存檔', '存檔碼（匯出／匯入）'].indexOf(o);
     if (o === '買東西') { const why = shopClosed('church'); if (why) await say(null, [why]); else await shopMenu('church'); continue; }
+    if (o === '清除傷痕') { await churchScars(elvin); continue; }
     if (i === 0) {
-      for (const m of S.party) { const st = heroStats(m); m.hp = st.hp; m.mp = st.mp; delete m.poison; }
-      sfx('heal');
-      await say(null, ['你在長椅上靜靜休息了一會兒……', '（HP、MP 全部回復了，身上的毒也解了）']);
+      await churchHeal(elvin);
     } else if (i === 1) {
       const slot = await choose('要存在哪一格？', [1, 2, 3].map(slotLabel));
       if (slot < 0) continue;

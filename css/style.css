@@ -203,5 +203,6 @@ html, body {
 #b-info .bi-name small { color: var(--dim); font-size: 13px; }
 #b-menu.one-col { grid-template-columns: 1fr; }
 #b-menu.one-col .b-item span { overflow: visible; }
+#hud-hp .scar, .pm-name .scar { color: #ff7a7a; font-size: 11px; font-weight: normal; border: 1px solid #ff7a7a; border-radius: 3px; padding: 0 2px; margin-left: 3px; }
 #hud-hp .psn { color: #c08aff; font-size: 12px; border: 1px solid #c08aff; border-radius: 3px; padding: 0 2px; }
 .touch #b-info { top: max(44px, calc(env(safe-area-inset-top) + 40px)); font-size: 13px; padding: 6px 10px; }

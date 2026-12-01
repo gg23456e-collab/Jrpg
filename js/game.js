@@ -122,7 +122,7 @@ function buildMap(map) {
 const WHEN = { marco: () => marcoHere() };
 const objOn = o => !o.when || WHEN[o.when]();
 // 每個 NPC 在哪張地圖（作息裡可以寫 map，預設在村子）
-const npcsHere = () => S.npcs.filter(n => !n.inParty && (n.map || 'village') === S.mapId);
+const npcsHere = () => S.npcs.filter(n => !n.inParty && !(S.fallen && S.fallen[n.id]) && (n.map || 'village') === S.mapId);
 
 // ---------- 碰撞 ----------
 const FOOT = { w: 18, h: 8 };
@@ -506,7 +506,7 @@ function bubble(x, y) {
 function hud() {
   const hero = S.party[0];
   if (hero) $('hud-hp').innerHTML = S.party.map(m => { const st = heroStats(m);
-    return `<div>${HEROES[m.id].name} Lv${m.lv}　HP <span class="${m.hp < st.hp * 0.3 ? 'low' : ''}">${m.hp}/${st.hp}</span>${m.poison ? ' <span class="psn">毒</span>' : ''}</div>`; }).join('') + `<div>${S.gold} G</div>`;
+    return `<div>${HEROES[m.id].name} Lv${m.lv}　HP <span class="${m.hp < st.hp * 0.3 ? 'low' : ''}">${m.hp}/${st.hp}</span>${m.poison ? ' <span class="psn">毒</span>' : ''}${m.scars ? ` <span class="scar">傷${m.scars}</span>` : ''}</div>`; }).join('') + `<div>${S.gold} G</div>`;
   const m = Math.floor(S.minutes), hh = Math.floor(m / 60), mm = m % 60;
   const season = SEASONS[Math.floor(S.day / 30) % 4], d = S.day % 30 + 1;
   $('date').textContent = `${season} 第${d}日（${WEEKDAYS[S.day % 7]}曜）`;

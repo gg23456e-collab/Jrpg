@@ -25,7 +25,7 @@ function newHero(id, lv = 1) {
 // ---------- 開始戰鬥 ----------
 function startBattle(list, opt = {}) {
   const B_ = B;
-  B_.boss = !!opt.boss; B_.dim = 0; B_.banner = null; B_.skip = false; B_.canSkip = false;
+  B_.boss = !!opt.boss; B_.forceLose = false; B_.dim = 0; B_.banner = null; B_.skip = false; B_.canSkip = false;
   B_.on = true; B_.over = false; B_.turn = 0; B_.popups = []; B_.parts = []; B_.projs = []; B_.bolts = []; B_.flashScreen = 0; B_.slashes = []; B_.quake = 0; B_.freeze = 0; B_.hurtFlash = 0; B_.msgText = ''; B_.target = null;
   // 偶爾史萊姆會換成金色史萊姆
   list = list.map(id => id === 'slime' && Math.random() < GOLDSLIME_RATE ? 'goldslime' : id);
@@ -110,14 +110,38 @@ async function battleLoop() {
       if (a.type === 'guard' || await canAct(a.actor)) await doAction(a);
       renderParty();
       if (await onlyBeggars() || enemiesGone()) return endBattle('win');
-      if (B.party.every(p => !p.alive)) return endBattle('lose');
+      if (wiped()) return endBattle('lose');
     }
     // 回合結束：中毒扣血、狀態倒數
     await tickStatuses();
     await reassemble();
     if (enemiesGone()) return endBattle('win');
-    if (B.party.every(p => !p.alive)) return endBattle('lose');
+    if (wiped()) return endBattle('lose');
   }
+}
+
+// 全滅：大家都倒了，或艾倫傷痕滿了
+const wiped = () => B.forceLose || B.party.every(p => !p.alive);
+
+// ---------- 傷痕與真正死亡 ----------
+// 瀕死的人不會被單體攻擊打，但範圍攻擊會掃到他，每次留 1 道傷痕；3 道＝真正死亡（艾倫則是強制全滅）
+const SCAR_MAX = 3;
+const downedOf = () => B.party.filter(p => !p.alive && !p.dead);
+async function scarDowned(list) {
+  for (const p of list) {
+    if (p.alive || p.dead || B.forceLose) continue;
+    p.m.scars = (p.m.scars || 0) + 1; p.flash = 1; B.quake = 3; sfx('thud');
+    popup(p.x, p.y - 44, `傷痕 ${p.m.scars}/${SCAR_MAX}`, '#ff6a6a', 0.95);
+    msg(`倒下的${p.name}也被掃到了……（傷痕 ${p.m.scars}/${SCAR_MAX}）`); renderParty(); await wait(800);
+    if (p.m.scars >= SCAR_MAX) await trueDeath(p);
+  }
+}
+async function trueDeath(p) {
+  if (p.m.id === 'allen') { msg(`${p.name}傷得太重，再也撐不住了……`); await wait(1000); B.forceLose = true; return; }
+  p.dead = true; p.m.dead = true; sfx('die');
+  msg(`${p.name}……再也沒有站起來。`);
+  await tween(900, k => p.alpha = 1 - 0.75 * k);
+  renderParty(); await wait(400); await waitConfirm();
 }
 
 // 敵人都倒了（散架中的骷髏不算）
@@ -560,6 +584,7 @@ async function tryEscape(p) {
 function condOk(e, c) {
   if (c === 'slimes3') return !B.merged && B.enemies.filter(x => x.alive && x.id === e.id && !x.big).length >= 3;
   if (c === 'gold') return S.gold > 0 && !e.stolen;
+  if (c === 'downed') return !e.executing && downedOf().some(p => p.m.id !== 'allen');
   if (c === 'aloneLow') return !e.called && B.enemies.filter(x => x.alive).length === 1 && e.hp < e.maxhp * 0.4 && B.enemies.length < 6;
   return true;
 }
@@ -581,6 +606,16 @@ async function enemyAct(e) {
   if (e.fleeNext || (d.flee && Math.random() < d.flee) || (e.scared && Math.random() < 0.5)) return enemyFlee(e);
   // 蓄力完成：打出強力攻擊
   if (e.charging) { const mv = e.charging; e.charging = null; e.glow = 0; return strike(e, pickTarget(e), mv.power, 'phys', mv.name); }
+  // 處決：上一回合預告過，倒下的人還沒被救起來就真正死亡
+  if (e.executing) {
+    const t = e.executing; e.executing = null; e.glow = 0;
+    if (!t.alive && !t.dead) {
+      msg(`${e.name}的處決！`); e.pose = 'attack'; sfx('crit'); B.flashScreen = 0.4;
+      await tween(160, k => e.ox = 60 * ease(k)); t.flash = 1; await wait(300);
+      await tween(200, k => e.ox = 60 * (1 - ease(k))); e.ox = 0; e.pose = 'idle';
+      return trueDeath(t);
+    }
+  }
   // 快輸了：有智慧的會求饒
   if (d.smart && !e.begged && e.hp < e.maxhp * 0.25 && Math.random() < 0.7) return enemyBeg(e);
   const night = inSpan(hourNow(), 19, 6);
@@ -607,6 +642,12 @@ async function enemyAct(e) {
     await wait(900); return;
   }
   if (mv.special === 'steal') return enemySteal(e);
+  if (mv.special === 'execute') {
+    const t = pick(downedOf().filter(p => p.m.id !== 'allen'));
+    e.executing = t; e.glow = 1; sfx('charge');
+    msg(`${e.name}盯上了倒下的${t.name}……！（下一回合前沒救起來就會被處決）`); popup(t.x, t.y - 50, '處決預告', '#ff4a4a', 1);
+    await wait(1100); return;
+  }
   if (mv.special === 'call') return enemyCall(e);
   if (mv.special === 'howl') return enemyHowl(e, mv);
   if (mv.special === 'merge') return enemyMerge(e);
@@ -812,12 +853,13 @@ async function enemySweep(e, mv) {
   e.glow = 1; sfx('charge'); await wait(350);
   e.pose = 'attack'; sfx('swing');
   await tween(160, k => e.ox = 50 * ease(k));
-  const hit = B.party.filter(p => p.alive);
+  const hit = B.party.filter(p => p.alive), down = downedOf();
   for (const t of hit) { const r = calcDamage(e, t, mv.power, 'phys'); t.hp = Math.max(0, t.hp - r.dmg); hitFx(e, t, r, 'slash'); onHit(t); }
   B.quake = 6; renderParty(); await wait(450);
   await tween(220, k => e.ox = 50 * (1 - ease(k)));
   e.ox = 0; e.pose = 'idle'; e.glow = 0;
   for (const t of hit) if (t.hp <= 0 && t.alive) await knockOut(t); else if (t.alive) t.pose = 'idle';
+  await scarDowned(down);
   await wait(200);
 }
 // 解除狀態（道具、技能）：types 是陣列，或 'all'（全部負面狀態）
@@ -877,6 +919,12 @@ async function endBattle(result) {
     stopMusic(2.0);
     msg('艾倫一行人全滅了……'); await wait(900); await waitConfirm();
   }
+  // 真正死亡的隊友離開隊伍
+  for (const p of B.party.filter(q => q.dead)) {
+    S.party.splice(S.party.indexOf(p.m), 1);
+    S.fallen = S.fallen || {}; S.fallen[p.m.id] = { day: S.day, lv: p.m.lv };
+    const n = S.npcs.find(x => x.id === p.m.id); if (n) { n.inParty = false; n.visible = false; }
+  }
   // 中毒會帶出戰鬥：在地圖上持續一段時間（每剩 1 回合 = 遊戲裡 12 分鐘）
   for (const p of B.party) if (p.alive && hasSt(p, 'poison')) p.m.poison = { pow: p.sts.poison.pow, min: p.sts.poison.turns * 12, src: p.sts.poison.src };
   B.on = false; B.menu = null; B.pickFrom = null; hideInfo();
@@ -892,7 +940,7 @@ function renderParty() {
   $('b-party').innerHTML = B.party.map(p => {
     const m = p.m, st = heroStats(m), hpPct = p.hp / p.maxhp * 100, mpPct = m.mp / st.mp * 100;
     return `<div class="pm ${B.active === p ? 'active' : ''} ${p.alive ? '' : 'ko'}">
-      <div class="pm-name"><span>${p.name}</span><small>${p.alive ? 'Lv' + m.lv : '瀕死'}${p.guard ? '・防禦' : ''}${statusIcons(p)}</small></div>
+      <div class="pm-name"><span>${p.name}</span><small>${p.dead ? '死亡' : p.alive ? 'Lv' + m.lv : '瀕死'}${m.scars && !p.dead ? `<b class="scar">傷${m.scars}</b>` : ''}${p.guard ? '・防禦' : ''}${statusIcons(p)}</small></div>
       <div class="bar hp ${hpPct < 30 ? 'low' : ''}"><i style="width:${hpPct}%"></i><span>${p.hp}/${p.maxhp}</span></div>
       <div class="bar mp"><i style="width:${mpPct}%"></i><span>${m.mp}/${st.mp}</span></div>
     </div>`;
