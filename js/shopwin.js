@@ -31,7 +31,7 @@ function npcWindow(cfg) {
     let tab = cfg.start || 0, sel = 0, qty = 1, chip = 0, armed = null, items = [], act = null, busy = false;
     const W = { pick: null, info: null, say: t => { $('pw-line').textContent = t; }, refresh: () => draw() };
     const T = () => cfg.tabs[tab];
-    const finish = () => { S.choice = null; root.classList.add('hidden'); done(); };
+    const finish = () => { S.choice = null; root.classList.add('hidden'); if (cfg.onTab) cfg.onTab(tab); done(); };
 
     // 店主的臉（跟對話框一樣，從走路圖裁下來）
     const fc = $('pw-face'), g = fc.getContext('2d');
@@ -44,7 +44,7 @@ function npcWindow(cfg) {
     const move = d => { if (!items.length) return; const n = Math.max(0, Math.min(items.length - 1, sel + d)); if (n !== sel) { sel = n; qty = 1; armed = null; W.pick = null; W.info = null; sfx('cursor'); draw(); } };
     const setQty = d => { if (!act || !act.qty) return; const n = Math.max(1, Math.min(act.qty, qty + d)); if (n !== qty) { qty = n; sfx('cursor'); drawFoot(); } };
     const doAct = async () => {
-      if (busy || !act || act.why) return;
+      if (busy || !act || act.why || !act.label) return;
       if (act.confirm && armed !== sel) { armed = sel; sfx('cursor'); drawFoot(); return; }
       busy = true; armed = null;
       try { await act.run(act.qty ? qty : 1); } finally { busy = false; }
@@ -78,9 +78,11 @@ function npcWindow(cfg) {
       if (act && act.qty) qty = Math.max(1, Math.min(qty, act.qty));
       let h = '';
       if (act) {
-        if (act.qty > 1 && !act.why) h += `<div class="pw-step"><button data-q="-1" aria-label="減少">−</button><span>${qty}</span><button data-q="1" aria-label="增加">＋</button><button class="pw-max" data-q="max">全部</button></div>`;
+        if (act.qty > 1 && (!act.why || act.alt)) h += `<div class="pw-step"><button data-q="-1" aria-label="減少">−</button><span>${qty}</span><button data-q="1" aria-label="增加">＋</button><button class="pw-max" data-q="max">全部</button></div>`;
         const tot = act.why ? `<span class="pw-why">${act.why}</span>` : act.total ? act.total(qty) : act.unit != null ? `共 <b>${act.unit * qty}</b> G` : '';
-        h += `<span class="pw-total">${tot}</span><button class="pw-go${armed === sel ? ' armed' : ''}" data-go="1" ${act.why ? 'disabled' : ''}>${armed === sel && act.confirm ? act.confirm : act.label}</button>`;
+        h += `<span class="pw-total">${tot}</span>`;
+        (act.alt || []).forEach((a, i) => { h += `<button class="pw-alt${armed === 'alt' + i ? ' armed' : ''}" data-alt="${i}" ${a.why ? 'disabled' : ''}>${armed === 'alt' + i && a.confirm ? a.confirm(qty) : a.label}</button>`; });
+        if (act.label) h += `<button class="pw-go${armed === sel ? ' armed' : ''}" data-go="1" ${act.why ? 'disabled' : ''}>${armed === sel && act.confirm ? act.confirm : act.label}</button>`;
       }
       $('pw-foot').innerHTML = h;
       $('pw-foot').querySelectorAll('[data-q]').forEach(b => b.dataset.q === 'max' ? (b.onclick = () => { qty = act.qty; sfx('cursor'); drawFoot(); }) : pwHold(b, () => setQty(+b.dataset.q)));
@@ -89,13 +91,19 @@ function npcWindow(cfg) {
       const b = e.target.closest('button'); if (!b || busy) return;
       if (b.id === 'pw-close') { sfx('back'); return finish(); }
       if (b.dataset.tab) { if (+b.dataset.tab !== tab) { sfx('cursor'); setTab(+b.dataset.tab); } return; }
-      if (b.dataset.chip) { chip = +b.dataset.chip; sel = 0; qty = 1; armed = null; sfx('cursor'); return draw(); }
-      if (b.dataset.i) { const i = +b.dataset.i; if (i === sel && !items[i].off) return doAct(); sel = i; qty = 1; armed = null; W.pick = null; W.info = null; sfx('cursor'); return draw(); }
+      if (b.dataset.chip) { chip = +b.dataset.chip; sel = 0; qty = 1; armed = null; W.pick = null; sfx('cursor'); return draw(); }
+      if (b.dataset.i) { const i = +b.dataset.i; if (i === sel && !items[i].off && act && act.label) return doAct(); sel = i; qty = 1; armed = null; W.pick = null; W.info = null; sfx('cursor'); return draw(); }
       if (b.dataset.pick) { W.pick = +b.dataset.pick; sfx('cursor'); return draw(); }
       if (b.dataset.go) return doAct();
+      if (b.dataset.alt) {
+        const a = act && act.alt && act.alt[+b.dataset.alt]; if (!a || a.why) return;
+        if (a.confirm && armed !== 'alt' + b.dataset.alt) { armed = 'alt' + b.dataset.alt; sfx('cursor'); return drawFoot(); }
+        armed = null; busy = true; Promise.resolve(a.run(qty)).finally(() => { busy = false; qty = 1; draw(); }); return;
+      }
       if (b.dataset.extra) {
         const ex = T().extra(); if (!ex) return;
-        if (armed !== 'extra') { armed = 'extra'; sfx('cursor'); return draw(); }
+        if (ex.confirm && armed !== 'extra') { armed = 'extra'; sfx('cursor'); return draw(); }
+        sfx('ok');
         armed = null; busy = true; Promise.resolve(ex.run(W)).finally(() => { busy = false; draw(); });
       }
     };
@@ -119,7 +127,7 @@ function npcWindow(cfg) {
 
 // ---------- 共用的分頁內容 ----------
 // 裝備：每個隊友換上之後的數值變化
-function equipCompare(s) {
+function pwEquipCompare(s) {
   const d = ITEMS[s.id]; if (d.type !== 'equip') return '';
   const neu = equipStats({ id: s.id, g: s.g ?? 1, aff: s.aff || [] });
   const rows = S.party.map(m => {
@@ -130,7 +138,7 @@ function equipCompare(s) {
   });
   return `<div class="pw-cmp">${rows.join('')}</div>`;
 }
-const pwDetail = (s, extra = '') => `<b class="pw-n">${pwLabel(s)}</b><span class="pw-d">${itemDesc(s)}</span>${extra}${equipCompare(s)}`;
+const pwDetail = (s, extra = '') => `<b class="pw-n">${pwLabel(s)}</b><span class="pw-d">${itemDesc(s)}</span>${extra}${pwEquipCompare(s)}`;
 const pwShopMoney = id => () => {
   const st = SHOPS[id].funds ? shopState(id) : null;
   return `你的錢 <b>${S.gold}</b> G${st ? `<br><small>店裡的收購金 ${st.funds} G</small>` : ''}<br><small>背包 ${usedSlots()}/${bagCap()}</small>`;

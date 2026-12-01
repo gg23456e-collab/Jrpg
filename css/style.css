@@ -327,3 +327,23 @@ html, body {
   #pw .pw-ti { --s: 22px; } #pw .pw-fl { width: 56px; height: 20px; }
   #pw .pw-ar button { width: 38px; height: 38px; }
 }
+/* 冒險手記 */
+#pw .pw-alt { padding: 5px 12px; background: rgba(255,248,225,.4); border: 1px solid var(--line); border-radius: 3px; }
+#pw .pw-alt.armed { background: #c2410c; color: #f6e7c4; border-color: #c2410c; }
+#pw .pw-alt:disabled { opacity: .35; }
+#pw .pw-chip small { font-size: 11px; opacity: .85; }
+#pw .pw-cands { display: flex; flex-direction: column; gap: 2px; }
+#pw .pw-cand { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; padding: 2px 8px; background: transparent; border: 1px solid transparent; border-left: 3px solid transparent; }
+#pw .pw-cand.on { background: var(--sel); border-left-color: var(--red); }
+#pw .pw-cand .pw-r { font-size: 13px; }
+#pw .pw-page { padding-bottom: 6px; border-bottom: 1px dashed var(--line); }
+#pw .pw-page:last-child { border-bottom: 0; }
+#pw[data-accent="journal"] .pw-paper::before { background:
+  radial-gradient(ellipse 14% 10% at 90% 86%, rgba(30,30,40,.18), transparent 70%),
+  radial-gradient(ellipse 60% 55% at 50% 45%, #f0e0b8 0%, #e4cd9c 60%, #c9a86e 92%, #a98450 100%); }
+#pw[data-accent="dungeon"] .pw-paper::before { background:
+  radial-gradient(ellipse 20% 16% at 20% 80%, rgba(60,70,60,.28), transparent 70%), radial-gradient(ellipse 14% 20% at 85% 25%, rgba(60,70,60,.22), transparent 70%),
+  radial-gradient(ellipse 60% 55% at 50% 45%, #ddc99c 0%, #cdb27e 60%, #a88a56 92%, #806640 100%); }
+#pw .pw-head { padding-left: 34px; }
+#pw-foot:empty { display: none; }
+@media (max-height: 460px) { #pw .pw-head { padding-left: 28px; } }

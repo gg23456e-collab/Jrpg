@@ -219,19 +219,6 @@ async function chooseQty(title, max, unitPrice, verb = '') {
   return i < 0 ? 0 : qs[i];
 }
 
-// ---------- 地圖上的選單 ----------
-async function fieldMenu() {
-  if (S.choice || S.busy || S.dialog || B.on) return;
-  sfx('ok');
-  while (true) {
-    const i = await choose(`選單　　${S.gold} G　　背包 ${usedSlots()}/${bagCap()}`, ['背包', '裝備', '隊伍狀態', '怪物筆記', '關閉']);
-    if (i === 0) await bagMenu();
-    else if (i === 1) await equipMenu();
-    else if (i === 2) await statusMenu();
-    else if (i === 3) await bookMenu();
-    else return;
-  }
-}
 function bagTabOf(s) { const t = typeOf(s); return t === 'use' || t === 'scroll' ? 0 : t === 'mat' || t === 'loot' ? 1 : t === 'equip' ? 2 : 3; }
 function sortBag(list) {
   const cat = s => { const i = CAT_ORDER.indexOf(ITEMS[s.id].cat); return i < 0 ? 99 : i; };
