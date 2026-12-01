@@ -26,3 +26,30 @@ Row 2: a wooden stool seen from above; a round wooden table seen mostly from abo
 Row 3: a tavern bar stool seen from above; a single bed seen mostly from above (pillow at the top, blanket covering most of it); a round woven rug lying flat on the floor; a wooden crate.
 Real pixel art: every art pixel is a crisp square, no anti-aliasing, no blur, no painterly strokes.
 ```
+
+## 3. 其他風格的牆零件（木造那張效果很好，照它的排法）
+**附圖**：`concept/gpt-int-wood-wall.png`（排法）＋該風格第九批的圖（顏色）：石造 `gpt-int-stone.png`、教會 `gpt-int-church.png`、酒館 `gpt-int-tavern.png`
+
+石造：
+```
+Pixel art top-down interior wall kit for a stone blacksmith workshop in a fantasy JRPG. Use EXACTLY the same layout and size as the first attached image (a wooden house wall kit), but with the colors and materials of the second attached image (rough grey-brown stone blocks and worn flagstone floor).
+Top two thirds: one continuous back wall seen from the front, two tiles tall, split into four equal parts from left to right: plain stone wall; stone wall with a thick wooden support beam; stone wall with a small barred window with daylight; stone wall with iron tongs and hammers hanging on a wooden rack.
+Bottom third: two floor panels side by side. Left panel: flagstone floor with a thin dark wall top along its left edge. Right panel: flagstone floor with a thin dark wall top along its bottom edge, and on its right half an open doorway in that bottom wall with a wooden door frame, warm daylight and a small doormat.
+No text, no grid lines. Warm firelight. Real pixel art: every art pixel is a crisp square, no anti-aliasing, no blur.
+```
+
+教會：
+```
+Pixel art top-down interior wall kit for a small village church in a fantasy JRPG. Use EXACTLY the same layout and size as the first attached image (a wooden house wall kit), but with the colors and materials of the second attached image (white stone bricks with a light blue trim, pale cream stone floor tiles).
+Top two thirds: one continuous back wall seen from the front, two tiles tall, split into four equal parts from left to right: plain white stone wall; white stone wall with a pale stone pillar; white stone wall with a tall arched stained glass window in blue, gold and red; white stone wall with a lit brass candle holder.
+Bottom third: two floor panels side by side. Left panel: pale stone floor with a thin dark blue-grey wall top along its left edge. Right panel: pale stone floor with a thin dark wall top along its bottom edge, and on its right half an open doorway in that bottom wall with a stone door frame, soft daylight and a small doormat.
+No text, no grid lines. Soft holy light. Real pixel art: every art pixel is a crisp square, no anti-aliasing, no blur.
+```
+
+酒館：
+```
+Pixel art top-down interior wall kit for a cozy village tavern in a fantasy JRPG. Use EXACTLY the same layout and size as the first attached image (a wooden house wall kit), but with the colors and materials of the second attached image (dark reddish-brown wood panels and dark plank floor).
+Top two thirds: one continuous back wall seen from the front, two tiles tall, split into four equal parts from left to right: plain dark wood panel wall; the same wall with a thick vertical wooden beam; the same wall with a brass oil lamp glowing warmly; the same wall with a mounted deer antler trophy.
+Bottom third: two floor panels side by side. Left panel: dark plank floor with a thin very dark wall top along its left edge. Right panel: dark plank floor with a thin very dark wall top along its bottom edge, and on its right half an open doorway in that bottom wall with a wooden door frame, warm light and a small doormat.
+No text, no grid lines. Warm evening light. Real pixel art: every art pixel is a crisp square, no anti-aliasing, no blur.
+```
