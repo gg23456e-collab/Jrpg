@@ -561,7 +561,9 @@ html, body {
 @keyframes sk-tw { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
 #pw .sk-n { cursor: pointer; } #pw .sk-hit { fill: transparent; }
 #pw .sk-c { fill: #2a3352; stroke: #4a5680; stroke-width: 2; }
-#pw .sk-n.can .sk-c { fill: #1e2a4a; stroke: #8fe3ff; }
+#pw .sk-n.can .sk-c { fill: #2a4a70; stroke: #bff0ff; stroke-width: 2.5; }
+#pw .sk-can { fill: rgba(143,227,255,.18); stroke: #8fe3ff; stroke-width: 1.5; animation: sk-pulse 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes sk-pulse { 0%, 100% { opacity: .35; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.15); } }
 #pw .sk-n.pend .sk-c { fill: #7fd8f0; stroke: #e0fbff; }
 #pw .sk-n.on .sk-c { fill: #ffe9a8; stroke: #fff7da; }
 #pw .sk-glow { fill: rgba(255,220,120,.25); } #pw .sk-n.pend .sk-glow { fill: rgba(143,227,255,.25); }

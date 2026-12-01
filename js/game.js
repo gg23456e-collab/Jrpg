@@ -628,7 +628,7 @@ async function fadeTo(v, ms, color = '#000') {
   while (true) { const k = Math.min(1, (performance.now() - t0) / ms); S.fade = a + (v - a) * k; if (k >= 1) break; await wait(16); }
 }
 async function changeMap(to, at) {
-  S.busy = true; S.keys.clear();
+  S.busy = true; S.keys.clear(); S.goto = null;   // 滑鼠點出口：換地圖後不要繼續走
   await fadeTo(1, 250);
   dungeonTransit(S.map, MAPS[to]);
   useMap(to); S.player.x = at[0] * T; S.player.y = at[1] * T; resetTrail();
@@ -871,7 +871,12 @@ addEventListener('keydown', e => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (B.on) { e.preventDefault(); if (B.canSkip) { B.skip = true; return; } if (!e.repeat || holdKey(k)) battleKey(k); return; }
   if (S.choice && S.choice.codebox) return;   // 存檔碼的文字框：讓鍵盤正常打字、貼上
-  if (S.choice) { e.preventDefault(); if (!e.repeat || holdKey(k)) (S.choice.key || choiceKey)(k); return; }
+  if (S.choice) {
+    e.preventDefault();
+    // 選單剛打開的 0.3 秒內不吃確認鍵：避免同一下 Enter 打開又確認（例如旅館直接扣錢）
+    if ([' ', 'Enter', 'z', 'e'].includes(k) && performance.now() - (S.choice.t0 || 0) < 300) return;
+    if (!e.repeat || holdKey(k)) (S.choice.key || choiceKey)(k); return;
+  }
   if (S.busy) return;
   if (['m', 'i', 'Escape', 'Tab'].includes(k)) { e.preventDefault(); if (!e.repeat && !S.dialog) fieldMenu(); return; }
   if ([' ', 'Enter', 'e', 'z'].includes(k)) { e.preventDefault(); if (!e.repeat) interact(); return; }

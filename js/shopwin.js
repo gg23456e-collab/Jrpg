@@ -110,7 +110,8 @@ function npcWindow(cfg) {
       if (b.dataset.jump) { const [tb, c, i] = b.dataset.jump.split(',').map(Number); sfx('cursor'); setTab(tb); chip = c; sel = i; return draw(); }
       if (b.dataset.tab) { if (+b.dataset.tab !== tab) { const i = +b.dataset.tab; sfx('cursor'); guard(() => setTab(i)); } return; }
       if (b.dataset.chip) { chip = +b.dataset.chip; sel = 0; qty = 1; armed = null; W.pick = null; sfx('cursor'); return draw(); }
-      if (b.dataset.i) { const i = +b.dataset.i; if (i === sel && !items[i].off && act && act.label) return doAct(); sel = i; qty = 1; armed = null; W.pick = null; W.info = null; sfx('cursor'); return draw(); }
+      if (b.dataset.i) { const i = +b.dataset.i; if (i === sel) return;   // 點已選的那列不會直接買賣，一定要按下面的按鈕
+        sel = i; qty = 1; armed = null; W.pick = null; W.info = null; sfx('cursor'); return draw(); }
       if (b.dataset.pick) { W.pick = +b.dataset.pick; sfx('cursor'); return draw(); }
       if (b.dataset.go) return doAct();
       if (b.dataset.alt) {
@@ -137,7 +138,7 @@ function npcWindow(cfg) {
       else if ([' ', 'Enter', 'z'].includes(k)) doAct();
       else if (['Escape', 'x', 'Backspace'].includes(k)) { if (armed != null) { armed = null; draw(); } else { sfx('back'); guard(finish); } }
     } };
-    S.choice = keys;
+    S.choice = keys; keys.t0 = performance.now();
     root.classList.remove('hidden');
     setTab(tab);
   });
@@ -428,7 +429,8 @@ function tabStore(put) {
     } } : null,
     items: c => sortBag(from().filter(storeOf(c))).map(s => ({ label: pwLabel(s), right: '×' + s.n + (put && s.lock ? '　上鎖' : ''), s })),
     empty: put ? '背包裡沒有可以存的東西。' : '倉庫裡沒有這一類的東西。',
-    detail: it => pwDetail(it.s, `<span class="pw-d">背包有 ${countItem(it.s.id, S.bag)}　倉庫有 ${countItem(it.s.id, S.storage)}</span>`),
+    detail: it => { const same = list => list.filter(x => x.id === it.s.id && (x.q ?? 0) === (it.s.q ?? 0) && (x.g ?? 0) === (it.s.g ?? 0)).reduce((a, x) => a + x.n, 0);   // 同一個星級才算在一起
+      return pwDetail(it.s, `<span class="pw-d">背包有 ${same(S.bag)}　倉庫有 ${same(S.storage)}</span>`); },
     action: (it, W) => {
       const s = it.s, room = roomFor(s, to(), cap());
       const why = !room ? (put ? '倉庫滿了' : typeOf(s) === 'scroll' ? '卷軸最多只能帶 5 張' : '背包滿了') : null;

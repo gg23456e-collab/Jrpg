@@ -23,7 +23,7 @@ function choose(title, options, canCancel = true) {
       list.appendChild(b);
     });
     const mark = () => [...list.children].forEach((b, i) => b.classList.toggle('sel', i === S.choice.sel));
-    S.choice = { items, sel: Math.max(0, items.findIndex(i => !i.disabled)), finish, mark, canCancel };
+    S.choice = { items, sel: Math.max(0, items.findIndex(i => !i.disabled)), finish, mark, canCancel, t0: performance.now() };
     el.classList.remove('hidden'); mark();
   });
 }

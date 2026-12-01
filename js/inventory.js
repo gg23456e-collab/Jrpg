@@ -223,7 +223,7 @@ function listMenu(opts) {
       else if (['Escape', 'x', 'Backspace'].includes(k)) { sfx('back'); finish(null); }
       else { const bt = (opts.buttons || []).find(b => b.hotkey && b.hotkey.toLowerCase() === k); if (bt) { sfx('ok'); finish({ extra: bt.key, tab, i: sel }); } }
     };
-    S.choice = { key, list: true };
+    S.choice = { key, list: true, t0: performance.now() };
     el.classList.remove('hidden'); draw();
   });
 }

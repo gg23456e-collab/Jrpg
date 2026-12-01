@@ -135,6 +135,13 @@ function nodeDesc(n) {
   if (n.passive) return PASSIVES[n.passive].desc;
   return Object.entries(n.stat).map(([k, v]) => treeStatText(k, v)).join('、');
 }
+// 還不能點的格子：沿這條路還差幾格（每格 1 點）
+function offWhy(m, tr, n) {
+  let k = 0, c = n;
+  while (c && nodeState(m, c) !== 'on' && nodeState(m, c) !== 'pend') { k++; c = c.prev && c.prev !== 'root' ? nodeOf(tr, c.prev) : null; }
+  const dir = tr.dirs[n.path] ? tr.dirs[n.path].name : '';
+  return `還不能點：沿${dir}這條路還差 ${k} 格（要 ${k} 點）`;
+}
 function skillCommit(m) { m.tree = [...(m.tree || []), ...SKUI.pending]; SKUI.pending = []; slotsOf(m); }
 
 function jTabSkill() {
@@ -171,7 +178,7 @@ function jTabSkill() {
           : side === 'r' ? `<text x="${x + r + 7}" y="${y + 5}" class="sk-tx ${st}" style="text-anchor:start">${nm}</text>`
           : side === 'l' ? `<text x="${x - r - 7}" y="${y + 5}" class="sk-tx ${st}" style="text-anchor:end">${nm}</text>`
           : `<text x="${x}" y="${y + r + 14}" class="sk-tx ${st}">${nm}</text>`;
-        return `<g class="sk-n ${st} ${n.type}${sel ? ' sel' : ''}" data-node="${n.id}"><circle cx="${x}" cy="${y}" r="${r + 7}" class="sk-hit"/>${st === 'on' || st === 'pend' ? `<circle cx="${x}" cy="${y}" r="${r + 4}" class="sk-glow"/>` : ''}<circle cx="${x}" cy="${y}" r="${r}" class="sk-c"/>${sel ? `<circle cx="${x}" cy="${y}" r="${r + 5}" class="sk-sel"/>` : ''}</g>${label}`;
+        return `<g class="sk-n ${st} ${n.type}${sel ? ' sel' : ''}" data-node="${n.id}"><circle cx="${x}" cy="${y}" r="${r + 12}" class="sk-hit"/>${st === 'can' ? `<circle cx="${x}" cy="${y}" r="${r + 5}" class="sk-can"/>` : ''}${st === 'on' || st === 'pend' ? `<circle cx="${x}" cy="${y}" r="${r + 4}" class="sk-glow"/>` : ''}<circle cx="${x}" cy="${y}" r="${r}" class="sk-c"/>${sel ? `<circle cx="${x}" cy="${y}" r="${r + 5}" class="sk-sel"/>` : ''}</g>${label}`;
       });
       // 方向名稱、背後的線稿（這條路學越多格越亮）、裝飾星和裝飾線
       const learned = k => tr.nodes.filter(n => n.path === k && nodeState(m, n) === 'on').length;
@@ -191,7 +198,7 @@ function jTabSkill() {
       const stars = SK_STARS.map(([x, y, r, o, tw, dl]) => `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r}" fill="#fff" opacity="${o.toFixed(2)}"${tw ? ` class="sk-tw${tw}" style="animation-delay:-${dl}s"` : ''}/>`).join('');
       // 右邊：選到的格子、點數、技能欄
       const n = SKUI.sel && nodeOf(tr, SKUI.sel), st = n && nodeState(m, n);
-      const info = n ? `<b class="sk-name">${nodeName(n)}</b> <small class="sk-kind">${NODE_KIND[n.type]}</small><p class="sk-desc">${nodeDesc(n)}</p><p class="sk-st ${st}">${{ on: '已學會', pend: '預定中（再點一次取消）', can: pts > 0 ? '可以點（點一下預定）' : '點數不夠', off: '還不能點：要先點前一格' }[st]}</p>`
+      const info = n ? `<b class="sk-name">${nodeName(n)}</b> <small class="sk-kind">${NODE_KIND[n.type]}</small><p class="sk-desc">${nodeDesc(n)}</p><p class="sk-st ${st}">${{ on: '已學會', pend: '預定中（再點一次取消）', can: pts > 0 ? '可以點（點一下預定）' : '點數不夠', off: offWhy(m, tr, n) }[st]}</p>`
         : '<p class="sk-desc">點星星看說明。</p>';
       const sl = slotsOf(m), chip = (id, kind) => { const on = sl[kind].includes(id), nm = kind === 'passive' ? PASSIVES[id].name : SKILLS[id].name; return `<button class="sk-slot${on ? ' on' : ''}" data-slot="${id}">${nm}</button>`; };
       const act = learnedSkills(m), pas = learnedPassives(m);
