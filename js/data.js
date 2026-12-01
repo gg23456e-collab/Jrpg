@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.10.6';
-const VERSION_NOTE = '教會長椅改成背面（面向祭壇）、紅地毯、燭台、跪墊、奉獻箱';
+const VERSION = 'v0.10.7';
+const VERSION_NOTE = '室內家具縮成 75%，重新擺設並增加家具';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -132,8 +132,8 @@ const NPCS = [
     id: 'smith', name: '鐵匠 葛倫', sheet: 'smith', speed: 34,
     schedule: [
       { from: 6, to: 8, act: 'stand', at: [26.6, 20.7], face: 'down' },
-      { from: 8, to: 18, act: 'stand', map: 'in_smith', at: [5.0, 4.4], face: 'down' },   // 在鋪子裡打鐵
-      { from: 18, to: 22, act: 'stand', map: 'in_tavern', at: [8.6, 4.85], face: 'left' }, // 在酒館喝酒
+      { from: 8, to: 18, act: 'stand', map: 'in_smith', at: [4.5, 4.3], face: 'left' },   // 在鋪子裡打鐵
+      { from: 18, to: 22, act: 'stand', map: 'in_tavern', at: [8.2, 4.85], face: 'left' }, // 在酒館喝酒
       { from: 22, to: 6, act: 'home', at: [25.0, 20.2] },
     ],
     start: [25.0, 20.75], 
@@ -211,7 +211,7 @@ const NPCS = [
     schedule: [
       { from: 7, to: 12, act: 'stand', at: [23.6, 12.2], face: 'left' },         // 在井邊看書
       { from: 12, to: 18, act: 'wander', area: [26.0, 5.6, 28.4, 8.6] },        // 在瀑布邊
-      { from: 18, to: 23, act: 'stand', map: 'in_tavern', at: [10.5, 6.45], face: 'left' },   // 在酒館
+      { from: 18, to: 23, act: 'stand', map: 'in_tavern', at: [10.6, 6.45], face: 'left' },   // 在酒館
       { from: 23, to: 7, act: 'home', at: [5.5, 13.2] },                          // 住在旅館
     ],
     start: [23.6, 12.2],
@@ -234,7 +234,7 @@ const NPCS = [
     schedule: [
       { from: 7, to: 12, act: 'stand', at: [21.4, 10.9], face: 'left' },          // 在教會幫忙
       { from: 12, to: 17, act: 'wander', area: [17.6, 15.2, 22.6, 16.4] },
-      { from: 17, to: 23, act: 'stand', map: 'in_tavern', at: [6.6, 4.85], face: 'right' },   // 在酒館喝酒
+      { from: 17, to: 23, act: 'stand', map: 'in_tavern', at: [7.0, 4.85], face: 'right' },   // 在酒館喝酒
       { from: 23, to: 7, act: 'home', at: [5.5, 13.2] },                          // 住在旅館
     ],
     start: [21.4, 10.9],

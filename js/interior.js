@@ -32,57 +32,68 @@ function interiorMap(id, d) {
 }
 interiorMap('in_inn', { name: '旅館「月眠亭」', style: 'wood', w: 11, h: 9, exit: 5, out: [5.5, 13.8], wall: [0, 0, 2, 1, 0, 3, 0, 1, 2, 0, 0],   // 木造：0 素面 1 柱子 2 窗戶 3 架子
   objects: [
-    { img: 'counter', x: 3.0, y: 3.5, inn: true, text: ['旅館的櫃檯。桌上放著一本住宿登記簿。'] },
-    { img: 'plant', x: 1.5, y: 2.6 },
-    { img: 'bed-top', x: 7.2, y: 3.9, text: ['整理得很乾淨的床。'] }, { img: 'nightstand', x: 8.4, y: 2.7 }, { img: 'bed-top', x: 9.5, y: 3.9, text: ['整理得很乾淨的床。'] },
-    { img: 'rug', x: 5.5, y: 6.4, kind: 'flat' },
-    { img: 'table-round', x: 8.4, y: 6.6 }, { img: 'chair-r', x: 7.2, y: 6.4 }, { img: 'chair-l', x: 9.6, y: 6.4 },
-    { img: 'bench-l', x: 2.6, y: 6.6 },
+    { img: 'counter', x: 2.6, y: 3.6, inn: true, text: ['旅館的櫃檯。桌上放著一本住宿登記簿。'] },
+    { img: 'plant', x: 1.4, y: 2.6 }, { img: 'crate', x: 4.2, y: 2.7 }, { img: 'barrel2', x: 1.4, y: 4.6 },
+    { img: 'bed-top', x: 6.5, y: 3.7, text: ['整理得很乾淨的床。'] }, { img: 'nightstand', x: 7.3, y: 2.6 },
+    { img: 'bed-top', x: 8.1, y: 3.7, text: ['整理得很乾淨的床。'] }, { img: 'nightstand', x: 8.95, y: 2.6 },
+    { img: 'bed-top', x: 9.8, y: 3.7, text: ['整理得很乾淨的床。'] },
+    { img: 'rug', x: 5.5, y: 6.0, kind: 'flat' },
+    { img: 'table-round', x: 8.4, y: 6.3 }, { img: 'chair-r', x: 7.8, y: 6.2 }, { img: 'chair-l', x: 9.0, y: 6.2 },
+    { img: 'table-sq', x: 2.6, y: 6.2 }, { img: 'chair-r', x: 2.0, y: 6.1 }, { img: 'chair-l', x: 3.2, y: 6.1 },
+    { img: 'bench-l', x: 2.6, y: 7.7 }, { img: 'plant', x: 10.2, y: 7.7 }, { img: 'wardrobe', x: 10.1, y: 5.4 },
   ] });
 interiorMap('in_tavern', { name: '酒館「醉月亭」', style: 'tavern', w: 12, h: 8, exit: 6, out: [11.0, 13.8], wall: [0, 0, 2, 0, 3, 1, 0, 2, 0, 3, 0, 0],   // 酒館：0 素面 1 柱子 2 油燈 3 鹿角
   objects: [
     { img: 'bar', x: 3.2, y: 3.4, shop: 'tavern', text: ['吧台。瑪莎擦著杯子。'] },
-    { img: 'barrel2', x: 1.5, y: 2.6 }, { img: 'barrel2', x: 5.0, y: 2.6 },
-    { img: 'fireplace', x: 10.0, y: 2.5, light: true },
-    { img: 'barstool', x: 2.4, y: 4.2 }, { img: 'barstool', x: 4.0, y: 4.2 },
-    { img: 'table-round', x: 7.6, y: 5.0 }, { img: 'chair-r', x: 6.6, y: 4.8 }, { img: 'chair-l', x: 8.6, y: 4.8 },
-    { img: 'table-round', x: 10.0, y: 6.6 }, { img: 'chair-r', x: 9.0, y: 6.4 }, { img: 'chair-l', x: 11.0, y: 6.4 },
-    { img: 'table-long', x: 3.4, y: 6.6 }, { img: 'chair-d', x: 2.8, y: 5.5 }, { img: 'chair-d', x: 4.0, y: 5.5 },
+    { img: 'barrel2', x: 1.4, y: 2.6 }, { img: 'barrel2', x: 5.0, y: 2.6 }, { img: 'barrel2', x: 1.4, y: 3.7 }, { img: 'crate', x: 5.8, y: 2.7 },
+    { img: 'fireplace', x: 10.0, y: 2.6, light: true }, { img: 'woodpile', x: 8.4, y: 2.8 },
+    { img: 'barstool', x: 2.6, y: 4.1 }, { img: 'barstool', x: 3.8, y: 4.1 },
+    { img: 'table-round', x: 7.6, y: 4.95 }, { img: 'chair-r', x: 7.0, y: 4.85 }, { img: 'chair-l', x: 8.2, y: 4.85 },
+    { img: 'table-round', x: 10.0, y: 6.55 }, { img: 'chair-r', x: 9.4, y: 6.45 }, { img: 'chair-l', x: 10.6, y: 6.45 },
+    { img: 'table-round', x: 10.0, y: 4.4 }, { img: 'chair-d', x: 10.0, y: 3.9 }, { img: 'chair-l', x: 10.6, y: 4.3 },
+    { img: 'table-long', x: 3.2, y: 6.6 }, { img: 'chair-d', x: 2.7, y: 5.6 }, { img: 'chair-d', x: 3.7, y: 5.6 },
+    { img: 'chair-l', x: 4.3, y: 6.5 }, { img: 'chair-r', x: 2.1, y: 6.5 },
   ] });
 interiorMap('in_smith', { name: '葛倫的鐵匠鋪', style: 'stone', w: 10, h: 8, exit: 5, out: [25.0, 20.8], wall: [0, 0, 0, 2, 1, 3, 0, 0, 2, 0],   // 石造：0 素面 1 木柱 2 鐵窗 3 工具架
   objects: [
-    { img: 'forge', x: 2.3, y: 2.6, light: true, text: ['熔爐燒得通紅，熱氣撲面而來。'] },
-    { img: 'anvil', x: 3.8, y: 4.3 },
-    { img: 'armorstand', x: 7.6, y: 2.6, text: ['掛著一套鎧甲和盾牌。是葛倫的得意之作。'] },
-    { img: 'counter', x: 6.8, y: 5.6, shop: 'smith', text: ['鐵匠鋪的櫃檯。'] },
-    { img: 'barrel2', x: 8.6, y: 4.4 }, { img: 'woodpile', x: 1.8, y: 6.3 },
+    { img: 'forge', x: 2.0, y: 2.7, light: true, text: ['熔爐燒得通紅，熱氣撲面而來。'] },
+    { img: 'anvil', x: 3.6, y: 4.2 },
+    { img: 'armorstand', x: 7.4, y: 2.6, text: ['掛著一套鎧甲和盾牌。是葛倫的得意之作。'] },
+    { img: 'weaponrack', x: 9.0, y: 2.6, text: ['架上掛著劍和長槍。'] },
+    { img: 'counter', x: 7.0, y: 5.3, shop: 'smith', text: ['鐵匠鋪的櫃檯。'] },
+    { img: 'barrel2', x: 9.0, y: 4.3 }, { img: 'crate', x: 9.1, y: 5.5 }, { img: 'barrel2', x: 1.4, y: 4.6 },
+    { img: 'woodpile', x: 1.9, y: 6.4 }, { img: 'crate', x: 3.4, y: 6.4 },
   ] });
 interiorMap('in_church', { name: '教會', style: 'church', w: 11, h: 10, exit: 5, out: [20.0, 10.8], wall: [0, 1, 3, 2, 0, 0, 0, 2, 3, 1, 0], carpet: [5],   // 教會：0 素面 1 石柱 2 彩繪玻璃 3 燭台
   objects: [
     { img: 'altar2', x: 5.5, y: 2.7, heal: true, text: ['祭壇。'] },
-    { img: 'kneeler', x: 5.5, y: 3.5, kind: 'flat' },
-    { img: 'candlestand', x: 4.4, y: 2.8, kind: 'thin' }, { img: 'candlestand', x: 6.6, y: 2.8, kind: 'thin' },
+    { img: 'kneeler', x: 5.5, y: 3.4, kind: 'flat' },
+    { img: 'candlestand', x: 4.5, y: 2.8, kind: 'thin' }, { img: 'candlestand', x: 6.5, y: 2.8, kind: 'thin' },
     { img: 'font', x: 9.0, y: 2.8, text: ['聖水盆。水面映著彩繪玻璃的光。'] },
     { img: 'lectern', x: 2.2, y: 2.8, text: ['講台上攤著一本很舊的聖典。'] },
+    { img: 'plant', x: 1.4, y: 4.3 }, { img: 'plant', x: 9.6, y: 4.3 },
     // 長椅從背面看（面向祭壇）
-    { img: 'pew-b', x: 3.0, y: 4.9 }, { img: 'pew-b', x: 8.0, y: 4.9 },
-    { img: 'pew-b', x: 3.0, y: 6.3 }, { img: 'pew-b', x: 8.0, y: 6.3 },
-    { img: 'pew-bs', x: 3.6, y: 7.7 }, { img: 'pew-bs', x: 7.4, y: 7.7 },
-    { img: 'donation', x: 9.3, y: 8.1, text: ['奉獻箱。投幣口被摸得發亮。'] },
+    { img: 'pew-b', x: 3.2, y: 4.6 }, { img: 'pew-b', x: 7.8, y: 4.6 },
+    { img: 'pew-b', x: 3.2, y: 5.7 }, { img: 'pew-b', x: 7.8, y: 5.7 },
+    { img: 'pew-b', x: 3.2, y: 6.8 }, { img: 'pew-b', x: 7.8, y: 6.8 },
+    { img: 'pew-bs', x: 3.6, y: 7.9 }, { img: 'pew-bs', x: 7.4, y: 7.9 },
+    { img: 'donation', x: 9.6, y: 8.4, text: ['奉獻箱。投幣口被摸得發亮。'] },
   ] });
 interiorMap('in_chief', { name: '村長的家', style: 'wood', w: 9, h: 8, exit: 4, out: [26.0, 13.8], wall: [0, 0, 0, 2, 0, 1, 0, 2, 0],
   objects: [
     { img: 'bookshelf', x: 1.8, y: 2.5, text: ['書架上擺滿了村子的紀錄和舊地圖。'] },
-    { img: 'desk', x: 3.5, y: 2.7 },
-    { img: 'bed-top', x: 7.4, y: 3.9 },
-    { img: 'bigchest', x: 6.6, y: 6.2, storage: true, text: ['村長的儲藏箱。村長說可以借你放東西。'] },
-    { img: 'rug', x: 4.3, y: 5.4, kind: 'flat' }, { img: 'table-sq', x: 4.3, y: 4.9 }, { img: 'chair-r', x: 3.4, y: 4.8 }, { img: 'plant', x: 1.5, y: 6.5 },
+    { img: 'desk', x: 3.5, y: 2.7 }, { img: 'chair-u', x: 3.5, y: 3.4 },
+    { img: 'wardrobe', x: 5.5, y: 2.5 },
+    { img: 'nightstand', x: 6.5, y: 2.6 }, { img: 'bed-top', x: 7.4, y: 3.6 },
+    { img: 'bigchest', x: 7.2, y: 6.4, storage: true, text: ['村長的儲藏箱。村長說可以借你放東西。'] },
+    { img: 'rug', x: 4.4, y: 5.3, kind: 'flat' }, { img: 'table-sq', x: 4.4, y: 5.0 }, { img: 'chair-r', x: 3.8, y: 4.9 }, { img: 'chair-l', x: 5.0, y: 4.9 },
+    { img: 'plant', x: 1.4, y: 6.4 }, { img: 'barrel2', x: 1.4, y: 4.4 },
   ] });
 interiorMap('in_home', { name: '艾倫的家', style: 'wood', w: 8, h: 8, exit: 4, out: [38.0, 20.8], wall: [0, 0, 2, 0, 1, 0, 3, 0],
   objects: [
-    { img: 'bed-top', x: 1.8, y: 3.9, bed: true, text: ['你的床。'] }, { img: 'crate', x: 3.2, y: 2.8 },
-    { img: 'bigchest', x: 6.3, y: 2.7, text: ['空空的箱子。（修好房子之後可以當倉庫）'] },
-    { img: 'woodpile', x: 6.4, y: 5.6, text: ['清理時拆下來的破木板。'] },
+    { img: 'bed-top', x: 1.7, y: 3.6, bed: true, text: ['你的床。'] }, { img: 'crate', x: 2.8, y: 2.7 },
+    { img: 'bigchest', x: 6.2, y: 2.7, text: ['空空的箱子。（修好房子之後可以當倉庫）'] },
+    { img: 'woodpile', x: 6.2, y: 5.6, text: ['清理時拆下來的破木板。'] }, { img: 'crate', x: 6.7, y: 4.3 }, { img: 'barrel2', x: 1.4, y: 6.3 },
   ] });
 
 // 畫出室內的地面
@@ -138,15 +149,12 @@ function bakeInterior(map) {
 function interiorBuild(map) {
   const g = bakeInterior(map);
   const objs = map.objects.map(o => {
-    let im = IMG[o.img];
-    if (window.FURN_SCALE && FURN_SCALE !== 1) {   // 試看家具縮小（預覽用）
-      const c = document.createElement('canvas'); c.width = Math.round(im.width * FURN_SCALE); c.height = Math.round(im.height * FURN_SCALE);
-      const cg = c.getContext('2d'); cg.imageSmoothingEnabled = false; cg.drawImage(im, 0, 0, c.width, c.height); im = c; }
+    const im = IMG[o.img];
     const w = im.width, h = im.height;
     // 不要超出房間：左右靠牆、上面最多蓋到後牆、下面不超過下牆
     const fx = Math.max(T + w / 2 + 2, Math.min((map.w - 1) * T - w / 2 - 2, o.x * T));
     const fy = Math.max(h + 6, Math.min((map.h - (INT_STYLE[map.interior].kit ? 1 : 1)) * T - 4, o.y * T));
-    const box = o.kind === 'flat' ? [0, 0, 0, 0] : [fx - w * 0.44, fy - Math.min(h * 0.5, 34), w * 0.88, Math.min(h * 0.5, 34) - 2];
+    const box = o.kind === 'flat' ? [0, 0, 0, 0] : o.kind === 'thin' ? [fx - 8, fy - 10, 16, 9] : [fx - w * 0.44, fy - Math.min(h * 0.5, 34), w * 0.88, Math.min(h * 0.5, 34) - 2];
     return { ...o, im, w, h, fx, fy, box };
   });
   return { ground: g.canvas, blocked: g.blocked, objects: objs };
