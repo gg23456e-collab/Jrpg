@@ -64,11 +64,29 @@ function startBattle(list, opt = {}) {
 
 function msg(t) { B.msgText = t; $('b-msg').textContent = t; }
 // 建立一隻怪物（prefix：個體差異）
+// 怪物的基本等級（ENEMIES 的數值就是這個等級的數值）
+const MON_LV = { slime: 1, goldslime: 3, goblin: 2, hornwolf: 3, skeleton: 4, bat: 4, ruinslime: 5, gargoyle: 7, ghost: 7, guardian: 10, bluecrystal: 10 };
+// 這一隻的等級：基本等級 ～ +2，不超過這一區的上限；頭目固定
+function rollMonLv(id) {
+  const base = MON_LV[id] || 1, d = ENEMIES[id];
+  if (d.boss || d.shieldBoss) return base;
+  const zone = (SPAWNS[S.mapId] || {}).lv || [base, base + 2];
+  return Math.max(base, Math.min(zone[1], base + Math.floor(Math.random() * 3)));
+}
+// 等級差的顏色：低很多＝灰、差不多＝白、高＝紅
+function lvClass(lv) {
+  const me = Math.max(...S.party.map(m => m.lv)), d = lv - me;
+  return d <= -4 ? 'low' : d >= 3 ? 'high' : d >= 1 ? 'mid' : '';
+}
 function makeEnemy(id, ox = 0) {
   const d = ENEMIES[id];
   const prefix = !d.noPrefix && Math.random() < PREFIX_RATE ? pick(Object.keys(PREFIXES)) : null, P = prefix ? PREFIXES[prefix] : {};
-  const hp = Math.round(d.hp * (P.hp || 1));
-  return { side: 'enemy', id, def: d, prefix, baseName: (prefix ? P.name : '') + d.name, name: '', hp, maxhp: hp, mp: d.mp || 0, st: { ...d, dr: 0, crit: 0.05, critDmg: 1.5 },
+  const lv = rollMonLv(id), up = lv - (MON_LV[id] || 1), k = 1 + 0.12 * up;   // 每高 1 級，數值 +12%
+  const hp = Math.round(d.hp * (P.hp || 1) * k);
+  const st = { ...d, dr: 0, crit: 0.05, critDmg: 1.5 };
+  for (const key of ['atk', 'matk', 'def', 'mdef']) if (st[key] != null) st[key] = Math.round(st[key] * k);
+  const exp = Math.round(d.exp * (1 + 0.2 * up)), gold = Math.round(d.gold * (1 + 0.1 * up));
+  return { side: 'enemy', id, def: d, lv, exp, gold, prefix, baseName: (prefix ? P.name : '') + d.name, name: '', hp, maxhp: hp, mp: d.mp || 0, st,
     img: IMG['mon_' + d.img], fw: d.fw, fh: d.fh, alive: true, alpha: 1, ox, oy: 0, pose: 'idle', flash: 0, shake: 0, phase: Math.random() * 2, sts: {}, cool: {}, scale: 1 };
 }
 // 同名的怪加上 Ａ、Ｂ、Ｃ
@@ -230,7 +248,7 @@ function showInfo(u) {
   if (u.begging) lines.unshift('<b>正在求饒</b>');
   const traits = u.side === 'enemy' ? Object.keys(TRAITS).filter(k => u.def[k] && knows(u.id)).map(k => `<span class="dim">${TRAITS[k]}</span>`) : [];
   const hp = u.side === 'enemy' ? enemyHpText(u) : `HP ${u.hp}/${u.maxhp}　MP ${u.m.mp}/${heroStats(u.m).mp}`;
-  el.innerHTML = `<div class="bi-name">${u.name}　<small>${hp}</small></div>${[...lines, ...traits].map(l => `<div>${l}</div>`).join('') || '<div class="dim">沒有任何狀態</div>'}`;
+  el.innerHTML = `<div class="bi-name">${u.side === 'enemy' ? `<b class="lv ${lvClass(u.lv)}">Lv${u.lv}</b> ` : ''}${u.name}　<small>${hp}</small></div>${[...lines, ...traits].map(l => `<div>${l}</div>`).join('') || '<div class="dim">沒有任何狀態</div>'}`;
   el.classList.remove('hidden');
 }
 function hideInfo() { $('b-info').classList.add('hidden'); }
@@ -735,7 +753,7 @@ async function enemyMerge(e) {
   await tween(500, k => { o.ox = dx * ease(k); o.oy = dy * ease(k); o.alpha = 1 - k * 0.8; });
   o.alive = false; o.merged = true; o.alpha = 0;
   e.big = true; e.flash = 1; e.scale = 1.5; e.baseName = e.name = '大' + e.def.name; e.named = true;
-  e.maxhp += o.maxhp; e.hp += o.hp; e.st.atk = Math.round(e.st.atk * 1.3); e.st.def += 3; e.expBonus = (e.expBonus || 0) + o.def.exp;
+  e.maxhp += o.maxhp; e.hp += o.hp; e.st.atk = Math.round(e.st.atk * 1.3); e.st.def += 3; e.expBonus = (e.expBonus || 0) + o.exp;
   B.quake = 3; sfx('thud'); popup(e.x, e.y - 50, '合體！', '#b8f060', 1.1);
   await wait(800);
 }
@@ -761,7 +779,7 @@ const MERCY_REACT = {
 async function spareEnemy(e) {
   S.rep = S.rep || {}; S.rep.mercy = (S.rep.mercy || 0) + 1;
   S.spared = S.spared || []; S.spared.push({ id: e.id, sly: e.prefix === 'sly' });
-  B.spareExp += Math.round(e.def.exp / 2);
+  B.spareExp += Math.round(e.exp / 2);
   e.spared = true; e.begging = false;
   msg(`你放過了${e.name}。`); sfx('ok');
   if (Math.random() < 0.45) {   // 贖命的東西
@@ -923,8 +941,9 @@ async function endBattle(result) {
   menu(null); B.active = null; renderParty();
   if (result === 'win') {
     const killed = B.enemies.filter(e => e.killed);
-    const exp = killed.reduce((s, e) => s + e.def.exp + (e.expBonus || 0), 0) + B.spareExp;
-    const gold = killed.reduce((s, e) => s + Math.round(e.def.gold * (e.prefix === 'strong' ? 1.5 : 1)), 0);
+    // 比自己低很多級的怪（灰色）：經驗只有 3 成
+    const exp = killed.reduce((s, e) => s + Math.round((e.exp + (e.expBonus || 0)) * (lvClass(e.lv) === 'low' ? 0.3 : 1)), 0) + B.spareExp;
+    const gold = killed.reduce((s, e) => s + Math.round(e.gold * (e.prefix === 'strong' ? 1.5 : 1)), 0);
     for (const p of B.party) if (p.alive) p.pose = 'win';
     S.gold += gold;
     stopMusic(0.5);
@@ -989,7 +1008,7 @@ function renderTags() {
   const box = $('b-tags'), k = (B.scale || 1) / (window.devicePixelRatio || 1);
   const list = B.enemies.filter(e => e.alive && !e.hidden && e.alpha > 0.5 && e.tagX != null);
   if (box.children.length !== list.length) box.innerHTML = list.map(() => '<span class="b-tag"></span>').join('');
-  list.forEach((e, i) => { const t = box.children[i]; if (t.textContent !== e.name) t.textContent = e.name;
+  list.forEach((e, i) => { const t = box.children[i], h = `<b class="lv ${lvClass(e.lv)}">Lv${e.lv}</b>${e.name}`; if (t.innerHTML !== h) t.innerHTML = h;
     t.style.transform = `translate(${Math.round(e.tagX * k)}px, ${Math.round(e.tagY * k)}px) translateX(-50%)`; t.classList.toggle('sel', B.target === e); });
 }
 
