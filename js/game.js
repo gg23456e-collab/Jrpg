@@ -730,8 +730,8 @@ function bubble(x, y) {
 function hud() {
   const hero = S.party[0];
   if (hero) $('hud-hp').innerHTML = S.party.map(m => { const st = heroStats(m);
-    return `<div>${HEROES[m.id].name} Lv${m.lv}${needDot(m) ? '<i class="pw-dot" title="有技能點還沒用"></i>' : ''}　HP <span class="${m.hp < st.hp * 0.3 ? 'low' : ''}">${m.hp}/${st.hp}</span>${m.poison ? ' <span class="psn">毒</span>' : ''}${m.scars ? ` <span class="scar">傷${m.scars}</span>` : ''}</div>`; }).join('') + `<div>${S.gold} G</div>`;
-  $('btn-menu').classList.toggle('has-dot', S.party.some(needDot));
+    return `<div>${HEROES[m.id].name} Lv${m.lv}${heroDot(m) ? '<i class="pw-dot" title="有技能點還沒用，或有裝備可以穿"></i>' : ''}　HP <span class="${m.hp < st.hp * 0.3 ? 'low' : ''}">${m.hp}/${st.hp}</span>${m.poison ? ' <span class="psn">毒</span>' : ''}${m.scars ? ` <span class="scar">傷${m.scars}</span>` : ''}</div>`; }).join('') + `<div>${S.gold} G</div>`;
+  $('btn-menu').classList.toggle('has-dot', S.party.some(heroDot));
   const m = Math.floor(S.minutes), hh = Math.floor(m / 60), mm = m % 60;
   const season = SEASONS[Math.floor(S.day / 30) % 4], d = S.day % 30 + 1;
   $('date').textContent = `${season} 第${d}日（${WEEKDAYS[S.day % 7]}曜）`;
@@ -748,6 +748,9 @@ const MIX = { village: { vol: 1 }, field: { vol: 1.1 }, battle: { vol: 0.8, shel
 const MUSIC_VOL = 0.42, SFX_VOL = 0.55;
 // 玩家調的音量（0～1，冒險手記「系統」頁）；存在瀏覽器裡
 const VOL = (() => { try { return { music: 1, sfx: 1, ...JSON.parse(localStorage.getItem('jrpg-vol') || '{}') }; } catch (e) { return { music: 1, sfx: 1 }; } })();
+// 其他設定（存在這台電腦）：eqHint＝裝備格的紅點提醒
+const OPT = (() => { try { return { eqHint: true, ...JSON.parse(localStorage.getItem('jrpg-opt') || '{}') }; } catch (e) { return { eqHint: true }; } })();
+function setOpt(k, v) { OPT[k] = v; try { localStorage.setItem('jrpg-opt', JSON.stringify(OPT)); } catch (e) {} }
 function setVolume(kind, v) {
   VOL[kind] = Math.max(0, Math.min(1, Math.round(v * 20) / 20));
   try { localStorage.setItem('jrpg-vol', JSON.stringify(VOL)); } catch (e) {}

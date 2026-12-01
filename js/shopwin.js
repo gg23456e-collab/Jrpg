@@ -178,6 +178,7 @@ function npcWindow(cfg) {
         return doAct();
       }
       if (['Escape', 'x', 'Backspace'].includes(k)) {
+        if (typeof SSUI !== 'undefined' && SSUI.pick) { SSUI.pick = null; sfx('back'); W.say('取消了。'); draw(); return; }   // 技能欄：取消「要換掉哪一格」
         const b = T().sheet && $('pw-sheet').querySelector('[data-psback], [data-eqback]'); if (b) { b.click(); return; }
         if (T().back) T().back(W).then(ok => { if (!ok) { sfx('back'); guard(finish); } }); else { sfx('back'); guard(finish); }
       }

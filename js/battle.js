@@ -246,7 +246,8 @@ function enemyHpText(e) {
   return '▰'.repeat(n) + '▱'.repeat(5 - n);
 }
 function pickEnemy(ok, back) {
-  const list = B.enemies.filter(targetable);
+  // 照畫面上的位置「由上到下」排（同高度的由左到右），清單和方向鍵都照這個順序
+  const list = B.enemies.filter(targetable).sort((a, b) => (a.y - b.y) || (a.x - b.x));
   msg('選擇目標');
   B.pickFrom = list;
   menu('目標', list.map(e => ({ label: e.name, sub: enemyHpText(e), focus: () => B.target = e,

@@ -37,7 +37,7 @@ const TREES = {
     ],
     center: ['attack', 'slash0', 'core'],
     // 三個方向（角度，0 = 右）：攻擊往上、防守左下、技巧右下
-    dirs: { a: { ang: -90, name: '攻擊' }, d: { ang: 150, name: '防守' }, t: { ang: 30, name: '技巧' } },
+    dirs: { a: { ang: -90, name: '攻擊', desc: '物攻、爆擊傷害，單體打很痛；大技：斷鋼斬' }, d: { ang: 150, name: '防守', desc: 'HP、物防、挑釁，替隊友擋攻擊；大技：鐵壁反擊' }, t: { ang: 30, name: '技巧', desc: '速度、爆擊率、連砍和破甲；大技：疾風連斬' } },
     // 星座版面：每條路排成一個圖案（u, v＝在線稿圖裡的位置 0～1）
     //   rect＝線稿放在盤上的位置；pts＝第 1～9 格；deco＝只是裝飾的小星星；dl＝裝飾連線（數字＝第幾格，'d0'＝第幾顆裝飾星）
     //   tx＝哪幾格的名字放哪邊（r 右、l 左、b 下）；label＝方向名稱的位置
@@ -69,7 +69,7 @@ TREES.mage = {
       { type: 'passive', passive: 'exploit' }, { type: 'stat', stat: { spd: 1 } }, { type: 'stat', stat: { mdef: 1 } },
       { type: 'mid', stat: { spd: 3 } }, { type: 'stat', stat: { hp: 4 } }, { type: 'big', skill: 'poisonMist' }]),
   ],
-  dirs: { p: { ang: -90, name: '破壞' }, w: { ang: 150, name: '殲滅' }, c: { ang: 30, name: '控制' } },
+  dirs: { p: { ang: -90, name: '破壞', desc: '單體高傷害、專打弱點；大技：冰槍' }, w: { ang: 150, name: '殲滅', desc: '全體魔法、MP 上限，一次清一群；大技：隕石' }, c: { ang: 30, name: '控制', desc: '速度、魔防，用中毒等異常狀態削弱敵人；大技：劇毒之霧' } },
   // 星座：冰槍（大技在槍尖）／彗星（大技在隕石頭）／毒蛇（大技在蛇頭）
   shapes: {
     p: { img: 'sk-spear', rect: [-24.5, -248, 49, 224], label: [-62, -150],
@@ -178,6 +178,26 @@ function icon(n, x, y, r, st) {
 // 實際的冷卻（熟練度可以減）
 const skillCd = (m, s) => Math.max(0, (s.cd || 0) - (m && s.id ? pm(m, s.id, 'cdCut') : 0));
 const skillCdText = (k, m) => { const c = m ? skillCd(m, k) : k.cd; return c ? `冷卻 ${c} 回合${c < k.cd ? `（原本 ${k.cd}）` : ''}` : k.exhaust ? '冷卻：用完下回合休息' : '冷卻：無'; };
+// 技能的詳細規格：種類、打誰、屬性、威力、MP、冷卻
+const SK_KIND = { phys: '物理', magic: '魔法', heal: '治療', mist: '魔法（異常狀態）', taunt: '輔助', ironwall: '輔助', steal: '其他' };
+const SK_TARGET = { enemy: '一個敵人', all: '全部敵人', self: '自己', ally: '一個隊友', allAlly: '全體隊友' };
+function skillSpec(id, m) {
+  const k = { id, ...SKILLS[id] }, rows = [];
+  rows.push(['種類', SK_KIND[k.type] || '其他'], ['對象', SK_TARGET[k.target] || '—']);
+  if (k.elem) rows.push(['屬性', ELEM_NAME[k.elem] || k.elem]);
+  if (k.power) rows.push(['威力', `${k.type === 'phys' ? '物攻' : '魔攻'} ×${k.power}${k.hits ? `，${k.hits} 下` : ''}${k.type === 'heal' ? ' + 10' : ''}`]);
+  const mp = m ? skillMp(m, k) : k.mp;
+  rows.push(['MP', `${mp}${mp < k.mp ? `（原本 ${k.mp}）` : ''}`], ['冷卻', skillCdText(k, m).replace(/^冷卻[ ：]?/, '')]);
+  if (PROF[id] && m) rows.push(['熟練度', `Lv ${profLv(m, id)}`]);
+  return `<div class="sk-spec">${rows.map(([a, b]) => `<span>${a}</span><b>${b}</b>`).join('')}</div>`;
+}
+// 點了之後數值的變化（例：魔攻 15 → 16）
+function nodeGain(m, n) {
+  if (!n.stat) return '';
+  const a = heroStats(m), b = heroStats({ ...m, tree: [...(m.tree || []), ...SKUI.pending.filter(x => x !== n.id), n.id] });
+  const f = (k, v) => k === 'crit' || k === 'critDmg' ? Math.round(v * 100) + '%' : k === 'dr' ? Math.round(v * 100) + '%' : v;
+  return Object.keys(n.stat).filter(k => a[k] !== b[k]).map(k => `${TSTAT_NAME[k]} ${f(k, a[k])} → <b>${f(k, b[k])}</b>`).join('、');
+}
 function nodeDesc(n) {
   if (n.id === 'attack') return '普通攻擊。一開始就會。';
   if (n.skill) { const k = SKILLS[n.skill], m = SKUI.who, mp = m ? skillMp(m, { id: n.skill, ...k }) : k.mp; return `${k.desc}（MP ${mp}${mp < k.mp ? `，原本 ${k.mp}` : ''}；${skillCdText({ id: n.skill, ...k }, m)}）`; }
@@ -204,11 +224,18 @@ async function skillLeave(W) {
   if (i === 1) { SKUI.pending = []; return true; }
   return false;
 }
-const SKILL_LINE = '點格子預定，按「確定學習」才會學會。學會的技能點一下可以放上／拿下技能欄。';
+// 第一次打開技能盤的教學（看過就不再出現；系統設定裡可以再看一次）
+const SK_TUT = `<div class="sk-tut"><b>技能盤怎麼用</b><ol>
+  <li>每升 1 級得到 <b>1 個技能點</b>。</li>
+  <li>從中心往外點，只能點<b>跟學會的格子相連</b>的那一格。每條路第 4 格是技能、第 9 格是大技。</li>
+  <li>點格子只是<b>預定</b>，按「確定學習」才真的學會；不滿意可以「全部取消」。</li>
+  <li>鍵盤：↑←→ 沿著那個方向的路走，反方向往回；在中心按 ↓ 換格子。</li></ol>
+  <button class="sk-tutok" data-sktut="1">知道了</button></div>`;
+const SKILL_LINE = '點格子預定，按「確定學習」才會學會。右下角可以換帶上場的技能。';
 const skillBoard = {
     sheet: (m, back) => {
       if (!treeOf(m)) return '<div class="pw-empty">這個人沒有技能盤。</div>';
-      if (SKUI.who !== m) { SKUI.who = m; SKUI.pending = []; SKUI.sel = null; }
+      if (SKUI.who !== m) { SSUI.pick = null; SKUI.who = m; SKUI.pending = []; SKUI.sel = (treeOf(m).center || ['attack'])[0]; }
       const tr = treeOf(m), pos = treeLayout(tr), pts = skillPoints(m) - SKUI.pending.length;
       const lines = tr.nodes.filter(n => n.prev && n.prev !== 'root').map(n => {
         const [x1, y1] = pos[n.prev], [x2, y2] = pos[n.id], st = nodeState(m, n);
@@ -250,16 +277,15 @@ const skillBoard = {
       const stars = SK_STARS.map(([x, y, r, o, tw, dl]) => `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r}" fill="#fff" opacity="${o.toFixed(2)}"${tw ? ` class="sk-tw${tw}" style="animation-delay:-${dl}s"` : ''}/>`).join('');
       // 右邊：選到的格子、點數、技能欄
       const n = SKUI.sel && nodeOf(tr, SKUI.sel), st = n && nodeState(m, n);
-      const info = n ? `${NODE_ICON(n) ? `<img class="sk-bigic" src="assets/ui/sk/${NODE_ICON(n)}.png" alt="">` : ''}<b class="sk-name">${nodeName(n)}</b> <small class="sk-kind">${NODE_KIND[n.type]}</small><p class="sk-desc">${nodeDesc(n)}</p><p class="sk-st ${st}">${{ on: '已學會', pend: '預定中（再點一次取消）', can: pts > 0 ? '可以點（點一下預定）' : '點數不夠', off: offWhy(m, tr, n) }[st]}</p>${st === 'on' && PROF[NODE_ICON(n)] ? profHtml(m, NODE_ICON(n)) : ''}`
+      const info = n ? `${NODE_ICON(n) ? `<img class="sk-bigic" src="assets/ui/sk/${NODE_ICON(n)}.png" alt="">` : ''}<b class="sk-name">${nodeName(n)}</b> <small class="sk-kind">${NODE_KIND[n.type]}</small>${tr.dirs[n.path] ? `<p class="sk-path"><b>${tr.dirs[n.path].name}</b>這條路：${tr.dirs[n.path].desc}</p>` : ''}<p class="sk-desc">${nodeDesc(n)}</p>${n.skill ? skillSpec(n.skill, m) : ''}${n.stat && st !== 'on' && nodeGain(m, n) ? `<p class="sk-gain">點了之後：${nodeGain(m, n)}</p>` : ''}<p class="sk-st ${st}">${{ on: '已學會', pend: '預定中（再點一次取消）', can: pts > 0 ? '可以點（點一下預定）' : '點數不夠', off: offWhy(m, tr, n) }[st]}</p>${st === 'on' && PROF[NODE_ICON(n)] ? profHtml(m, NODE_ICON(n)) : ''}`
         : '<p class="sk-desc">點星星看說明。</p>';
       const sl = slotsOf(m), chip = (id, kind) => { const on = sl[kind].includes(id), nm = kind === 'passive' ? PASSIVES[id].name : SKILLS[id].name; return `<button class="sk-slot${on ? ' on' : ''}" data-slot="${id}">${nm}</button>`; };
       const act = learnedSkills(m), pas = learnedPassives(m);
       return `<div class="sk-wrap"><div class="sk-board"><svg class="sk-sky" viewBox="-345 -268 690 518" preserveAspectRatio="xMidYMid meet">${SK_NEBULA}${stars}</svg><svg viewBox="-345 -268 690 518" preserveAspectRatio="xMidYMid meet">${art.join('')}${deco.join('')}${lines.join('')}${nodes.join('')}${dirs.join('')}</svg></div>
         <div class="sk-side">${back || ''}<div class="sk-pts">${tr.emblem ? `<img class="sk-emb" src="assets/ui/sk/${tr.emblem}.png" alt="">` : ''}<span class="sk-job">${tr.name}</span>技能點 <b>${pts}</b>${SKUI.pending.length ? `　<small>（預定 ${SKUI.pending.length}）</small>` : ''}</div>
-          <div class="sk-info">${info}</div>
+          ${S.flags.skTut ? `<div class="sk-info">${info}</div>` : SK_TUT}
           <div class="sk-btns"><button class="sk-ok" data-skok="1" ${SKUI.pending.length ? '' : 'disabled'}>確定學習<kbd class="kb-only">C</kbd></button><button class="sk-cancel" data-skcancel="1" ${SKUI.pending.length ? '' : 'disabled'}>全部取消</button></div>
-          <div class="sk-slots"><div>主動技能欄 ${sl.active.length}/${SLOT_MAX.active}</div>${act.map(id => chip(id, 'active')).join('') || '<small>還沒有</small>'}
-            <div>被動技能欄 ${sl.passive.length}/${SLOT_MAX.passive}</div>${pas.map(id => chip(id, 'passive')).join('') || '<small>還沒有</small>'}</div></div></div>`;
+          <div class="sk-slots">${slotUI(m)}</div></div></div>`;
     },
     after: (m, W) => {
       const box = $('pw-sheet'); if (!treeOf(m)) return;
@@ -280,7 +306,92 @@ const skillBoard = {
       });
       box.querySelectorAll('[data-pp]').forEach(b => b.onclick = e => { e.stopPropagation(); const [, id, c] = b.dataset.pp.split(':'); if (profPick(m, id, +c)) { sfx('levelup'); W.say(`${profName(id)}的熟練度升級了！`); } W.refresh(); });
       const ok = box.querySelector('[data-skok]'); if (ok) ok.onclick = e => { e.stopPropagation(); if (!SKUI.pending.length) return; skillCommit(m); sfx('levelup'); W.say('學會了！'); W.refresh(); };
+      const tut = box.querySelector('[data-sktut]'); if (tut) tut.onclick = e => { e.stopPropagation(); S.flags.skTut = true; sfx('ok'); W.refresh(); };
       const cc = box.querySelector('[data-skcancel]'); if (cc) cc.onclick = e => { e.stopPropagation(); SKUI.pending = []; sfx('back'); W.refresh(); };
-      box.querySelectorAll('[data-slot]').forEach(b => b.onclick = e => { e.stopPropagation(); if (toggleSlot(m, b.dataset.slot)) sfx('ok'); else { sfx('back'); W.say('技能欄滿了，先拿下一個。'); } W.refresh(); });
+      slotBind(m, W, box);
     },
 };
+
+// ---------- 技能盤的方向鍵：照「路」走 ----------
+// 中心：↑←→ 進那個方向的路（照路的角度判斷），↓ 在中心三格輪流；在路上：同方向往前、反方向往回（第 1 格再往回＝普攻）
+// 沒有意義的 →（往上那條路、右邊的路走到底）＝到右邊的說明欄；往上那條路走到底再按 ↑＝分頁；右邊說明欄最左邊按 ←＝回到選到的格子
+(window.KN_RULES = window.KN_RULES || []).push((cur, dx, dy, box) => {
+  const board = box.querySelector('.sk-board'), m = SKUI.who, tr = m && treeOf(m); if (!board || !tr) return;
+  const node = id => board.querySelector(`[data-node="${id}"]`), center = tr.center || ['attack', 'slash0', 'core'];
+  const side = box.querySelector('.sk-side'), tab = box.querySelector('.pw-tab.on');
+  const sideFirst = () => side && (side.querySelector('[data-pp]') || side.querySelector('[data-skok]:not([disabled])') || side.querySelector('[data-sslot], [data-spick]') || side.querySelector('button'));
+  if (cur.dataset.tab != null) return dy > 0 ? node(center[0]) : undefined;
+  if (side && side.contains(cur)) {
+    if (dy) {   // 上下：只在說明欄裡走，沒有了就停（往上＝分頁）
+      const r = cur.getBoundingClientRect(), cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+      let best = null, bs = 1e9;
+      for (const e of knList(side)) { const q = e.getBoundingClientRect(), vy = (q.y + q.height / 2 - cy) * dy; if (vy <= 4) continue; const sc = vy + Math.abs(q.x + q.width / 2 - cx) * 0.5; if (sc < bs) { bs = sc; best = e; } }
+      return best || (dy < 0 ? tab : null);
+    }
+    if (dx > 0) return;
+    const r = cur.getBoundingClientRect();
+    const left = knList(side).some(e => { const q = e.getBoundingClientRect(); return q.right <= r.left + 2 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 4; });
+    return left ? undefined : (node(SKUI.sel) || node(center[0]));
+  }
+  if (!cur.dataset.node) return;
+  const dirOf = k => { const a = tr.dirs[k].ang * Math.PI / 180; return [Math.cos(a), Math.sin(a)]; };
+  const n = nodeOf(tr, cur.dataset.node); if (!n) return null;
+  if (center.includes(n.id)) {
+    const k = Object.keys(tr.dirs).find(k => { const [x, y] = dirOf(k); return x * dx + y * dy > 0.6; });
+    if (k) return node(k + '1');
+    if (dy > 0) return node(center[(center.indexOf(n.id) + 1) % center.length]);
+    return null;
+  }
+  const [fx, fy] = dirOf(n.path), dot = fx * dx + fy * dy;
+  if (dot > 0.6) return n.i < 9 ? node(n.path + (n.i + 1)) : (dx > 0 ? sideFirst() : dy < 0 ? tab : null);
+  if (dot < -0.6) return n.i > 1 ? node(n.path + (n.i - 1)) : node(center[0]);
+  return dx > 0 ? sideFirst() : null;
+});
+
+// ---------- 攜帶技能欄（技能盤右邊、角色卡都用這個） ----------
+// 格子：主動 3＋被動 1。點清單裡的技能＝放進空格；欄位滿了＝先選要換掉哪一格；點格子裡的技能＝拿下來
+const SSUI = { pick: null };   // 'active:thunder'：欄位滿了，等你選要換掉哪一格
+const skIcon = id => `<img class="ss-ic" src="assets/ui/sk/${id}.png" alt="" onerror="this.style.visibility='hidden'">`;
+function skBrief(m, id) {
+  if (PASSIVES[id]) return '被動';
+  const k = { id, ...SKILLS[id] }, c = skillCd(m, k);
+  return `MP ${skillMp(m, k)}${c ? `・冷卻 ${c}` : k.exhaust ? '・用完休息' : ''}`;
+}
+const skName = id => PASSIVES[id] ? PASSIVES[id].name : SKILLS[id].name;
+const skFull = (m, id) => PASSIVES[id] ? PASSIVES[id].desc : `${SKILLS[id].desc}（${skBrief(m, id)}${PROF[id] ? `；熟練度 Lv${profLv(m, id)}` : ''}）`;
+function slotUI(m) {
+  if (!treeOf(m)) return '';
+  const sl = slotsOf(m), learned = { active: learnedSkills(m), passive: learnedPassives(m) };
+  const row = kind => Array.from({ length: SLOT_MAX[kind] }, (_, i) => {
+    const id = sl[kind][i], swap = SSUI.pick && SSUI.pick.startsWith(kind + ':');
+    if (!id) return `<button class="ss-slot empty${swap ? ' swap' : ''}" data-sslot="${kind}:${i}"><i class="ss-empty">空</i><small>${kind === 'active' ? '主動' : '被動'}</small></button>`;
+    return `<button class="ss-slot${swap ? ' swap' : ''}" data-sslot="${kind}:${i}" data-sid="${id}" title="${skFull(m, id)}">${skIcon(id)}<b>${skName(id)}</b><small>${skBrief(m, id)}</small>${profPending(m, id) ? '<i class="pw-dot"></i>' : ''}</button>`;
+  }).join('');
+  const rest = kind => learned[kind].filter(id => !sl[kind].includes(id)).map(id => `<button class="ss-pick${SSUI.pick === kind + ':' + id ? ' on' : ''}" data-spick="${kind}:${id}" data-sid="${id}" title="${skFull(m, id)}">${skIcon(id)}<span>${skName(id)}</span><small>${skBrief(m, id)}</small></button>`).join('');
+  const others = rest('active') + rest('passive');
+  return `<div class="ss">
+    <div class="ss-h">主動技能 <small>${sl.active.length}/${SLOT_MAX.active}</small><span class="ss-h2">被動 <small>${sl.passive.length}/${SLOT_MAX.passive}</small></span></div>
+    <div class="ss-row">${row('active')}<span class="ss-gap"></span>${row('passive')}</div>
+    <div class="ss-h">還沒帶上的 <small>${SSUI.pick ? '選一格要換掉的技能' : '點一下放進技能欄；點格子裡的拿下來'}</small></div>
+    <div class="ss-list">${others || '<small class="ss-none">學會的技能都帶上了</small>'}</div>
+    <p class="ss-det">${SSUI.pick ? '欄位滿了：選一格要換掉的（Esc 取消）' : '移到技能上看說明'}</p></div>`;
+}
+function slotBind(m, W, box) {
+  const det = box.querySelector('.ss-det');
+  box.querySelectorAll('[data-sid]').forEach(b => { const show = () => { if (det) det.innerHTML = `<b>${skName(b.dataset.sid)}</b>：${skFull(m, b.dataset.sid)}`; }; b.addEventListener('mouseenter', show); b.addEventListener('kfocus', show); });
+  const sl = () => slotsOf(m), off = () => (m.slotOff = m.slotOff || []);
+  const put = (kind, id, i) => { const a = sl()[kind]; const old = a[i]; if (old) off().push(old); a[i] = id; m.slotOff = off().filter(x => x !== id); sl()[kind] = a.filter(Boolean); };
+  box.querySelectorAll('[data-spick]').forEach(b => b.onclick = e => {
+    e.stopPropagation(); const [kind, id] = b.dataset.spick.split(':');
+    if (sl()[kind].length < SLOT_MAX[kind]) { put(kind, id, sl()[kind].length); SSUI.pick = null; sfx('ok'); W.say(`${skName(id)}放進技能欄了。`); }
+    else { SSUI.pick = SSUI.pick === b.dataset.spick ? null : b.dataset.spick; sfx('cursor'); W.say(SSUI.pick ? `技能欄滿了：選一格要換成${skName(id)}的。` : '取消了。'); }
+    W.refresh();
+  });
+  box.querySelectorAll('[data-sslot]').forEach(b => b.onclick = e => {
+    e.stopPropagation(); const [kind, i] = b.dataset.sslot.split(':'), id = b.dataset.sid;
+    if (SSUI.pick && SSUI.pick.startsWith(kind + ':')) { const nid = SSUI.pick.split(':')[1]; put(kind, nid, +i); SSUI.pick = null; sfx('equip'); W.say(`換成${skName(nid)}了。`); }
+    else if (id) { sl()[kind] = sl()[kind].filter(x => x !== id); off().push(id); sfx('back'); W.say(`${skName(id)}拿下來了。`); }
+    else return;
+    W.refresh();
+  });
+}
