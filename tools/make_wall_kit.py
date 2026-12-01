@@ -11,8 +11,9 @@ im = Image.open(src).convert('RGB'); W, H = im.size
 S = H / 3   # 一格在原圖的大小（後牆 2 格＋地板 1 格）
 cut = lambda x, y: im.crop((round(x), round(y), round(x + S), round(y + S))).resize((T, T), Image.BOX)
 out = Image.new('RGB', (4 * T, 3 * T))
+ins = S * 0.05   # 左右切掉一點：原圖的邊框線
 for c in range(4):
-    for r in range(2): out.paste(cut(c * S, r * S), (c * T, r * T))
+    for r in range(2): out.paste(im.crop((round(c * S + ins), round(r * S), round((c + 1) * S - ins), round((r + 1) * S))).resize((T, T), Image.BOX), (c * T, r * T))
 out.paste(cut(0, 2 * S), (0, 2 * T))                 # 左牆邊
 out.paste(cut(S - 22, 2 * S), (T, 2 * T))            # 地板（避開中間的分隔線）
 out.paste(cut(2 * S, 2 * S), (2 * T, 2 * T))         # 下牆邊

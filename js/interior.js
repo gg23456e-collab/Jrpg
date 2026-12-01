@@ -12,7 +12,7 @@ const INT_STYLE = {
 };
 // 圖片清單（game.js 的 FILES 建好之後併進去）
 const INT_FILES = {};
-for (const k in INT_STYLE) { INT_FILES['int_' + k] = `assets/tiles/int-${k}.png`; if (INT_STYLE[k].kit) INT_FILES[INT_STYLE[k].kit] = `assets/tiles/int-${k}-kit.png`; }
+for (const k in INT_STYLE) { INT_FILES['int_' + k] = `assets/tiles/int-${k}.png`; INT_FILES['int_' + k + '_floor'] = `assets/tiles/int-${k}-floor.png`; if (INT_STYLE[k].kit) INT_FILES[INT_STYLE[k].kit] = `assets/tiles/int-${k}-kit.png`; }
 for (const o of ['bed', 'nightstand', 'wardrobe', 'bigchest', 'roundtable', 'chair', 'longtable', 'woodbench', 'fireplace', 'kitchen', 'bookshelf', 'desk', 'plant', 'woodpile', 'barrel2', 'weaponrack',
   'counter', 'bar', 'forge', 'anvil', 'pew', 'altar2', 'lectern', 'font', 'cauldron', 'potionshelf', 'dryrack', 'mortar', 'millstone', 'grainsacks', 'haystack', 'armorstand',
   'chair-d', 'chair-u', 'chair-l', 'chair-r', 'stool', 'table-round', 'table-long', 'table-sq', 'barstool', 'bed-top', 'rug', 'crate']) INT_FILES[o] = `assets/objects/${o}.png`;
@@ -79,8 +79,25 @@ interiorMap('in_home', { name: '艾倫的家', style: 'wood', w: 8, h: 8, exit: 
   ] });
 
 // 畫出室內的地面
+// 地板：2×2 格的無縫材質（int-*-floor.png），照格子位置取
+function drawFloor(g, map, x, y) {
+  const st = INT_STYLE[map.interior], f = IMG[st.tiles + '_floor'];
+  g.drawImage(f, (x % 2) * T, (y % 2) * T, T, T, x * T, y * T, T, T);
+  if (map.carpet.includes(x)) g.drawImage(IMG[st.tiles], 4 * T + 11, T, 26, T, x * T + 11, y * T, 26, T);   // 地毯只取中間那條
+}
+// 左右、下面的牆：從上面看只有一條細邊（自己畫，不用 GPT 的框）＋陰影
+function drawRoomEdges(g, map, top, bot) {
+  const st = INT_STYLE[map.interior], W = map.w, ix = T, iw = (W - 2) * T, ex = map.exitX * T;
+  g.fillStyle = st.edge;
+  g.fillRect(ix - 5, top, 5, bot - top + 5); g.fillRect(ix + iw, top, 5, bot - top + 5);
+  g.fillRect(ix - 5, bot, ex - ix + 5, 5); g.fillRect(ex + T, bot, ix + iw + 5 - ex - T, 5);
+  const sh = (x, y, w, h, x0, y0, x1, y1) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, 'rgba(0,0,0,0.32)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x, y, w, h); };
+  sh(ix, top, iw, 14, 0, top, 0, top + 14);
+  sh(ix, top, 12, bot - top, ix, 0, ix + 12, 0);
+  sh(ix + iw - 12, top, 12, bot - top, ix + iw, 0, ix + iw - 12, 0);
+}
 function bakeInteriorKit(map) {
-  const st = INT_STYLE[map.interior], src = IMG[st.tiles], kit = IMG[st.kit], W = map.w, H = map.h;
+  const st = INT_STYLE[map.interior], kit = IMG[st.kit], W = map.w, H = map.h;
   const [c, g] = makeCanvas(W * T, H * T), blocked = new Set();
   const k = (cx, cy, x, y) => g.drawImage(kit, cx * T, cy * T, T, T, x * T, y * T, T, T);
   g.fillStyle = st.dark; g.fillRect(0, 0, W * T, H * T);
@@ -88,47 +105,36 @@ function bakeInteriorKit(map) {
     const inX = x > 0 && x < W - 1;
     if (inX && y < 2) { k(map.wall[x] || 0, y, x, y); blocked.add(x + ',' + y); continue; }   // 後牆 2 格高
     if (!inX || y >= H - 1) { blocked.add(x + ',' + y); continue; }
-    const bottom = y === H - 2;
-    if (bottom && x === map.exitX) { k(3, 2, x, y); continue; }   // 門口
-    k(bottom ? 2 : 1, 2, x, y);
-    if (map.carpet.includes(x)) g.drawImage(src, 4 * T, 1 * T, T, T, x * T, y * T, T, T);
-    if (x === 1) k(0, 2, x, y);   // 左牆邊
-    if (x === W - 2) { g.save(); g.translate((x + 1) * T, y * T); g.scale(-1, 1); g.drawImage(kit, 0, 2 * T, T, T, 0, 0, T, T); g.restore(); }   // 右牆邊（左右翻）
-    if (bottom && (x === 1 || x === W - 2)) g.drawImage(kit, 2 * T, 2 * T + T - 10, T, 10, x * T, y * T + T - 10, T, 10);   // 角落補上下牆邊
+    drawFloor(g, map, x, y);
   }
-  // 後牆下面一點陰影
-  const gr = g.createLinearGradient(0, 2 * T, 0, 2 * T + 12); gr.addColorStop(0, 'rgba(0,0,0,0.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = gr; g.fillRect(T, 2 * T, (W - 2) * T, 12);
+  drawRoomEdges(g, map, 2 * T, (H - 1) * T);
+  // 門口：只取門框和光（下半），疊在地板上
+  g.drawImage(kit, 3 * T, 2 * T + 20, T, T - 20, map.exitX * T, (H - 2) * T + 20, T, T - 20);
   return { canvas: c, blocked };
 }
 function bakeInterior(map) {
   const st = INT_STYLE[map.interior], src = IMG[st.tiles], W = map.w, H = map.h;
   if (st.kit) return bakeInteriorKit(map);
   const [c, g] = makeCanvas(W * T, H * T), blocked = new Set();
-  const put = (cx, cy, x, y) => g.drawImage(src, cx * T, cy * T, T, T, x * T, y * T, T, T);
   g.fillStyle = st.dark; g.fillRect(0, 0, W * T, H * T);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const floor = x > 0 && x < W - 1 && y >= 2 && y < H - 1;
-    if (floor) put(4, map.carpet.includes(x) ? 1 : 0, x, y);
-    else if (y === 1 && x > 0 && x < W - 1) put(3, map.wall[x] || 0, x, y);
-    else if (y === H - 1 && x === map.exitX) { put(4, 2, x, y); continue; }
-    if (!floor) blocked.add(x + ',' + y);
+    if (floor) { drawFloor(g, map, x, y); continue; }
+    if (y === 1 && x > 0 && x < W - 1) g.drawImage(src, 3 * T, (map.wall[x] || 0) * T, T, T, x * T, y * T, T, T);
+    else if (y === H - 1 && x === map.exitX) { drawFloor(g, map, x, y); g.drawImage(src, 4 * T + 8, 2 * T + 8, T - 16, T - 16, x * T + 8, y * T + 8, T - 16, T - 16); continue; }
+    blocked.add(x + ',' + y);
   }
-  // 牆頂的邊和陰影：左右、下面的牆用細邊；後牆下面、左右牆旁邊加一點陰影
-  const ix = T, iw = (W - 2) * T, top = T, bot = (H - 1) * T;
-  g.fillStyle = st.edge; g.fillRect(ix - 5, top, 5, bot - top); g.fillRect(ix + iw, top, 5, bot - top);
-  g.fillRect(ix - 5, bot, map.exitX * T - ix + 5, 5); g.fillRect((map.exitX + 1) * T, bot, ix + iw + 5 - (map.exitX + 1) * T, 5);
-  g.fillRect(ix - 5, top - 4, iw + 10, 4);
-  const sh = (x, y, w, h, x0, y0, x1, y1) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, 'rgba(0,0,0,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x, y, w, h); };
-  sh(ix, 2 * T, iw, 14, 0, 2 * T, 0, 2 * T + 14);
-  sh(ix, 2 * T, 12, bot - 2 * T, ix, 0, ix + 12, 0);
-  sh(ix + iw - 12, 2 * T, 12, bot - 2 * T, ix + iw, 0, ix + iw - 12, 0);
+  g.fillStyle = st.edge; g.fillRect(T - 5, T - 4, (W - 2) * T + 10, 4);
+  drawRoomEdges(g, map, 2 * T, (H - 1) * T);
   return { canvas: c, blocked };
 }
 function interiorBuild(map) {
   const g = bakeInterior(map);
   const objs = map.objects.map(o => {
-    const im = IMG[o.img], w = im.width, h = im.height, fx = o.x * T, fy = o.y * T;
+    const im = IMG[o.img], w = im.width, h = im.height;
+    // 不要超出房間：左右靠牆、上面最多蓋到後牆、下面不超過下牆
+    const fx = Math.max(T + w / 2 + 2, Math.min((map.w - 1) * T - w / 2 - 2, o.x * T));
+    const fy = Math.max(h + 6, Math.min((map.h - (INT_STYLE[map.interior].kit ? 1 : 1)) * T - 4, o.y * T));
     const box = o.kind === 'flat' ? [0, 0, 0, 0] : [fx - w * 0.44, fy - Math.min(h * 0.5, 34), w * 0.88, Math.min(h * 0.5, 34) - 2];
     return { ...o, im, w, h, fx, fy, box };
   });

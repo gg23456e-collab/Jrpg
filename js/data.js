@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.10.3';
-const VERSION_NOTE = '室內換上俯視角的椅子、桌子、床、地毯';
+const VERSION = 'v0.10.4';
+const VERSION_NOTE = '修正室內：牆和地板的格線、家具超出房間、酒館地上的碎片';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -211,7 +211,7 @@ const NPCS = [
     schedule: [
       { from: 7, to: 12, act: 'stand', at: [23.6, 12.2], face: 'left' },         // 在井邊看書
       { from: 12, to: 18, act: 'wander', area: [26.0, 5.6, 28.4, 8.6] },        // 在瀑布邊
-      { from: 18, to: 23, act: 'stand', map: 'in_tavern', at: [11.0, 6.45], face: 'left' },   // 在酒館
+      { from: 18, to: 23, act: 'stand', map: 'in_tavern', at: [10.5, 6.45], face: 'left' },   // 在酒館
       { from: 23, to: 7, act: 'home', at: [5.5, 13.2] },                          // 住在旅館
     ],
     start: [23.6, 12.2],
