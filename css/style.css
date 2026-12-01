@@ -554,6 +554,11 @@ html, body {
 #pw .sk-board { flex: 1.5; min-width: 0; border-radius: 6px; background: radial-gradient(ellipse at 50% 45%, #22305a 0%, #121a36 55%, #070a18 100%); box-shadow: inset 0 0 0 2px #5a3a1c, inset 0 0 24px rgba(0,0,0,.6); }
 #pw .sk-board svg { width: 100%; height: 100%; display: block; }
 #pw .sk-ln { stroke: #3a4670; stroke-width: 2; } #pw .sk-ln.on { stroke: #ffe39a; stroke-width: 2.5; } #pw .sk-ln.pend { stroke: #8fe3ff; stroke-dasharray: 4 3; } #pw .sk-ln.can { stroke: #5a6ea0; }
+#pw .sk-art { image-rendering: pixelated; pointer-events: none; transition: opacity .4s; }
+#pw .sk-dl { stroke: #3a4670; stroke-width: 1.5; stroke-dasharray: 2 3; } #pw .sk-dl.on { stroke: #c8a86a; }
+#pw .sk-ds { fill: #8a95b8; opacity: .7; }
+#pw .sk-tw1 { animation: sk-tw 2.6s ease-in-out infinite; } #pw .sk-tw2 { animation: sk-tw 3.4s ease-in-out infinite; } #pw .sk-tw3 { animation: sk-tw 4.2s ease-in-out infinite; }
+@keyframes sk-tw { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
 #pw .sk-n { cursor: pointer; } #pw .sk-hit { fill: transparent; }
 #pw .sk-c { fill: #2a3352; stroke: #4a5680; stroke-width: 2; }
 #pw .sk-n.can .sk-c { fill: #1e2a4a; stroke: #8fe3ff; }
@@ -575,4 +580,4 @@ html, body {
 #pw .sk-slots { font-size: 12px; color: var(--ink2); } #pw .sk-slots > div { margin-top: 4px; }
 #pw .sk-slot { margin: 2px 4px 2px 0; padding: 2px 8px; font: inherit; font-size: 13px; border: 1px dashed #8a6a40; border-radius: 12px; background: transparent; color: var(--ink2); cursor: pointer; }
 #pw .sk-slot.on { border-style: solid; background: #5a3a1c; color: #f6e7c4; }
-@media (max-height: 460px) { #pw .sk-board { flex: 2.2; } #pw .sk-side { font-size: 12px; } #pw .sk-btns button { padding: 3px; } #pw .sk-info { min-height: 60px; } #pw .sk-desc { font-size: 12px; } #pw .sk-pts b { font-size: 16px; } }
+@media (max-height: 460px) { #pw .sk-board { flex: 2.2; } #pw .sk-tx { font-size: 17px; } #pw .sk-dir { font-size: 20px; } #pw .sk-side { font-size: 12px; } #pw .sk-btns button { padding: 3px; } #pw .sk-info { min-height: 60px; } #pw .sk-desc { font-size: 12px; } #pw .sk-pts b { font-size: 16px; } }

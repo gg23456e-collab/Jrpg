@@ -35,6 +35,18 @@ const TREES = {
     ],
     // 三個方向（角度，0 = 右）：攻擊往上、防守左下、技巧右下
     dirs: { a: { ang: -90, name: '攻擊' }, d: { ang: 150, name: '防守' }, t: { ang: 30, name: '技巧' } },
+    // 星座版面：每條路排成一個圖案（u, v＝在線稿圖裡的位置 0～1）
+    //   rect＝線稿放在盤上的位置；pts＝第 1～9 格；deco＝只是裝飾的小星星；dl＝裝飾連線（數字＝第幾格，'d0'＝第幾顆裝飾星）
+    //   tx＝哪幾格的名字放哪邊（r 右、l 左、b 下）；label＝方向名稱的位置
+    shapes: {
+      a: { img: 'sk-sword', rect: [-38.75, -233, 77.5, 208], label: [-78, -150],   // 劍：大技在劍尖
+        pts: [[0.5, 0.935], [0.5, 0.84], [0.04, 0.733], [0.96, 0.733], [0.5, 0.6], [0.5, 0.45], [0.5, 0.3], [0.5, 0.15], [0.5, 0]], tx: { 4: 'r', 9: 'r' } },
+      d: { img: 'sk-shield', rect: [-284, 22, 166, 196], label: [-215, 240],   // 盾：沿著盾邊繞一圈，大技在盾中心
+        pts: [[1, 0.17], [0.5, 0], [0, 0.17], [0, 0.4], [0.16, 0.74], [0.5, 0.99], [0.84, 0.74], [1, 0.4], [0.5, 0.47]], tx: { 4: 'l', 9: 'b' } },
+      t: { img: 'sk-bird', rect: [118, 4, 199, 220], label: [205, 240],   // 燕子：頭→身體→尾巴→翅膀，大技在翅膀尖
+        pts: [[0.006, 0.36], [0.177, 0.554], [0.405, 0.657], [0.671, 0.703], [0.38, 0.43], [0.48, 0.314], [0.58, 0.263], [0.81, 0.137], [0.956, 0.006]],
+        deco: [[0.218, 0.006], [0.911, 0.989], [0.994, 0.743]], dl: [[5, 'd0'], [4, 'd1'], [4, 'd2']], tx: { 4: 'b', 9: 'l' } },
+    },
   },
 };
 const treeOf = m => HEROES[m.id].tree && TREES[HEROES[m.id].tree];
@@ -94,14 +106,22 @@ const hasPassive = (u, id) => !!(u.m && treeOf(u.m) && slotsOf(u.m).passive.incl
 const SKUI = { pending: [], sel: null, who: null };
 function treeLayout(tr) {
   const pos = { attack: [0, 0], slash0: [0, 40], core: [0, 70] };
+  const at = (sh, [u, v]) => [Math.round(sh.rect[0] + u * sh.rect[2]), Math.round(sh.rect[1] + v * sh.rect[3])];
   for (const n of tr.nodes) if (tr.dirs[n.path]) {
+    const sh = tr.shapes && tr.shapes[n.path];
+    if (sh) { pos[n.id] = at(sh, sh.pts[n.i - 1]); continue; }
     const a = tr.dirs[n.path].ang * Math.PI / 180, r = 52 + (n.i - 1) * 24;
-    pos[n.id] = [Math.round(Math.cos(a) * r * 1.3), Math.round(Math.sin(a) * r * 0.85)];   // 橫向拉寬，比較適合手機橫放
+    pos[n.id] = [Math.round(Math.cos(a) * r * 1.3), Math.round(Math.sin(a) * r * 0.85)];
   }
+  for (const [k, sh] of Object.entries(tr.shapes || {})) (sh.deco || []).forEach((d, i) => pos[k + 'd' + i] = at(sh, d));
   return pos;
 }
 // 星星背景（固定的亂數）
-const SK_STARS = (() => { let x = 7; const r = () => (x = (x * 9301 + 49297) % 233280) / 233280; return Array.from({ length: 70 }, () => [r() * 690 - 345, r() * 470 - 240, r() < 0.15 ? 1.4 : 0.7, 0.3 + r() * 0.5]); })();
+const SK_STARS = (() => { let x = 7; const r = () => (x = (x * 9301 + 49297) % 233280) / 233280; return Array.from({ length: 110 }, () => [r() * 690 - 345, r() * 490 - 250, r() < 0.15 ? 1.4 : 0.7, 0.25 + r() * 0.5, r() < 0.3 ? 1 + Math.floor(r() * 3) : 0, (r() * 4).toFixed(1)]); })();
+// 星雲：幾團很淡的彩色霧
+const SK_NEBULA = `<defs><filter id="sk-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="28"/></filter></defs>
+  <g filter="url(#sk-blur)" opacity=".55"><ellipse cx="-190" cy="120" rx="120" ry="70" fill="#3a2a6a"/><ellipse cx="210" cy="110" rx="130" ry="60" fill="#1e4a6a"/>
+  <ellipse cx="0" cy="-140" rx="80" ry="110" fill="#4a2a52"/><ellipse cx="40" cy="40" rx="90" ry="40" fill="#22305a"/></g>`;
 function nodeState(m, n) {
   if (n.free || (m.tree || []).includes(n.id)) return 'on';
   if (SKUI.pending.includes(n.id)) return 'pend';
@@ -144,24 +164,38 @@ function jTabSkill() {
       lines.push(`<line x1="0" y1="0" x2="${pos.slash0[0]}" y2="${pos.slash0[1]}" class="sk-ln on"/>`, `<line x1="${pos.slash0[0]}" y1="${pos.slash0[1]}" x2="${pos.core[0]}" y2="${pos.core[1]}" class="sk-ln ${nodeState(m, nodeOf(tr, 'core'))}"/>`);
       const nodes = tr.nodes.map(n => {
         const [x, y] = pos[n.id], st = nodeState(m, n), r = NODE_R[n.type], sel = SKUI.sel === n.id;
-        const side = n.path === 'a' || n.id === 'attack' || n.id === 'slash0';   // 直的那條路：名字放右邊，不壓到線
-        const label = n.skill || n.passive || n.id === 'attack' ? (side ? `<text x="${x + r + 7}" y="${y + 5}" class="sk-tx ${st}" style="text-anchor:start">${nodeName(n)}</text>` : `<text x="${x}" y="${y + r + 14}" class="sk-tx ${st}">${nodeName(n)}</text>`) : '';
+        // 名字放哪邊：圖案裡有指定就照指定，沒有的話中心的放右邊、其他放下面
+        const sh = tr.shapes && tr.shapes[n.path], side = (sh && sh.tx && sh.tx[n.i]) || (n.path === 'core' || n.path === 'a' ? 'r' : 'b');
+        const nm = nodeName(n);
+        const label = !(n.skill || n.passive || n.id === 'attack') ? ''
+          : side === 'r' ? `<text x="${x + r + 7}" y="${y + 5}" class="sk-tx ${st}" style="text-anchor:start">${nm}</text>`
+          : side === 'l' ? `<text x="${x - r - 7}" y="${y + 5}" class="sk-tx ${st}" style="text-anchor:end">${nm}</text>`
+          : `<text x="${x}" y="${y + r + 14}" class="sk-tx ${st}">${nm}</text>`;
         return `<g class="sk-n ${st} ${n.type}${sel ? ' sel' : ''}" data-node="${n.id}"><circle cx="${x}" cy="${y}" r="${r + 7}" class="sk-hit"/>${st === 'on' || st === 'pend' ? `<circle cx="${x}" cy="${y}" r="${r + 4}" class="sk-glow"/>` : ''}<circle cx="${x}" cy="${y}" r="${r}" class="sk-c"/>${sel ? `<circle cx="${x}" cy="${y}" r="${r + 5}" class="sk-sel"/>` : ''}</g>${label}`;
       });
-      // 方向名稱：放在每條路第 2 格旁邊（往上或往右偏），不會壓到大技的名字
-      const dirs = Object.entries(tr.dirs).map(([k, d]) => {
-        const a = d.ang * Math.PI / 180, [x, y] = pos[k + '2'];
-        let px = -Math.sin(a), py = Math.cos(a); if (py > 0.01 || (Math.abs(py) < 0.01 && px < 0)) { px = -px; py = -py; }
-        return `<text x="${Math.round(x + px * 34)}" y="${Math.round(y + py * 34) + 5}" class="sk-dir">${d.name}</text>`;
-      });
-      const stars = SK_STARS.map(([x, y, r, o]) => `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r}" fill="#fff" opacity="${o.toFixed(2)}"/>`).join('');
+      // 方向名稱、背後的線稿（這條路學越多格越亮）、裝飾星和裝飾線
+      const learned = k => tr.nodes.filter(n => n.path === k && nodeState(m, n) === 'on').length;
+      const dirs = [], art = [], deco = [];
+      for (const [k, d] of Object.entries(tr.dirs)) {
+        const sh = tr.shapes && tr.shapes[k];
+        if (!sh) { const a = d.ang * Math.PI / 180, [x, y] = pos[k + '2']; dirs.push(`<text x="${Math.round(x - Math.sin(a) * 34)}" y="${Math.round(y + Math.cos(a) * 34) + 5}" class="sk-dir">${d.name}</text>`); continue; }
+        const lit = learned(k) / 9;
+        dirs.push(`<text x="${sh.label[0]}" y="${sh.label[1]}" class="sk-dir">${d.name}</text>`);
+        art.push(`<image href="assets/ui/${sh.img}.png" x="${sh.rect[0]}" y="${sh.rect[1]}" width="${sh.rect[2]}" height="${sh.rect[3]}" preserveAspectRatio="none" class="sk-art" opacity="${(0.1 + lit * 0.35).toFixed(2)}"/>`);
+        for (const [a, b] of sh.dl || []) {
+          const P = q => typeof q === 'number' ? pos[k + q] : pos[k + q], on = typeof a === 'number' && nodeState(m, nodeOf(tr, k + a)) === 'on';
+          const [x1, y1] = P(a), [x2, y2] = P(b); deco.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="sk-dl${on ? ' on' : ''}"/>`);
+        }
+        (sh.deco || []).forEach((_, i) => { const [x, y] = pos[k + 'd' + i]; deco.push(`<circle cx="${x}" cy="${y}" r="2.5" class="sk-ds"/>`); });
+      }
+      const stars = SK_STARS.map(([x, y, r, o, tw, dl]) => `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r}" fill="#fff" opacity="${o.toFixed(2)}"${tw ? ` class="sk-tw${tw}" style="animation-delay:-${dl}s"` : ''}/>`).join('');
       // 右邊：選到的格子、點數、技能欄
       const n = SKUI.sel && nodeOf(tr, SKUI.sel), st = n && nodeState(m, n);
       const info = n ? `<b class="sk-name">${nodeName(n)}</b> <small class="sk-kind">${NODE_KIND[n.type]}</small><p class="sk-desc">${nodeDesc(n)}</p><p class="sk-st ${st}">${{ on: '已學會', pend: '預定中（再點一次取消）', can: pts > 0 ? '可以點（點一下預定）' : '點數不夠', off: '還不能點：要先點前一格' }[st]}</p>`
         : '<p class="sk-desc">點星星看說明。</p>';
       const sl = slotsOf(m), chip = (id, kind) => { const on = sl[kind].includes(id), nm = kind === 'passive' ? PASSIVES[id].name : SKILLS[id].name; return `<button class="sk-slot${on ? ' on' : ''}" data-slot="${id}">${nm}</button>`; };
       const act = learnedSkills(m), pas = learnedPassives(m);
-      return `<div class="sk-wrap"><div class="sk-board"><svg viewBox="-345 -240 690 470" preserveAspectRatio="xMidYMid meet">${stars}${lines.join('')}${nodes.join('')}${dirs.join('')}</svg></div>
+      return `<div class="sk-wrap"><div class="sk-board"><svg viewBox="-345 -250 690 500" preserveAspectRatio="xMidYMid meet">${SK_NEBULA}${stars}${art.join('')}${deco.join('')}${lines.join('')}${nodes.join('')}${dirs.join('')}</svg></div>
         <div class="sk-side"><div class="sk-pts">技能點 <b>${pts}</b>${SKUI.pending.length ? `　<small>（預定 ${SKUI.pending.length}）</small>` : ''}</div>
           <div class="sk-info">${info}</div>
           <div class="sk-btns"><button class="sk-ok" data-skok="1" ${SKUI.pending.length ? '' : 'disabled'}>確定學習</button><button class="sk-cancel" data-skcancel="1" ${SKUI.pending.length ? '' : 'disabled'}>全部取消</button></div>
