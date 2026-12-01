@@ -25,7 +25,7 @@ function newHero(id, lv = 1) {
 // ---------- 開始戰鬥 ----------
 function startBattle(list, opt = {}) {
   const B_ = B;
-  B_.boss = !!opt.boss; B_.forceLose = false; B_.dim = 0; B_.banner = null; B_.skip = false; B_.canSkip = false;
+  B_.boss = !!opt.boss; B_.forceLose = false; B_.order = null; B_.dim = 0; B_.banner = null; B_.skip = false; B_.canSkip = false;
   B_.on = true; B_.over = false; B_.turn = 0; B_.popups = []; B_.parts = []; B_.projs = []; B_.bolts = []; B_.flashScreen = 0; B_.slashes = []; B_.quake = 0; B_.freeze = 0; B_.hurtFlash = 0; B_.msgText = ''; B_.target = null;
   // 偶爾史萊姆會換成金色史萊姆
   list = list.map(id => id === 'slime' && Math.random() < GOLDSLIME_RATE ? 'goldslime' : id);
@@ -102,16 +102,19 @@ async function battleLoop() {
     }
     for (const a of acts) { a.r = eff(a.actor).spd + Math.random() * 0.9; if (a.type === 'guard') a.r += 1000; if (a.actor.hidden) a.r += 500; if (a.actor.downed) { a.r -= 1000; a.actor.downed = false; } }
     acts.sort((a, b) => b.r - a.r);
+    B.order = acts.map(a => a.actor); B.orderAt = -1; renderOrder();
     // 防禦在回合一開始就生效
     for (const a of acts) if (a.type === 'guard') a.actor.guard = true;
     // 3. 依序行動
     for (const a of acts) {
+      B.orderAt = acts.indexOf(a); renderOrder();
       if (!a.actor.alive) continue;
       if (a.type === 'guard' || await canAct(a.actor)) await doAction(a);
       renderParty();
       if (await onlyBeggars() || enemiesGone()) return endBattle('win');
       if (wiped()) return endBattle('lose');
     }
+    B.orderAt = acts.length; renderOrder();
     // 回合結束：中毒扣血、狀態倒數
     await tickStatuses();
     await reassemble();
@@ -157,11 +160,11 @@ async function reassemble() {
 // ---------- 下指令的選單 ----------
 function chooseCommand(p) {
   return new Promise(done => {
-    B.active = p; renderParty();
+    B.active = p; renderParty(); predictOrder();
     const sk = HEROES[p.m.id].skills.map(id => ({ id, ...SKILLS[id] }));
     const main = () => {
       msg(`${p.name}要做什麼？`);
-      menu(p.name, [
+      menu(`${faceImg(p.m.id)}${p.name}`, [
         { label: '攻擊', pick: () => pickEnemy(t => done({ actor: p, type: 'attack', target: t }), main) },
         { label: '技能', pick: skills },
         { label: '防禦', hint: '這回合受到的傷害減少 50%', pick: () => done({ actor: p, type: 'guard' }) },
@@ -240,7 +243,8 @@ function menu(title, items, back, opt = {}) {
   el.insertAdjacentHTML('beforeend', `<div class="b-title">${title}${back && !document.body.classList.contains('touch') ? '　<span class="dim">（Esc 返回）</span>' : ''}</div>`);
   items.forEach((it, i) => {
     const b = document.createElement('button'); b.className = 'b-item'; b.disabled = !!it.disabled;
-    b.innerHTML = `<span>${it.label}</span><small>${it.sub || ''}</small>`;
+    const ic = BATTLE_ICON[it.label] != null ? `<i class="bico" style="--i:${BATTLE_ICON[it.label]}"></i>` : it.label === '防禦' ? '<i class="bico shield"></i>' : '';
+    b.innerHTML = `<span>${ic}${it.label}</span><small>${it.sub || ''}</small>`;
     b.onclick = () => { if (!it.disabled) { B.menu.sel = i; menuSel(); sfx('ok'); it.pick(); } };
     b.onmouseenter = () => { if (!it.disabled) { B.menu.sel = i; menuSel(); } };
     el.appendChild(b);
@@ -927,10 +931,35 @@ async function endBattle(result) {
   }
   // 中毒會帶出戰鬥：在地圖上持續一段時間（每剩 1 回合 = 遊戲裡 12 分鐘）
   for (const p of B.party) if (p.alive && hasSt(p, 'poison')) p.m.poison = { pow: p.sts.poison.pow, min: p.sts.poison.turns * 12, src: p.sts.poison.src };
-  B.on = false; B.menu = null; B.pickFrom = null; hideInfo();
+  B.on = false; B.menu = null; B.pickFrom = null; hideInfo(); B.order = null; renderOrder(); $('b-tags').innerHTML = '';
   $('battle-ui').classList.add('hidden'); msg('');
   for (const id of ['hud-left', 'hud-right', 'btn-a', 'btn-menu']) $(id).classList.remove('b-hide');
   battleFinished(result);
+}
+
+// ---------- 頭像、行動順序、敵人名牌 ----------
+const faceImg = id => IMG['por_' + id] ? `<img class="b-face" src="assets/portraits/${id}.png?${VERSION}" alt="">` : '';
+const BATTLE_ICON = { 攻擊: 6, 技能: 9, 道具: 5, 查看: 8, 逃跑: 10 };
+// 下指令的時候：照速度預測這回合的順序（實際會有一點隨機）
+function predictOrder() {
+  const us = [...B.party, ...B.enemies].filter(u => u.alive);
+  B.order = us.sort((a, b) => (b.downed ? -1000 : 0) + eff(b).spd - ((a.downed ? -1000 : 0) + eff(a).spd));
+  B.orderAt = null; renderOrder();
+}
+function renderOrder() {
+  const el = $('b-order'); if (!B.order) { el.innerHTML = ''; return; }
+  el.innerHTML = `<b>${B.orderAt == null ? '預測順序' : '行動順序'}</b>` + B.order.map((u, i) => {
+    const now = B.orderAt == null ? u === B.active : i === B.orderAt, done = B.orderAt != null && i < B.orderAt;
+    return `<span class="${u.side === 'party' ? 'p' : 'e'}${now ? ' now' : ''}${done || !u.alive ? ' done' : ''}">${u.side === 'party' ? u.name : u.name.replace(/^(強壯的|膽小的|兇暴的|狡猾的)/, '')}</span>`;
+  }).join('');
+}
+// 敵人名牌（DOM，跟著畫面上的敵人位置）
+function renderTags() {
+  const box = $('b-tags'), k = (B.scale || 1) / (window.devicePixelRatio || 1);
+  const list = B.enemies.filter(e => e.alive && !e.hidden && e.alpha > 0.5 && e.tagX != null);
+  if (box.children.length !== list.length) box.innerHTML = list.map(() => '<span class="b-tag"></span>').join('');
+  list.forEach((e, i) => { const t = box.children[i]; if (t.textContent !== e.name) t.textContent = e.name;
+    t.style.transform = `translate(${Math.round(e.tagX * k)}px, ${Math.round(e.tagY * k)}px) translateX(-50%)`; t.classList.toggle('sel', B.target === e); });
 }
 
 // ---------- 右下：隊伍狀態 ----------
@@ -939,10 +968,12 @@ function renderParty() {
   // 每個隊員一行：名字、HP 條、MP 條
   $('b-party').innerHTML = B.party.map(p => {
     const m = p.m, st = heroStats(m), hpPct = p.hp / p.maxhp * 100, mpPct = m.mp / st.mp * 100;
+    const state = p.dead ? '死亡' : p.alive ? `Lv${m.lv} ${HEROES[m.id].job}` : '瀕死';
     return `<div class="pm ${B.active === p ? 'active' : ''} ${p.alive ? '' : 'ko'}">
-      <div class="pm-name"><span>${p.name}</span><small>${p.dead ? '死亡' : p.alive ? 'Lv' + m.lv : '瀕死'}${m.scars && !p.dead ? `<b class="scar">傷${m.scars}</b>` : ''}${p.guard ? '・防禦' : ''}${statusIcons(p)}</small></div>
-      <div class="bar hp ${hpPct < 30 ? 'low' : ''}"><i style="width:${hpPct}%"></i><span>${p.hp}/${p.maxhp}</span></div>
-      <div class="bar mp"><i style="width:${mpPct}%"></i><span>${m.mp}/${st.mp}</span></div>
+      ${faceImg(m.id)}
+      <div class="pm-name"><span>${p.name}${m.scars && !p.dead ? `<b class="scar">傷${m.scars}</b>` : ''}</span><small>${state}${p.guard ? '・防禦' : ''}${statusIcons(p)}</small></div>
+      <div class="pm-bars"><div class="bar hp ${hpPct < 30 ? 'low' : ''}"><i style="width:${hpPct}%"></i></div><div class="bar mp"><i style="width:${mpPct}%"></i></div></div>
+      <div class="pm-num">${p.hp}/${p.maxhp}<small>${m.mp}/${st.mp}</small></div>
     </div>`;
   }).join('');
 }
@@ -1004,6 +1035,7 @@ function battleSprite(a) {
   return [im, c * 64, r * 64, 64, 64];
 }
 function renderBattle(dt) {
+  renderTags();
   // 打擊停頓：這段時間特效和震動都暫停
   const real = dt;
   if (B.freeze > 0) { B.freeze -= dt; dt = 0; }
@@ -1081,6 +1113,7 @@ function renderBattle(dt) {
       ctx.fillStyle = '#11152b'; ctx.fillRect(bx - 1, by - 1, bw + 2, a.def.mp ? 7 : 5);
       ctx.fillStyle = k < 0.3 ? '#ff6a4a' : k < 0.6 ? '#ffd75a' : '#7fe07a'; ctx.fillRect(bx, by, Math.round(bw * k), 3);
       if (a.def.mp) { ctx.fillStyle = '#7ab8ff'; ctx.fillRect(bx, by + 4, Math.round(bw * (a.mp ?? a.def.mp) / a.def.mp), 1); }
+      a.tagX = fx; a.tagY = by + (a.def.mp ? 8 : 6);
     }
     // 頭上的狀態圖示
     const sts = a.alive ? Object.keys(a.sts || {}) : [];
