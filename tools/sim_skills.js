@@ -28,9 +28,7 @@ const N = +process.argv[2] || 30;
     const ORDERS = {
       '只有中心': [],
       '攻擊→技巧': ['a', 't', 'd'],
-      '攻擊→防守': ['a', 'd', 't'],
       '防守→攻擊': ['d', 'a', 't'],
-      '技巧→攻擊': ['t', 'a', 'd'],
       '平均點': 'rr',
     };
     const build = (m, order) => {
@@ -80,27 +78,33 @@ const N = +process.argv[2] || 30;
       useMap(sc.map); window.__monLv = 0;
       const pool = SPAWNS[sc.map].all || SPAWNS[sc.map].day;
       for (const [bn, order] of Object.entries(ORDERS)) {
-        let win = 0, turns = 0, hpLeft = 0, other = {};
+        // 連戰：一組 3 場，中間不休息（HP、MP 帶到下一場），3 場都贏才算過關
+        let win = 0, turns = 0, fights = 0, hpLeft = 0, mpLeft = 0, other = {};
         for (let k = 0; k < N; k++) {
           S.party = sc.party.map(id => newHero(id, sc.lv));
           build(S.party[0], order);
           for (const m of S.party) { const st = heroStats(m); m.hp = st.hp; m.mp = st.mp; }
-          const sum = pool.reduce((s, x) => s + x[1], 0); let r = Math.random() * sum, form = pool[0][0];
-          for (const [f, w] of pool) if ((r -= w) <= 0) { form = f; break; }
-          let res = null; const of = window.battleFinished; window.battleFinished = x => { res = x; };
-          startBattle([...form]);
-          const t0 = Date.now();
-          while (B.on && Date.now() - t0 < 20000) await new Promise(r => setTimeout(r, 0));
-          if (B.on) { B.on = false; res = 'timeout'; }
-          if (res !== 'win') other[res] = (other[res] || 0) + 1;
-          if (res === 'win') { win++; turns += B.turn; hpLeft += S.party.reduce((s, m) => s + Math.max(0, m.hp) / heroStats(m).hp, 0) / S.party.length; }
+          let ok = true;
+          for (let f = 0; f < 3 && ok; f++) {
+            for (const m of S.party) if (m.hp <= 0) m.hp = 1;   // 倒下的人用 1 HP 站起來
+            const sum = pool.reduce((s, x) => s + x[1], 0); let r = Math.random() * sum, form = pool[0][0];
+            for (const [ff, w] of pool) if ((r -= w) <= 0) { form = ff; break; }
+            let res = null; window.battleFinished = x => { res = x; };
+            startBattle([...form]);
+            const t0 = Date.now();
+            while (B.on && Date.now() - t0 < 20000) await new Promise(r => setTimeout(r, 0));
+            if (B.on) { B.on = false; res = 'timeout'; }
+            if (res !== 'win') { other[res] = (other[res] || 0) + 1; ok = false; }
+            else { turns += B.turn; fights++; }
+          }
+          if (ok) { win++; hpLeft += S.party.reduce((s, m) => s + Math.max(0, m.hp) / heroStats(m).hp, 0) / S.party.length; mpLeft += S.party[0].mp / heroStats(S.party[0]).mp; }
         }
-        out.push({ sc: sc.name, build: bn, win: Math.round(win / N * 100), turns: win ? +(turns / win).toFixed(1) : '-', hp: win ? Math.round(hpLeft / win * 100) : '-', other: JSON.stringify(other) });
+        out.push({ sc: sc.name, build: bn, win: Math.round(win / N * 100), turns: fights ? +(turns / fights).toFixed(1) : '-', hp: win ? Math.round(hpLeft / win * 100) : '-', mp: win ? Math.round(mpLeft / win * 100) : '-', other: JSON.stringify(other) });
       }
     }
     return out;
   }, N);
   let last = '';
-  for (const r of result) { if (r.sc !== last) { console.log('\n## ' + r.sc); console.log('點法\t勝率\t平均回合\t剩餘HP'); last = r.sc; } console.log(`${r.build}\t${r.win}%\t${r.turns}\t${r.hp}%\t${r.other}`); }
+  for (const r of result) { if (r.sc !== last) { console.log('\n## ' + r.sc); console.log('點法\t三連戰過關\t每場回合\t剩HP\t艾倫剩MP\t失敗原因'); last = r.sc; } console.log(`${r.build}\t${r.win}%\t${r.turns}\t${r.hp}%\t${r.mp}%\t${r.other}`); }
   await b.close();
 })();
