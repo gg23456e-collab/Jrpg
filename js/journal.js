@@ -2,6 +2,8 @@
 // 冒險手記（地圖上的主選單）：背包／裝備／隊伍／筆記／系統，都在同一個羊皮紙視窗
 // ============================================================
 const EQ_SLOTS = ['weapon', 'offhand', 'head', 'body', 'legs', 'ring1', 'ring2', 'neck', 'charm'];
+// 空格子的淡色剪影（assets/ui/slots.png 的第幾格；還沒畫好之前不顯示）
+const SLOT_GHOST = { weapon: 0, offhand: 1, head: 2, body: 3, legs: 4, ring1: 5, ring2: 5, neck: 6, charm: 7 };
 const twoHanded = m => m.eq && m.eq.weapon && ITEMS[m.eq.weapon.id].twoHand;
 const heroName = m => HEROES[m.id].name;
 const hpLine = m => { const st = heroStats(m); return `HP ${m.hp}/${st.hp}　MP ${m.mp}/${st.mp}`; };
@@ -93,7 +95,8 @@ function jTabParty() {
       if (!tags.length) tags.push('<span class="cs-tag ok">健康</span>');
       const scars = `<span class="cs-scars" title="傷痕">${[0, 1, 2].map(i => `<i class="${i < (m.scars || 0) ? 'on' : ''}"></i>`).join('')}</span>`;
       const eq = EQ_SLOTS.map((k, i) => { const e = m.eq[k];
-        return `<button class="cs-slot${e ? '' : ' empty'}" data-jump="1,${c},${i}" title="${SLOTS[k]}">${e ? iconHtml(e) : ''}<span><small>${SLOTS[k]}</small>${e ? pwLabel(e).replace(/<i class="ico[^>]*><\/i>/, '') : k === 'offhand' && twoHanded(m) ? '（雙手武器）' : '（沒有）'}</span></button>`; }).join('');
+        const nm = e ? pwLabel(e).replace(/<i class="ico[^>]*><\/i>/, '') : k === 'offhand' && twoHanded(m) ? '雙手武器' : '';
+        return `<button class="cs-slot${e ? '' : ' empty'}" data-jump="1,${c},${i}" title="${SLOTS[k]}${e ? '：' + itemName(e) : ''}"><small>${SLOTS[k]}</small>${e ? iconHtml(e) : `<i class="cs-ghost" style="--i:${SLOT_GHOST[k]}"></i>`}<span>${nm}</span></button>`; }).join('');
       const sk = (d.skills || []).map(id => SKILLS[id]).filter(Boolean).map(k => `<div class="cs-skill"><b>${k.name}</b><small>MP ${k.mp}</small><span>${k.desc}</span></div>`).join('');
       const rep = m.id === 'allen' && S.rep && (S.rep.mercy || S.rep.ruthless) ? `<div class="cs-box"><h4>名聲</h4><div class="cs-kv"><span>放過求饒的怪物</span><b>${S.rep.mercy || 0} 次</b><span>打倒求饒的怪物</span><b>${S.rep.ruthless || 0} 次</b></div></div>` : '';
       return `<div class="cs">
@@ -122,7 +125,8 @@ function jTabParty() {
     after: c => {
       const m = S.party[c] || S.party[0], cv = $('pw-sheet').querySelector('.cs-face'); if (!cv) return;
       const g = cv.getContext('2d'), img = IMG[HEROES[m.id].sheet]; g.imageSmoothingEnabled = false; g.clearRect(0, 0, 128, 128);
-      if (img) { g.save(); g.translate(128, 0); g.scale(-1, 1); g.drawImage(img, 0, 0, 64, 64, 0, 4, 128, 128); g.restore(); }
+      if (IMG['por_' + m.id]) g.drawImage(IMG['por_' + m.id], 0, 0, 64, 64, 0, 0, 128, 128);
+      else if (img) { g.save(); g.translate(128, 0); g.scale(-1, 1); g.drawImage(img, 0, 0, 64, 64, 0, 4, 128, 128); g.restore(); }
     },
   };
 }

@@ -29,3 +29,17 @@ Row 2: Martha, a lively tavern keeper woman with orange-red hair tied up, green 
 Real pixel art: draw at 192x128 art pixels, then enlarge exactly 6x with nearest neighbor, so every art pixel is a crisp square.
 No anti-aliasing, no blur, no soft gradients, no painterly brush strokes. 1-pixel dark outline, limited palette, 2-3 flat shading tones on skin and clothes.
 ```
+
+## 3. 空裝備格的剪影
+**附圖**：`concept/ref/圖示畫風.png`
+
+```
+Pixel art icon sheet for a fantasy JRPG equipment screen: simple flat SILHOUETTES used as placeholders for empty equipment slots.
+Every icon is a single solid dark brown color (#5a3a1c) with no shading, no outline color, no details inside, just a clean recognizable shape.
+Solid flat magenta background (#FF00FF) everywhere, no grid lines, no text, no letters, no labels, no shadows on the background.
+Layout: exactly 4 columns x 2 rows = 8 icons, evenly spaced, each centered in its own cell with plenty of empty space around it. Each icon is about 28x28 art pixels.
+Order (left to right, top to bottom):
+Row 1: a sword pointing up-right (main hand); a round shield (off hand); a knight helmet (head); a chest armor breastplate (body armor).
+Row 2: a pair of armored greaves with boots (legs); a ring with a small gem (ring); a necklace with a pendant (necklace); a small charm amulet hanging on a short string (charm).
+Real pixel art: every art pixel is a crisp square, no anti-aliasing, no blur.
+```

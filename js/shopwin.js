@@ -36,7 +36,7 @@ function npcWindow(cfg) {
     // 店主的臉（跟對話框一樣，從走路圖裁下來）
     const fc = $('pw-face'), g = fc.getContext('2d');
     g.imageSmoothingEnabled = false; g.clearRect(0, 0, 48, 48);
-    if (cfg.npc && IMG[cfg.npc.sheet]) { fc.style.display = ''; g.drawImage(IMG[cfg.npc.sheet], 48 + 12, 2, 24, 24, 0, 0, 48, 48); } else fc.style.display = 'none';
+    if (cfg.npc && (IMG['por_' + cfg.npc.id] || IMG[cfg.npc.sheet])) { fc.style.display = ''; drawFace(g, cfg.npc, 48); } else fc.style.display = 'none';
     $('pw-title').textContent = cfg.title;
     root.dataset.accent = cfg.accent || '';
 

@@ -22,6 +22,9 @@ const FILES = {
 };
 for (const m of ['slime', 'goblin', 'hornwolf', 'skeleton', 'bat', 'gargoyle', 'ghost', 'guardian', 'crystal']) FILES['mon_' + m] = `assets/monsters/${m}.png`;
 FILES.ruinTiles = 'assets/tiles/ruin.png';
+// 半身頭像（GPT 第六批）：角色卡、對話框、店家視窗
+const PORTRAITS = ['allen', 'lia', 'bro', 'fei', 'guard', 'smith'];
+for (const n of PORTRAITS) FILES['por_' + n] = `assets/portraits/${n}.png`;
 for (const o of ['chest', 'chest-open', 'pillar', 'pillar-broken', 'stairs-down', 'stairs-up', 'rubble', 'skeleton-sit', 'pot', 'pots', 'spikes-off', 'spikes-on', 'brazier', 'big-door', 'altar', 'knight-statue']) FILES[o] = `assets/objects/${o}.png`;
 FILES.status = 'assets/icons/status.png';
 for (const b in BATTLE_BGS) FILES['bg_' + b] = `assets/battle/${b}.png`;
@@ -227,13 +230,20 @@ function interact() {
   else if (t.obj.act) { S.keys.clear(); t.obj.act(t.obj); }
   else openDialog(null, text);
 }
+// 臉：有半身頭像就用頭像，沒有就從走路圖裁頭
+function drawFace(g, who, size) {
+  g.imageSmoothingEnabled = false;
+  const por = IMG['por_' + who.id];
+  if (por) g.drawImage(por, 0, 0, 64, 64, 0, 0, size, size);
+  else if (IMG[who.sheet]) g.drawImage(IMG[who.sheet], 48 + 12, 2, 24, 24, 0, 0, size, size);
+}
 function openDialog(name, pages, npc) {
   S.dialog = { name, pages: [].concat(pages), i: 0, npc };
   $('dialog').classList.remove('hidden');
   $('dlg-name').textContent = name || '';
   $('dlg-name').style.display = name ? '' : 'none';
   const pc = $('portrait'); pc.style.display = npc ? '' : 'none';
-  if (npc) { const g = pc.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, 48, 48); g.fillStyle = '#3a4270'; g.fillRect(0, 0, 48, 48); g.drawImage(IMG[npc.sheet], 48 + 12, 2, 24, 24, 0, 0, 48, 48); }
+  if (npc) { const g = pc.getContext('2d'); g.clearRect(0, 0, 48, 48); g.fillStyle = '#3a4270'; g.fillRect(0, 0, 48, 48); drawFace(g, npc, 48); }
   $('dlg-text').textContent = S.dialog.pages[0];
 }
 function advanceDialog() {
