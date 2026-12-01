@@ -112,17 +112,19 @@ function buildMap(map) {
     if (!near(op.right, y)) objs.push({ img: tr[n++ % tr.length], x: W - 0.2, y, kind: 'tree' }); }
   out.objects = objs.map(o => {
     const key = o.img === 'smith' ? 'smith_building' : o.img;
-    const im = IMG[key];
-    const w = im.width, h = im.height;
+    const im = o.kind === 'wall' ? null : IMG[key];
+    const w = im ? im.width : 0, h = im ? im.height : 0;
     if (o.doorAt != null) o.x = o.doorAt - w / T * (o.door - 0.5);   // 讓門對準小路
     const fx = o.x * T, fy = o.y * T;
     let box;
-    if (o.kind === 'flat') box = [0, 0, 0, 0];   // 橋、地毯：可以走在上面
+    if (o.kind === 'wall') box = [fx + o.box[0], fy + o.box[1], o.box[2], o.box[3]];   // 看不見的牆（橋的扶手）
+    else if (o.kind === 'flat') box = [0, 0, 0, 0];   // 橋、地毯：可以走在上面
     else if (o.kind === 'small') box = [fx - 6, fy - 6, 12, 5];   // 雞：很小，不太擋路
     else if (o.kind === 'building') box = [fx - w / 2 + 4, fy - h * 0.62, w - 8, h * 0.62 - 2];
     else if (o.kind === 'tree') box = [fx - 10, fy - 12, 20, 10];
     else if (o.kind === 'lamp' || o.kind === 'thin') box = [fx - 6, fy - 8, 12, 7];
     else if (o.kind === 'fence') box = [fx - w / 2, fy - 12, w, 10];
+    else if (o.kind === 'plot') box = [fx - w / 2 + 4, fy - h + 2, w - 8, h - 4];   // 菜田：整塊都擋（不能踩進去）
     else box = [fx - w * 0.42, fy - Math.min(h * 0.45, 30), w * 0.84, Math.min(h * 0.45, 30) - 2];
     const door = o.kind === 'building' ? { x: fx - w / 2 + w * o.door, y: fy } : null;
     return { ...o, im, w, h, fx, fy, box, door };
@@ -209,8 +211,20 @@ function moveChar(c, dx, dy) {
   // 分開 x、y 移動，撞到時可以沿著牆滑
   // NPC 站的位置卡進物件裡（資料沒對好）：讓它先走出來
   if (c !== S.player && hitsStatic(c.x, c.y)) { if (!hitChar(c.x + dx, c.y + dy, c)) { c.x += dx; c.y += dy; } return; }
-  if (dx && !hits(c.x + dx, c.y, c)) c.x += dx;
-  if (dy && !hits(c.x, c.y + dy, c)) c.y += dy;
+  const mx = dx && !hits(c.x + dx, c.y, c), my = dy && !hits(c.x, c.y + dy, c);
+  if (mx) c.x += dx;
+  if (my) c.y += dy;
+  // 主角只按一個方向、差一點對不準（例如橋頭、門口）：往旁邊有空的那邊推一下
+  if (c === S.player && (dx && !dy && !mx || dy && !dx && !my)) {
+    const sp = Math.abs(dx || dy);
+    for (let off = 2; off <= 30; off += 2) for (const sg of [1, -1]) {
+      const ox = dx ? 0 : sg * off, oy = dx ? sg * off : 0;
+      if (!hits(c.x + ox, c.y + oy, c) && !hits(c.x + ox + dx, c.y + oy + dy, c)) {
+        if (dx) { if (!hits(c.x, c.y + sg * sp, c)) c.y += sg * sp; } else if (!hits(c.x + sg * sp, c.y, c)) c.x += sg * sp;
+        return;
+      }
+    }
+  }
 }
 function faceOf(dx, dy, cur) {
   if (Math.abs(dx) > Math.abs(dy)) return dx < 0 ? 'left' : 'right';
@@ -563,9 +577,9 @@ function render() {
   // 依腳底位置排序，越下面越晚畫
   const list = [];
   for (const o of S.objects) {
-    if (!objOn(o) || o.hidden) continue;
+    if (!objOn(o) || o.hidden || o.kind === 'wall') continue;
     if (o.fx + o.w / 2 < S.cam.x - 10 || o.fx - o.w / 2 > S.cam.x + vw + 10 || o.fy - o.h > S.cam.y + vh + 10 || o.fy < S.cam.y - 10) continue;
-    list.push({ y: o.kind === 'flat' ? -1e6 + o.fy : o.fy, o });
+    list.push({ y: o.kind === 'flat' || o.kind === 'plot' ? -1e6 + o.fy : o.fy, o });   // 橋、菜田：貼在地上，人永遠畫在上面
   }
   list.push({ y: p.y, c: p, sheet: 'allen' });
   for (const n of [...npcsHere(), ...followers()]) list.push({ y: n.y - (n.inParty ? 0.5 : 0), c: n, sheet: n.sheet });
@@ -578,7 +592,7 @@ function render() {
     if (o.kind === 'flat') { if (!drawFlatExtra(o) && o.im) ctx.drawImage(o.im, x, y); continue; }
     if (o.kind !== 'building' && o.kind !== 'fence') shadowAt(o.fx, o.fy, Math.min(o.w * 0.4, 34));
     // 主角躲在大東西後面時，讓它變半透明
-    const behind = o.h > 60 && p.y < o.fy && p.x > x && p.x < x + o.w && p.y > y + 10;
+    const behind = o.kind !== 'plot' && o.h > 60 && p.y < o.fy && p.x > x && p.x < x + o.w && p.y > y + 10;
     ctx.globalAlpha = behind ? 0.5 : 1;
     ctx.drawImage(o.im, x, y);
     if (o.glowIm && S.statueGlow) { ctx.globalAlpha = Math.min(1, S.statueGlow); ctx.drawImage(o.glowIm, x, y); }

@@ -119,9 +119,12 @@ function treeLayout(tr) {
 // 星星背景（固定的亂數）
 const SK_STARS = (() => { let x = 7; const r = () => (x = (x * 9301 + 49297) % 233280) / 233280; return Array.from({ length: 110 }, () => [r() * 690 - 345, r() * 490 - 250, r() < 0.15 ? 1.4 : 0.7, 0.25 + r() * 0.5, r() < 0.3 ? 1 + Math.floor(r() * 3) : 0, (r() * 4).toFixed(1)]); })();
 // 星雲：幾團很淡的彩色霧
-const SK_NEBULA = `<defs><filter id="sk-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="28"/></filter></defs>
-  <g filter="url(#sk-blur)" opacity=".55"><ellipse cx="-190" cy="120" rx="120" ry="70" fill="#3a2a6a"/><ellipse cx="210" cy="110" rx="130" ry="60" fill="#1e4a6a"/>
-  <ellipse cx="0" cy="-140" rx="80" ry="110" fill="#4a2a52"/><ellipse cx="40" cy="40" rx="90" ry="40" fill="#22305a"/></g>`;
+// 星雲：用柔邊的放射漸層（不用模糊濾鏡——濾鏡會讓星星每閃一下就整片重算，很卡）
+const SK_NEBULA = (() => {
+  const blobs = [[-190, 120, 120, 70, '#3a2a6a'], [210, 110, 130, 60, '#1e4a6a'], [0, -140, 80, 110, '#4a2a52'], [40, 40, 90, 40, '#22305a']];
+  const defs = blobs.map(([, , , , c], i) => `<radialGradient id="sk-neb${i}"><stop offset="0" stop-color="${c}"/><stop offset=".45" stop-color="${c}" stop-opacity=".75"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join('');
+  return `<defs>${defs}</defs><g opacity=".55">${blobs.map(([x, y, rx, ry], i) => `<ellipse cx="${x}" cy="${y}" rx="${rx + 50}" ry="${ry + 50}" fill="url(#sk-neb${i})"/>`).join('')}</g>`;
+})();
 function nodeState(m, n) {
   if (n.free || (m.tree || []).includes(n.id)) return 'on';
   if (SKUI.pending.includes(n.id)) return 'pend';
@@ -209,7 +212,7 @@ const skillBoard = {
         : '<p class="sk-desc">點星星看說明。</p>';
       const sl = slotsOf(m), chip = (id, kind) => { const on = sl[kind].includes(id), nm = kind === 'passive' ? PASSIVES[id].name : SKILLS[id].name; return `<button class="sk-slot${on ? ' on' : ''}" data-slot="${id}">${nm}</button>`; };
       const act = learnedSkills(m), pas = learnedPassives(m);
-      return `<div class="sk-wrap"><div class="sk-board"><svg viewBox="-345 -268 690 518" preserveAspectRatio="xMidYMid meet">${SK_NEBULA}${stars}${art.join('')}${deco.join('')}${lines.join('')}${nodes.join('')}${dirs.join('')}</svg></div>
+      return `<div class="sk-wrap"><div class="sk-board"><svg class="sk-sky" viewBox="-345 -268 690 518" preserveAspectRatio="xMidYMid meet">${SK_NEBULA}${stars}</svg><svg viewBox="-345 -268 690 518" preserveAspectRatio="xMidYMid meet">${art.join('')}${deco.join('')}${lines.join('')}${nodes.join('')}${dirs.join('')}</svg></div>
         <div class="sk-side">${back || ''}<div class="sk-pts">${tr.emblem ? `<img class="sk-emb" src="assets/ui/sk/${tr.emblem}.png" alt="">` : ''}<span class="sk-job">${tr.name}</span>技能點 <b>${pts}</b>${SKUI.pending.length ? `　<small>（預定 ${SKUI.pending.length}）</small>` : ''}</div>
           <div class="sk-info">${info}</div>
           <div class="sk-btns"><button class="sk-ok" data-skok="1" ${SKUI.pending.length ? '' : 'disabled'}>確定學習</button><button class="sk-cancel" data-skcancel="1" ${SKUI.pending.length ? '' : 'disabled'}>全部取消</button></div>

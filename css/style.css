@@ -552,7 +552,10 @@ html, body {
 /* 技能盤（星座） */
 #pw .sk-wrap { display: flex; gap: 10px; height: calc(100% - 38px); min-height: 180px; }
 #pw .sk-board { flex: 1.5; min-width: 0; border-radius: 6px; background: radial-gradient(ellipse at 50% 45%, #22305a 0%, #121a36 55%, #070a18 100%); box-shadow: inset 0 0 0 2px #5a3a1c, inset 0 0 24px rgba(0,0,0,.6); }
-#pw .sk-board svg { width: 100%; height: 100%; display: block; }
+#pw .sk-board { position: relative; }
+#pw .sk-board svg { width: 100%; height: 100%; display: block; position: relative; }
+/* 星空（星雲＋閃爍的星星）獨立一層：星星閃的時候只重畫這層，不會連技能格一起重畫 */
+#pw .sk-board svg.sk-sky { position: absolute; inset: 0; pointer-events: none; will-change: transform; }
 #pw .sk-ln { stroke: #3a4670; stroke-width: 2; } #pw .sk-ln.on { stroke: #ffe39a; stroke-width: 2.5; } #pw .sk-ln.pend { stroke: #8fe3ff; stroke-dasharray: 4 3; } #pw .sk-ln.can { stroke: #5a6ea0; }
 #pw .sk-art { image-rendering: pixelated; pointer-events: none; transition: opacity .4s; }
 #pw .sk-dl { stroke: #3a4670; stroke-width: 1.5; stroke-dasharray: 2 3; } #pw .sk-dl.on { stroke: #c8a86a; }

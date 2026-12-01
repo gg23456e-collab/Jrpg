@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.13.1';
-const VERSION_NOTE = '室內出口改成門口的樣子（門柱、門外的光、地墊）';
+const VERSION = 'v0.13.2';
+const VERSION_NOTE = '修正：技能盤卡頓、橋的扶手可以站上去、菜田碰撞、走到橋頭會自動對準';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -54,7 +54,10 @@ const VILLAGE = {
     { img: 'bld_barn', doorAt: 16.5, y: 27.15, kind: 'building', door: 0.61, text: ['穀倉。裡面堆滿了乾草，旁邊的雞舍傳來咕咕聲。', '（室內還沒做好）'] },
     { img: 'bld_house3', doorAt: 25.0, y: 27.15, kind: 'building', door: 0.51, text: ['農家。院子裡曬著辣椒。', '（室內還沒做好）'] },
     // 橋（平的，走在上面）
-    { img: 'bridge', x: 33.0, y: 15.0, kind: 'flat' },
+    { img: 'bridge', x: 33.0, y: 15.5, kind: 'flat' },
+    // 橋的扶手：看不見的牆，只能走在橋面上（橋圖 183×98；腳只能踩在第 14 列中間附近，尋路才找得到）
+    { x: 33.0, y: 15.5, kind: 'wall', box: [-91, -120, 182, 48] },
+    { x: 33.0, y: 15.5, kind: 'wall', box: [-91, -32, 182, 32] },
     // 廣場
     { img: 'well', x: 22.4, y: 12.3, kind: 'prop', text: ['井水清澈見底，映著藍天。'] },
     { img: 'noticeboard', x: 17.9, y: 12.3, kind: 'prop', text: () => {
@@ -85,8 +88,8 @@ const VILLAGE = {
     { img: 'hen-chicks', x: 16.4, y: 29.6, kind: 'small' },
     { img: 'hen', x: 12.6, y: 29.9, kind: 'small' },
     { img: 'scarecrow', x: 6.3, y: 24.4, kind: 'thin', text: ['稻草人。笑得有點詭異。'] },
-    ...[[3.0, 23.6], [4.6, 23.6], [8.0, 23.6], [3.0, 25.4], [4.6, 25.4], [6.2, 25.4], [8.0, 25.4]].map(([x, y], i) => ({ img: ['field-cabbage', 'field-wheat', 'field-sprout'][i % 3], x, y, kind: 'prop' })),
-    ...[[3.6, 29.6], [5.2, 29.6], [6.8, 29.6], [27.6, 24.0], [29.2, 24.0], [27.6, 25.8], [29.2, 25.8]].map(([x, y], i) => ({ img: ['field-wheat', 'field-sprout', 'field-cabbage'][i % 3], x, y, kind: 'prop' })),
+    ...[[3.0, 23.6], [4.6, 23.6], [8.0, 23.6], [3.0, 25.4], [4.6, 25.4], [6.2, 25.4], [8.0, 25.4]].map(([x, y], i) => ({ img: ['field-cabbage', 'field-wheat', 'field-sprout'][i % 3], x, y, kind: 'plot' })),
+    ...[[3.6, 29.6], [5.2, 29.6], [6.8, 29.6], [27.6, 24.0], [29.2, 24.0], [27.6, 25.8], [29.2, 25.8]].map(([x, y], i) => ({ img: ['field-wheat', 'field-sprout', 'field-cabbage'][i % 3], x, y, kind: 'plot' })),
     { img: 'flowerbed', x: 23.8, y: 9.8, kind: 'prop' },
     { img: 'apple', x: 45.0, y: 18.0, kind: 'tree', text: ['蘋果樹。樹上結滿了紅色的果實。'] },
     { img: 'berry-bush', x: 41.6, y: 22.0, kind: 'prop' },
