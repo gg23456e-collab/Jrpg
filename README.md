@@ -2,7 +2,7 @@
 
 劍與魔法的異世界 JRPG（開發中）。
 
-**線上試玩**：https://gg23456e-collab.github.io/jrpg/
+**線上試玩**：https://gg23456e-collab.github.io/Jrpg/
 
 ## 怎麼玩（第一階段測試版）
 - **電腦**：方向鍵／WASD 移動，空白鍵／Enter 調查、對話
