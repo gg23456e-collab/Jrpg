@@ -1,0 +1,115 @@
+<title>選單風格比較</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;700;900&display=swap">
+<style>
+/* 版面：說明 → 三個同樣內容的背包畫面（寬螢幕並排、手機直排），只差風格 */
+:root{--bg:#e9ece9;--fg:#1f2624;--muted:#5b6662;--line:#c6cdca;--chip:#ffffff;
+  --sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;--serif:"Noto Serif TC","Songti TC",serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121615;--fg:#e1e8e5;--muted:#95a39e;--line:#2f3a37;--chip:#1b2220;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121615;--fg:#e1e8e5;--muted:#95a39e;--line:#2f3a37;--chip:#1b2220;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);line-height:1.6}
+.wrap{max-width:1280px;margin:0 auto;padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:22px}
+h1{font-family:var(--serif);font-weight:900;font-size:clamp(26px,4.5vw,40px);margin:0}
+.sub{color:var(--muted);margin:4px 0 0;max-width:68ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:22px}
+.col{display:flex;flex-direction:column;gap:8px;min-width:0}
+.col h2{margin:0;font-size:18px;font-family:var(--serif)}
+.col p{margin:0;font-size:13px;color:var(--muted)}
+.notes{font-size:14px;color:var(--muted);background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+.notes ul{margin:4px 0 0;padding-left:20px}
+
+/* ---------- 共用的背包版面（每種風格只換顏色和邊框）---------- */
+.bag{--w-bg:#000;--w-fg:#fff;--w-dim:#aaa;--w-line:#555;--w-sel:#333;--w-acc:#ff0;--w-btn:#222;--w-btnfg:#fff;
+  background:var(--w-bg);color:var(--w-fg);font-family:var(--sans);border-radius:6px;padding:12px;display:grid;grid-template-rows:auto auto 1fr auto;gap:10px;height:430px;min-width:0;position:relative}
+.bag .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bag .title{font-size:17px;font-weight:700;letter-spacing:.06em}
+.bag .gold{font-size:13px;color:var(--w-acc);font-variant-numeric:tabular-nums}
+.bag .back{background:var(--w-btn);color:var(--w-btnfg);border:1px solid var(--w-line);border-radius:4px;font:inherit;font-size:13px;padding:2px 10px;cursor:pointer}
+.bag .tabs{display:flex;gap:4px}
+.bag .tab{flex:1;font:inherit;font-size:13px;padding:5px 0;background:transparent;color:var(--w-dim);border:1px solid var(--w-line);border-radius:4px;cursor:pointer}
+.bag .tab.on{background:var(--w-sel);color:var(--w-fg);border-color:var(--w-acc)}
+.bag .body{display:grid;grid-template-columns:1.1fr 1fr;gap:10px;min-height:0}
+.bag .list{overflow:auto;display:flex;flex-direction:column;gap:2px;min-height:0}
+.bag .it{display:flex;justify-content:space-between;gap:6px;padding:6px 8px;border-radius:3px;cursor:pointer;font-size:14px;border:1px solid transparent;background:transparent;color:inherit;font:inherit;text-align:left}
+.bag .it.on{background:var(--w-sel);border-color:var(--w-acc)}
+.bag .it small{color:var(--w-dim);font-variant-numeric:tabular-nums}
+.bag .det{border-left:1px solid var(--w-line);padding-left:10px;display:flex;flex-direction:column;gap:6px;font-size:13px;min-width:0}
+.bag .det b{font-size:16px}
+.bag .det .q{font-size:12px}
+.bag .det .d{color:var(--w-dim)}
+.bag .acts{display:flex;gap:6px;flex-wrap:wrap}
+.bag .act{flex:1;font:inherit;font-size:14px;font-weight:700;padding:7px 0;background:var(--w-btn);color:var(--w-btnfg);border:1px solid var(--w-line);border-radius:4px;cursor:pointer;min-width:70px}
+.bag .act.main{background:var(--w-acc);color:var(--w-bg);border-color:var(--w-acc)}
+.bag .hint{font-size:11px;color:var(--w-dim);text-align:right}
+.bag button:focus-visible{outline:2px solid var(--w-acc);outline-offset:1px}
+
+/* A 經典 JRPG：深藍、白色細框 */
+.sA{--w-bg:linear-gradient(180deg,#24317a,#10184a);--w-fg:#ffffff;--w-dim:#b8c0f0;--w-line:#c9d0ff;--w-sel:rgba(255,255,255,.14);--w-acc:#ffe066;--w-btn:#1b2563;--w-btnfg:#fff;
+  background:linear-gradient(180deg,#24317a,#10184a);border:3px solid #fff;box-shadow:0 0 0 2px #0a0f33,inset 0 0 0 2px #0a0f33;border-radius:8px}
+.sA .it.on::before{content:"▶";color:#ffe066;margin-right:-2px;font-size:11px;align-self:center}
+.sA .it{justify-content:flex-start}.sA .it small{margin-left:auto}
+
+/* B 羊皮紙與木頭 */
+.sB{--w-fg:#3b2a17;--w-dim:#7a5f3e;--w-line:#b08a58;--w-sel:rgba(122,80,30,.16);--w-acc:#8a3b12;--w-btn:#e9d6ae;--w-btnfg:#3b2a17;
+  background:#f1e2bf;background-image:radial-gradient(ellipse at 20% 10%,rgba(255,255,255,.5),transparent 60%),radial-gradient(ellipse at 90% 100%,rgba(140,90,40,.18),transparent 55%);
+  border:10px solid #6b4423;border-image:linear-gradient(135deg,#8a5a2e,#5a3618 40%,#7a4d27 60%,#4a2c12) 1;font-family:var(--serif);border-radius:0;--w-bg:#f1e2bf}
+.sB .title{font-family:var(--serif);font-weight:900}
+.sB .tab.on{background:#8a3b12;color:#f7ecd2;border-color:#8a3b12}
+.sB .act.main{color:#f7ecd2}
+
+/* C 深色石板＋金邊 */
+.sC{--w-fg:#ece6d6;--w-dim:#a59d88;--w-line:#7d6a3e;--w-sel:rgba(212,175,90,.14);--w-acc:#d4af5a;--w-btn:#23232a;--w-btnfg:#ece6d6;--w-bg:#1a1a20;
+  background:#1a1a20;background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.018) 0 2px,transparent 2px 7px),linear-gradient(180deg,#24242c,#15151a);
+  border:1px solid #d4af5a;box-shadow:0 0 0 3px #15151a,0 0 0 4px #7d6a3e,inset 0 0 30px rgba(0,0,0,.6);border-radius:4px}
+.sC .title{font-family:var(--serif);color:#e8c977;letter-spacing:.14em}
+.sC .tab{border-radius:0}.sC .act{border-radius:0}.sC .it{border-radius:0}
+.sC .it.on{background:linear-gradient(90deg,rgba(212,175,90,.25),transparent);border-color:transparent;border-left:2px solid #d4af5a}
+
+@media (max-width:420px){.bag{height:460px}.bag .body{grid-template-columns:1fr;grid-template-rows:1fr auto}.bag .det{border-left:0;border-top:1px solid var(--w-line);padding:8px 0 0}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>選單風格比較</h1>
+    <p class="sub">同一個「背包」畫面，用三種風格畫出來。三個的排法完全一樣，只差顏色、邊框和字體，請只看「哪個感覺比較對」。每個都可以點分頁、點道具試試看。</p>
+  </header>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="notes">
+    <b>這三個都先套用了新的排法</b>（排法之後還會依你說的不直覺的地方再改）：
+    <ul>
+      <li>右上角永遠有「返回」</li>
+      <li>上面是分類分頁，左邊清單、右邊說明，不用點進去才看得到</li>
+      <li>最常用的動作（使用）用亮色大按鈕，其他動作在旁邊</li>
+      <li>品質用顏色標在名字下面</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const DATA={
+  '道具':[['藥草',6,'一般','回復 35 HP'],['回復藥水',2,'一般','回復 90 HP'],['解毒藥',3,'一般','解除中毒'],['蘋果汁',1,'一般','用村裡的蘋果榨的。回復 15 MP'],['治癒卷軸',1,'精良','治癒魔法的卷軸。回復一個隊友的 HP']],
+  '素材':[['史萊姆凝膠',12,'普通','黏黏的。藥水的輔料'],['狼皮',4,'良好','做成裝備容易帶有「速度」'],['狼牙',3,'普通','做成裝備容易帶有「爆擊」'],['角狼的角',1,'上等','帶著雷的魔力。落雷卷軸、匕首的材料'],['碎礦石',7,'普通','史萊姆吞下去的石頭。最便宜的金屬']],
+  '裝備':[['鐵劍',1,'精良','物攻 +12'],['皮甲',1,'一般','防禦 +6'],['古代騎士盾',1,'稀有','銀鷹騎士團的盾。防禦 +18、魔防 +8']],
+  '戰利品':[['生鏽的硬幣',2,'一般','看不出是哪個國家的'],['褪色的徽章',1,'一般','刻著一隻銀色的鷹。翅膀的部分已經磨平了'],['漂亮的小石頭',3,'一般','圓圓的，很好摸']],
+};
+const QCOL={'一般':'#9a9a9a','普通':'#9a9a9a','精良':'#4bb84a','良好':'#4bb84a','稀有':'#3d86e0','上等':'#3d86e0'};
+const ACTS={'道具':['使用','給誰','丟掉'],'素材':['查看','丟掉'],'裝備':['裝備','丟掉'],'戰利品':['查看','丟掉']};
+const STYLES=[['A','經典 JRPG','深藍底、白色細框。最穩，玩家一看就懂。'],['B','羊皮紙與木頭','米色紙張、木框、墨水字。像冒險手記。'],['C','深色石板＋金邊','暗色石頭、金色細框。跟遺跡和騎士團的氣氛很搭。']];
+function mount(box,key){
+  let tab='道具',sel=0;
+  const draw=()=>{
+    const items=DATA[tab],it=items[sel];
+    box.innerHTML=`<div class="top"><span class="title">背包</span><span class="gold">500 G</span><button class="back">返回 ✕</button></div>
+    <div class="tabs">${Object.keys(DATA).map(t=>`<button class="tab ${t===tab?'on':''}" data-t="${t}">${t}</button>`).join('')}</div>
+    <div class="body"><div class="list">${items.map((x,i)=>`<button class="it ${i===sel?'on':''}" data-i="${i}"><span>${x[0]}</span><small>×${x[1]}</small></button>`).join('')}</div>
+    <div class="det"><b>${it[0]}</b><span class="q" style="color:${QCOL[it[2]]}">● ${it[2]}　持有 ${it[1]}</span><span class="d">${it[3]}</span></div></div>
+    <div><div class="acts">${ACTS[tab].map((a,i)=>`<button class="act ${i===0?'main':''}">${a}</button>`).join('')}</div><div class="hint">← → 換分頁　↑ ↓ 選擇　Enter 確定　Esc 返回</div></div>`;
+    box.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{tab=b.dataset.t;sel=0;draw()});
+    box.querySelectorAll('.it').forEach(b=>b.onclick=()=>{sel=+b.dataset.i;draw()});
+  };draw();
+}
+const grid=document.getElementById('grid');
+STYLES.forEach(([k,n,d])=>{const col=document.createElement('div');col.className='col';col.innerHTML=`<h2>${k}．${n}</h2><p>${d}</p>`;const bag=document.createElement('div');bag.className='bag s'+k;col.append(bag);grid.append(col);mount(bag,k)});
+</script>
