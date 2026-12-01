@@ -646,11 +646,13 @@ function sfx(name) {
 
 
 // ---------- 輸入 ----------
+// 按住會連續觸發的鍵：方向鍵、W、S（A、D 換分頁，按住不重複）
+const holdKey = k => k.startsWith('Arrow') || k === 'w' || k === 's';
 addEventListener('keydown', e => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (B.on) { e.preventDefault(); if (B.canSkip) { B.skip = true; return; } if (!e.repeat || k.startsWith('Arrow')) battleKey(k); return; }
+  if (B.on) { e.preventDefault(); if (B.canSkip) { B.skip = true; return; } if (!e.repeat || holdKey(k)) battleKey(k); return; }
   if (S.choice && S.choice.codebox) return;   // 存檔碼的文字框：讓鍵盤正常打字、貼上
-  if (S.choice) { e.preventDefault(); if (!e.repeat || k.startsWith('Arrow')) (S.choice.key || choiceKey)(k); return; }
+  if (S.choice) { e.preventDefault(); if (!e.repeat || holdKey(k)) (S.choice.key || choiceKey)(k); return; }
   if (S.busy) return;
   if (['m', 'i', 'Escape', 'Tab'].includes(k)) { e.preventDefault(); if (!e.repeat && !S.dialog) fieldMenu(); return; }
   if ([' ', 'Enter', 'e', 'z'].includes(k)) { e.preventDefault(); if (!e.repeat) interact(); return; }
