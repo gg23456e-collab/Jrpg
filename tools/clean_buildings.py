@@ -1,6 +1,10 @@
+"""把 GPT 畫的建築（洋紅背景、4 棟）縮回像素圖，存到 assets/buildings/
+用法：python3 tools/clean_buildings.py concept/gpt-buildings-2.png
+"""
 import numpy as np
 from PIL import Image
-src = Image.open('/root/.claude/uploads/21d57914-aed1-5a64-91f0-a65d2164fb7a/b12a4da2-image.png').convert('RGB')
+import sys
+src = Image.open(sys.argv[1] if len(sys.argv) > 1 else 'concept/gpt-buildings.png').convert('RGB')
 a = np.asarray(src).astype(int)
 bg = (a[..., 0] > 140) & (a[..., 2] > 140) & (a[..., 1] < 110) & (np.abs(a[..., 0] - a[..., 2]) < 90)
 q = src.quantize(colors=96, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
@@ -12,7 +16,11 @@ def cost(L, s, px, py):
     ix = np.round(np.arange(px, len(gx), s)).astype(int); ix = ix[(ix >= 1) & (ix < len(gx))] - 1
     iy = np.round(np.arange(py, len(gy), s)).astype(int); iy = iy[(iy >= 1) & (iy < len(gy))] - 1
     return -(gx[ix].mean() / gx.mean() + gy[iy].mean() / gy.mean())
-boxes = {'cottage': (200, 105, 570, 445), 'tavern': (820, 25, 1395, 450), 'smith': (180, 575, 620, 975), 'church': (885, 455, 1265, 980)}
+BOXES = {
+  'concept/gpt-buildings.png': {'cottage': (200, 105, 570, 445), 'tavern': (820, 25, 1395, 450), 'smith': (180, 575, 620, 975), 'church': (885, 455, 1265, 980)},
+  'concept/gpt-buildings-2.png': {'inn': (153, 31, 747, 475), 'herb': (906, 64, 1333, 472), 'mill': (131, 557, 693, 964), 'barn': (866, 561, 1383, 964)},
+}
+boxes = BOXES[sys.argv[1] if len(sys.argv) > 1 else 'concept/gpt-buildings.png']
 for k, (x0, y0, x1, y1) in boxes.items():
     L = lum[y0:y1, x0:x1]
     _, px, py = min((cost(L, S, px, py), px, py) for px in np.arange(0, S, 0.5) for py in np.arange(0, S, 0.5))
@@ -24,4 +32,4 @@ for k, (x0, y0, x1, y1) in boxes.items():
             blk = qi[int(sy):int(sy + S), int(sx):int(sx + S)].ravel()
             if (blk == -1).sum() * 2 >= blk.size: continue
             out[j, i] = [*pal[np.bincount(blk[blk >= 0], minlength=96).argmax()], 255]
-    im = Image.fromarray(out); im = im.crop(im.getbbox()); im.save(f'bld_{k}.png'); print(k, im.size)
+    im = Image.fromarray(out); im = im.crop(im.getbbox()); im.save(f'assets/buildings/{k}.png'); print(k, im.size)
