@@ -112,10 +112,7 @@ function buildMap(map) {
     if (!near(op.right, y)) objs.push({ img: tr[n++ % tr.length], x: W - 0.2, y, kind: 'tree' }); }
   out.objects = objs.map(o => {
     const key = o.img === 'smith' ? 'smith_building' : o.img;
-    let im = IMG[key];
-    const ps = window.PROP_SCALE && PROP_SCALE[key];   // 試看縮小（預覽用）
-    if (ps) { const c = document.createElement('canvas'); c.width = Math.round(im.width * ps); c.height = Math.round(im.height * ps);
-      const cg = c.getContext('2d'); cg.imageSmoothingEnabled = false; cg.drawImage(im, 0, 0, c.width, c.height); im = c; }
+    const im = IMG[key];
     const w = im.width, h = im.height;
     if (o.doorAt != null) o.x = o.doorAt - w / T * (o.door - 0.5);   // 讓門對準小路
     const fx = o.x * T, fy = o.y * T;
