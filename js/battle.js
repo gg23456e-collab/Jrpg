@@ -15,7 +15,7 @@ function heroStats(m) {
   addEquipStats(st, m);
   st.crit = Math.round(st.crit * 100) / 100;
   const aff = d.aff ?? 50;
-  return { ...st, dr: 0, critDmg: 1.5, taunt: d.taunt || 100, aff, affMul: 0.8 + 0.4 * aff / 100 };
+  return { ...st, dr: 0, critDmg: Math.round((1.5 + (st.critDmg || 0)) * 100) / 100, taunt: d.taunt || 100, aff, affMul: 0.8 + 0.4 * aff / 100 };   // 爆擊傷害：基本 150%，裝備可以再加
 }
 function newHero(id, lv = 1) {
   const m = { id, lv, exp: 0 }; const st = heroStats(m);

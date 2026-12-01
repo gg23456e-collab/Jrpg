@@ -112,6 +112,7 @@ function jTabParty() {
             <div class="cs-tags">${tags.join('')}<span class="cs-scarl">傷痕</span>${scars}</div></div>
           <div class="cs-box"><h4>能力</h4>${stats.map(([n, v, k]) => `<div class="cs-st"><span>${n}</span>${bar(v, scale, 'st ' + k)}<b>${v}</b></div>`).join('')}
             <div class="cs-st"><span>爆擊率</span>${bar(st.crit, 0.4, 'st crit')}<b>${Math.round(st.crit * 100)}%</b></div>
+            <div class="cs-st"><span>爆擊傷害</span>${bar(st.critDmg - 1, 1.5, 'st crit')}<b>${Math.round(st.critDmg * 100)}%</b></div>
             <div class="cs-st"><span>魔法親和</span>${bar(st.aff, 100, 'st aff')}<b>${affName(st.aff)}</b></div><small class="cs-note">魔法威力 ×${st.affMul.toFixed(2)}</small></div>
         </div>
         <div class="cs-right">
