@@ -48,12 +48,39 @@ function npcWindow(cfg) {
     const slide = d => { const it = items[sel]; if (!it || !it.slider) return false; it.slider.set(it.slider.get() + d * 0.05); if (it.slider.test) it.slider.test(); updSliders(); return true; };
     const updSliders = () => $('pw-list').querySelectorAll('[data-sl]').forEach(el => { const v = items[+el.dataset.sl].slider.get(); el.querySelector('i').style.width = v * 100 + '%'; el.nextElementSibling.textContent = Math.round(v * 100) + '%'; });
     const setQty = d => { if (!act || !act.qty) return; const n = Math.max(1, Math.min(act.qty, qty + d)); if (n !== qty) { qty = n; sfx('cursor'); drawFoot(); } };
+    // 「要幾個？」小視窗（也當作確認）：←→ ±1、↑↓ ±10、Enter 確定、Esc 取消；滑鼠點按鈕也可以
+    let popup = null;
+    const askQty = ({ title, max = 1, total }) => new Promise(res => {
+      let n = 1; const el = document.createElement('div'); el.className = 'pw-qbox';
+      KN.on = false; knRing();
+      const close = v => { el.remove(); popup = null; knHint(T(), act); res(v); };
+      const paint = () => { el.innerHTML = `<div class="pw-qin"><b>${title}</b>${max > 1 ? `<div class="pw-qrow"><button data-d="-10">−10</button><button data-d="-1">−</button><span>${n}</span><button data-d="1">＋</button><button data-d="10">＋10</button><button data-d="max">全部</button></div>` : ''}${total ? `<div class="pw-qtot">${total(n)}</div>` : ''}<div class="pw-qbtn"><button class="pw-go" data-ok="1">確定</button><button data-no="1">取消</button></div></div>`; };
+      const set = v => { const m = Math.max(1, Math.min(max, v)); if (m !== n) { n = m; sfx('cursor'); paint(); } };
+      el.onclick = e => {
+        e.stopPropagation(); const b = e.target.closest('button');
+        if (!b) { if (e.target === el) { sfx('back'); close(null); } return; }
+        if (b.dataset.d) return set(b.dataset.d === 'max' ? max : n + +b.dataset.d);
+        if (b.dataset.ok) { sfx('ok'); return close(n); }
+        if (b.dataset.no) { sfx('back'); return close(null); }
+      };
+      popup = { key: k => {
+        const d = { ArrowLeft: -1, a: -1, ArrowRight: 1, d: 1, ArrowUp: 10, w: 10, ArrowDown: -10, s: -10 }[k];
+        if (d) { if (max > 1) set(n + d); return; }
+        if ([' ', 'Enter', 'z'].includes(k)) { sfx('ok'); return close(n); }
+        if (['Escape', 'x', 'Backspace'].includes(k)) { sfx('back'); close(null); }
+      } };
+      paint(); root.appendChild(el); knHint(null, null, max > 1 ? 'qty' : 'confirm');
+    });
+    // 主要按鈕：要問數量（ask）或要確認（confirm）的先跳小視窗
+    const priceTot = a => a.total ? a.total : a.unit != null ? n => `共 <b>${a.unit * n}</b> G` : null;
     const doAct = async () => {
-      if (busy || !act || act.why || !act.label) return;
-      if (act.confirm && armed !== sel) { armed = sel; sfx('cursor'); drawFoot(); return; }
-      busy = true; armed = null;
-      try { await act.run(act.qty ? qty : 1); } finally { busy = false; }
-      qty = 1; draw();
+      if (busy || popup || !act || act.why || !act.label) return;
+      let q = 1;
+      const many = act.ask && act.qty > 1;
+      if (many || act.confirm) { q = await askQty({ title: many ? `${act.label}幾個？` : act.confirm, max: many ? act.qty : 1, total: priceTot(act) }); if (q == null) return; }
+      busy = true;
+      try { await act.run(q); } finally { busy = false; }
+      draw();
     };
     // 暫時離開視窗做別的事（例如存檔碼的輸入框），做完再回來
     W.suspend = async fn => { root.classList.add('hidden'); S.choice = null; try { await fn(); } finally { S.choice = keys; root.classList.remove('hidden'); draw(); } };
@@ -65,7 +92,7 @@ function npcWindow(cfg) {
       let chipsHtml = '';
       if (t.chips) chipsHtml = t.chips.map((c, i) => `<button class="pw-chip${i === chip ? ' on' : ''}" data-chip="${i}">${c}</button>`).join('');
       if (t.note) chipsHtml += `<span class="pw-note">${t.note()}</span>`;
-      if (t.extra) { const ex = t.extra(); if (ex) chipsHtml += `<button class="pw-extra${armed === 'extra' ? ' armed' : ''}" data-extra="1">${armed === 'extra' ? ex.confirm : ex.label}</button>`; }
+      if (t.extra) { const ex = t.extra(); if (ex) chipsHtml += `<button class="pw-extra" data-extra="1">${ex.label}</button>`; }
       $('pw-chips').innerHTML = chipsHtml; $('pw-chips').classList.toggle('hidden', !chipsHtml);
       // 整頁模式（角色卡）：不用左右兩欄
       const main = root.querySelector('.pw-main'); main.classList.toggle('sheet', !!t.sheet);
@@ -90,20 +117,18 @@ function npcWindow(cfg) {
       drawFoot();
     }
     function drawFoot() {
-      knHint(T(), act);
       const it = items[sel];
       act = it && T().action ? T().action(it, W) : null;
+      knHint(T(), act);
       if (act && act.qty) qty = Math.max(1, Math.min(qty, act.qty));
       let h = '';
       if (act) {
-        if (act.qty > 1 && (!act.why || act.alt)) h += `<div class="pw-step"><button data-q="-1" aria-label="減少">−</button><span>${qty}</span><button data-q="1" aria-label="增加">＋</button><button class="pw-max" data-q="max">全部</button></div>`;
-        const tot = act.why ? `<span class="pw-why">${act.why}</span>` : act.total ? act.total(qty) : act.unit != null ? `共 <b>${act.unit * qty}</b> G` : '';
+        const tot = act.why ? `<span class="pw-why">${act.why}</span>` : act.unit != null ? `單價 <b>${act.unit}</b> G${act.qty > 1 ? `<small>（最多 ${act.qty} 個）</small>` : ''}` : act.total ? act.total(1) : '';
         h += `<span class="pw-total">${tot}</span>`;
-        (act.alt || []).forEach((a, i) => { h += `<button class="pw-alt${armed === 'alt' + i ? ' armed' : ''}" data-alt="${i}" ${a.why ? 'disabled' : ''}>${armed === 'alt' + i && a.confirm ? a.confirm(qty) : a.label}</button>`; });
-        if (act.label) h += `<button class="pw-go${armed === sel ? ' armed' : ''}" data-go="1" ${act.why ? 'disabled' : ''}>${armed === sel && act.confirm ? act.confirm : act.label}</button>`;
+        (act.alt || []).forEach((a, i) => { h += `<button class="pw-alt" data-alt="${i}" ${a.why ? 'disabled' : ''}>${a.label}</button>`; });
+        if (act.label) h += `<button class="pw-go" data-go="1" ${act.why ? 'disabled' : ''}>${act.label}</button>`;
       }
       $('pw-foot').innerHTML = h;
-      $('pw-foot').querySelectorAll('[data-q]').forEach(b => b.dataset.q === 'max' ? (b.onclick = () => { qty = act.qty; sfx('cursor'); drawFoot(); }) : pwHold(b, () => setQty(+b.dataset.q)));
     }
     root.onclick = e => {
       const b = e.target.closest('button'); if (!b || busy) return;
@@ -117,21 +142,27 @@ function npcWindow(cfg) {
       if (b.dataset.go) return doAct();
       if (b.dataset.alt) {
         const a = act && act.alt && act.alt[+b.dataset.alt]; if (!a || a.why) return;
-        if (a.confirm && armed !== 'alt' + b.dataset.alt) { armed = 'alt' + b.dataset.alt; sfx('cursor'); return drawFoot(); }
-        armed = null; busy = true; Promise.resolve(a.run(qty)).finally(() => { busy = false; qty = 1; draw(); }); return;
+        (async () => {
+          let q = 1; const many = a.ask && act.qty > 1;
+          if (many || a.confirm) { q = await askQty({ title: many ? `${a.label}幾個？` : typeof a.confirm === 'function' ? a.confirm(1) : a.confirm, max: many ? act.qty : 1 }); if (q == null) return; }
+          busy = true; try { await a.run(q); } finally { busy = false; draw(); }
+        })(); return;
       }
       if (b.dataset.extra) {
         const ex = T().extra(); if (!ex) return;
-        if (ex.confirm && armed !== 'extra') { armed = 'extra'; sfx('cursor'); return draw(); }
-        sfx('ok');
-        armed = null; busy = true; Promise.resolve(ex.run(W)).finally(() => { busy = false; draw(); });
+        (async () => {
+          if (ex.confirm && (await askQty({ title: ex.confirm })) == null) return;
+          sfx('ok'); busy = true; try { await ex.run(W); } finally { busy = false; draw(); }
+        })();
       }
     };
     pwHold($('pw-up'), () => move(-1)); pwHold($('pw-down'), () => move(1));
-    // 鍵盤（每一頁都一樣）：方向鍵照畫面位置移動金色游標、Enter 按下去、Q／E 換分頁、－／＋ 數量、Esc 返回
+    // 鍵盤（每一頁都一樣）：一定要會的只有 方向鍵、確定、返回。分頁在最上面（方向鍵走上去就能換），Q／E 是捷徑
     // 游標移到清單的某一列 = 選那一列（右邊顯示說明）；在已選的那列按 Enter = 執行下面的主要按鈕
+    root.addEventListener('kfocus', e => { const t = e.target.closest && e.target.closest('[data-tab]'); if (t && +t.dataset.tab !== tab) { const i = +t.dataset.tab, sig = KN.sig; guard(() => { setTab(i); KN.box = root; KN.sig = sig; KN.on = true; knRing(); }); } });
     root.addEventListener('kfocus', e => { const b = e.target.closest && e.target.closest('[data-i]'); if (b && +b.dataset.i !== sel) { sel = +b.dataset.i; qty = 1; armed = null; W.pick = null; W.info = null; draw(); } });
     const keys = { list: true, key: k => {
+      if (popup) return popup.key(k);
       if (busy) return;
       const dir = KN_DIR[k], cur = KN.on && knCur(root);
       if (dir) {
@@ -140,8 +171,6 @@ function npcWindow(cfg) {
       }
       if (['q', '[', 'PageUp'].includes(k)) { sfx('cursor'); return guard(() => setTab(tab - 1)); }
       if (['e', ']', 'PageDown'].includes(k)) { sfx('cursor'); return guard(() => setTab(tab + 1)); }
-      if (['-', '_'].includes(k)) return setQty(-1);
-      if (['=', '+'].includes(k)) return setQty(1);
       if ((k === 'c' || k === 'C') && T().hotkey) return T().hotkey('c', W);
       if ([' ', 'Enter', 'z'].includes(k)) {
         if (cur && cur.dataset.i == null) { knPress(root); return; }
@@ -150,7 +179,7 @@ function npcWindow(cfg) {
       }
       if (['Escape', 'x', 'Backspace'].includes(k)) {
         const b = T().sheet && $('pw-sheet').querySelector('[data-psback], [data-eqback]'); if (b) { b.click(); return; }
-        if (armed != null) { armed = null; draw(); } else if (T().back) T().back(W).then(ok => { if (!ok) { sfx('back'); guard(finish); } }); else { sfx('back'); guard(finish); }
+        if (T().back) T().back(W).then(ok => { if (!ok) { sfx('back'); guard(finish); } }); else { sfx('back'); guard(finish); }
       }
     } };
     S.choice = keys; keys.t0 = performance.now();
@@ -199,7 +228,7 @@ function tabBuy(id, W) {
       else if (d.type === 'key' && countItem(gd.id)) why = '已經有了';
       else if (S.gold < price) why = `錢不夠（要 ${price} G）`;
       else if (room <= 0) why = d.type === 'scroll' && countItem(gd.id) >= STACK.scroll ? `最多帶 ${STACK.scroll} 張` : '背包滿了';
-      return { label: '買', qty: d.type === 'key' ? 1 : max, unit: price, why, run: async q => {
+      return { label: '買', ask: true, qty: d.type === 'key' ? 1 : max, unit: price, why, run: async q => {
         S.gold -= price * q;
         if (d.type === 'equip') for (let k = 0; k < q; k++) addItem(makeStack(gd.id, 1, { g: gd.g }));
         else addItem({ ...proto(gd), n: q });
@@ -231,7 +260,7 @@ function tabSell(id, W) {
       if (!(price > 0)) why = (s.g ?? 1) >= 5 ? '太貴重了，店家不敢收' : '這家店今天不收這個';
       else if (s.lock) why = '上鎖了（在背包解鎖）';
       else if (st.funds < price) why = '店裡的錢不夠了（每天會補回來）';
-      return { label: '賣', qty: why ? 0 : Math.min(s.n, Math.floor(st.funds / price)), unit: price, why, run: async q => { sellStack(id, s, q, price); sfx('coin'); W.say(pick(SHOP_THANKS[id] || ['成交。'])); } };
+      return { label: '賣', ask: true, qty: why ? 0 : Math.min(s.n, Math.floor(st.funds / price)), unit: price, why, run: async q => { sellStack(id, s, q, price); sfx('coin'); W.say(pick(SHOP_THANKS[id] || ['成交。'])); } };
     },
   };
 }
@@ -449,7 +478,7 @@ function tabStore(put) {
     action: (it, W) => {
       const s = it.s, room = roomFor(s, to(), cap());
       const why = !room ? (put ? '倉庫滿了' : typeOf(s) === 'scroll' ? '卷軸最多只能帶 5 張' : '背包滿了') : null;
-      return { label: put ? '存進去' : '拿出來', qty: why ? 0 : Math.min(s.n, room), total: () => '', why, run: async q => {
+      return { label: put ? '存進去' : '拿出來', ask: true, qty: why ? 0 : Math.min(s.n, room), total: () => '', why, run: async q => {
         addItem({ ...s, n: q }, to(), cap()); removeFrom(s, q, from()); sfx('ok');
         W.say(`${put ? '存進' : '拿出'}了 ${itemName(s)} ×${q}。`);
       } };

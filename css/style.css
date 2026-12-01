@@ -617,3 +617,14 @@ html, body {
 #pw-keys kbd, #pw kbd.kb-only { font: inherit; font-size: 10px; padding: 0 4px; margin-right: 3px; border: 1px solid var(--ink2); border-bottom-width: 2px; border-radius: 3px; background: rgba(255,250,235,.6); color: var(--ink); }
 #pw kbd.kb-only { margin: 0 0 0 6px; background: rgba(255,255,255,.25); color: inherit; border-color: currentColor; }
 .touch #pw-keys, .touch #pw kbd.kb-only { display: none; }
+#pw-keys .sc { opacity: .7; }
+/* 「要幾個？」小視窗（也當確認用） */
+#pw .pw-qbox { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(40,24,10,.35); border-radius: 10px; }
+#pw .pw-qin { min-width: 280px; padding: 16px 20px 14px; background: #f1e2bf; border: 2px solid #7a4a2a; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.45); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+#pw .pw-qin > b { font-size: 16px; }
+#pw .pw-qrow { display: flex; align-items: center; gap: 6px; }
+#pw .pw-qrow span { min-width: 48px; text-align: center; font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; }
+#pw .pw-qrow button, #pw .pw-qbtn button { padding: 4px 10px; border: 1px solid #7a4a2a; border-radius: 5px; background: #e6d2a4; color: var(--ink); font: inherit; cursor: pointer; }
+#pw .pw-qbtn { display: flex; gap: 10px; }
+#pw .pw-qbtn .pw-go { background: var(--red); color: #fff3dc; min-width: 80px; }
+#pw .pw-qtot { font-size: 14px; }

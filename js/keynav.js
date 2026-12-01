@@ -7,7 +7,7 @@ const KN = { box: null, el: null, sig: null, on: false, ring: null };
 const knSig = e => e.tagName + '|' + [...e.attributes].filter(a => a.name.startsWith('data-')).map(a => a.name + '=' + a.value).join(',');
 function knList(box) {
   return [...box.querySelectorAll('button:not([disabled]), [data-node]')].filter(e => {
-    if (e.closest('.hidden') || e.matches('[data-tab], #pw-close, #pw-up, #pw-down')) return false;   // 分頁用 Q／E、離開用 Esc
+    if (e.closest('.hidden') || e.matches('#pw-close, #pw-up, #pw-down')) return false;   // 離開用 Esc；捲動用方向鍵
     const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0;
   });
 }
@@ -33,20 +33,21 @@ function knMove(box, dx, dy, pref) {
   const cur = knCur(box);
   if (!cur || !KN.on) { const s = cur || knStart(box, pref || KN_PREF); if (s) { sfx('cursor'); knFocus(box, s); } return; }
   const r = cur.getBoundingClientRect(), cx = r.x + r.width / 2, cy = r.y + r.height / 2;
-  // 先找「大致在那個方向」的（偏離不超過前進距離，約 ±50°）；技能盤上有連線的格子優先；都沒有才放寬到整個半邊
+  // 優先順序：① 技能盤上有連線、且大致在那個方向的格子 ② 同一排／同一欄的（左右移動時高度有重疊）
+  //           ③ 大致在那個方向（約 ±50°）的 ④ 那一側的任何一個；同一級裡選最近的
   const nb = (cur.dataset.nb || '').split(',');
-  let best = null, bs = 1e9, wide = null, ws = 1e9;
+  let best = null, bt = 9, bs = 1e9;
   for (const e of knList(box)) {
     if (e === cur) continue;
     const q = e.getBoundingClientRect(), vx = q.x + q.width / 2 - cx, vy = q.y + q.height / 2 - cy;
     const pr = vx * dx + vy * dy; if (pr <= 3) continue;
-    const off = Math.abs(vx * dy - vy * dx);
-    let s = pr + off * 2.5;
-    if (e.dataset.node && nb.includes(e.dataset.node)) s *= 0.4;
-    if (off <= pr * 1.2) { if (s < bs) { bs = s; best = e; } }
-    else if (s < ws) { ws = s; wide = e; }
+    const off = Math.abs(vx * dy - vy * dx), cone = off <= pr * 1.2;
+    const lap = dx ? Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > Math.min(r.height, q.height) * 0.4
+                   : Math.min(r.right, q.right) - Math.max(r.left, q.left) > Math.min(r.width, q.width) * 0.4;
+    const tier = e.dataset.node && nb.includes(e.dataset.node) && cone ? 0 : lap ? 1 : cone ? 2 : 3;
+    const sc = pr + off * 2.5;
+    if (tier < bt || (tier === bt && sc < bs)) { bt = tier; bs = sc; best = e; }
   }
-  best = best || wide;
   if (best) { sfx('cursor'); knFocus(box, best); }
 }
 // Enter：點下去（游標還沒出現就回傳 false）
@@ -73,13 +74,17 @@ function knRing() {
 (function knLoop() { if (KN.on) knRing(); requestAnimationFrame(knLoop); })();
 addEventListener('pointermove', () => { if (KN.on) { KN.on = false; knRing(); } }, { passive: true });
 
-// 畫面下方的按鍵提示（只有電腦；手機用點的）
-function knHint(t, act) {
+// 按鍵提示（只有電腦；手機用點的）：一定要會的只有三種，捷徑另外標
+function knHint(t, act, mode) {
   let el = $('pw-keys');
   if (!el) { el = document.createElement('div'); el.id = 'pw-keys'; $('pw-money').before(el); }   // 放在標題列（錢的左邊）
-  const k = (a, b) => `<span><kbd>${a}</kbd>${b}</span>`;
-  const h = [k('↑↓←→', '移動'), k('Enter', '確定'), k('Esc', '返回'), k('Q／E', '換分頁')];
-  if (act && act.qty) h.push(k('－／＋', '數量'));
-  if (t && t.hotkeyHint && t.hotkeyHint()) h.push(t.hotkeyHint());
+  const k = (a, b, cls = '') => `<span class="${cls}"><kbd>${a}</kbd>${b}</span>`;
+  let h;
+  if (mode === 'qty') h = [k('←→', '±1'), k('↑↓', '±10'), k('Enter', '確定'), k('Esc', '取消')];
+  else if (mode === 'confirm') h = [k('Enter', '確定'), k('Esc', '取消')];
+  else {
+    h = [k('方向鍵', '移動'), k('Enter', '確定'), k('Esc', '返回'), k('Q／E', '換分頁', 'sc')];
+    if (t && t.hotkeyHint && t.hotkeyHint()) h.push(t.hotkeyHint());
+  }
   el.innerHTML = h.join('');
 }

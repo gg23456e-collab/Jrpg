@@ -44,7 +44,7 @@ function jTabBag() {
       const s = it.s, d = ITEMS[s.id], m = W.pick != null ? S.party[W.pick] : null;
       const alt = d.type === 'key' ? [] : [
         { label: s.lock ? '解鎖' : '上鎖', run: () => { s.lock = !s.lock; sfx('ok'); } },
-        { label: '丟掉', why: s.lock ? '上鎖了' : null, confirm: q => `丟掉 ${q} 個？`, run: q => { removeFrom(s, q); sfx('back'); W.say(`丟掉了 ${itemName(s)} ×${q}。`); } },
+        { label: '丟掉', ask: true, why: s.lock ? '上鎖了' : null, confirm: () => `丟掉 ${itemName(s)}？`, run: q => { removeFrom(s, q); sfx('back'); W.say(`丟掉了 ${itemName(s)} ×${q}。`); } },
       ];
       const base = { qty: s.n, alt, why: null };
       if (d.type === 'use' || (d.type === 'scroll' && d.kind === 'heal')) return { ...base, label: '使用', why: m ? null : '先選要給誰用', total: () => '', run: async () => {
@@ -85,7 +85,7 @@ function jTabParty() {
     leave: async W => PUI.mode === 'skill' ? skillLeave(W) : true,
     // 快捷鍵：技能盤上按 C ＝確定學習
     hotkey: (key, W) => { if (key !== 'c' || PUI.mode !== 'skill') return; const b = $('pw-sheet').querySelector('[data-skok]'); if (b && !b.disabled) b.click(); else { sfx('back'); W.say('還沒有預定的格子。先選格子按 Enter 預定，再按 C 確定學習。'); } },
-    hotkeyHint: () => PUI.mode === 'skill' ? '<span><kbd>C</kbd>確定學習</span>' : '',
+    hotkeyHint: () => PUI.mode === 'skill' ? '<span class="sc"><kbd>C</kbd>確定學習</span>' : '',
     // Esc：技能盤／換裝 → 回到角色卡
     back: async W => {
       if (!PUI.mode) return false;
