@@ -301,7 +301,7 @@ function battleKey(k) {
       const dir = KN_DIR[k]; if (dir) return knMove(pf, dir[0], dir[1], '[data-pp]');
       if ([' ', 'Enter', 'z', 'e'].includes(k) && knPress(pf)) return;
     }
-    if ([' ', 'Enter', 'z', 'e', 'Escape', 'x'].includes(k)) { knReset(); const f = B.waitKey; B.waitKey = null; f(); }
+    if ([' ', 'Enter', 'z', 'e', 'Escape', 'x', 'Backspace'].includes(k)) { knReset(); const f = B.waitKey; B.waitKey = null; f(); }
     return;
   }
   const m = B.menu; if (!m) return;
