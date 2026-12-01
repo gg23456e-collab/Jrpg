@@ -8,6 +8,9 @@ const PW_COL = { '#9a9a9a': '#6b6b6b', '#7fe07a': '#2f7a22', '#6aaeff': '#1f5fb0
 const pwLabel = s => itemLabel(s).replace(/color:(#[0-9a-f]{6})/gi, (m, c) => 'color:' + (PW_COL[c.toLowerCase()] || c));
 const pwEsc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 
+// 分頁圖示（assets/ui/tabs.png 的第幾格）
+const TAB_ICON = { 買: 0, 賣: 1, 買回: 2, 修理: 3, 分解: 4, 背包: 5, 裝備: 6, 隊伍: 7, 筆記: 8, 技能: 9, 地圖: 10, 存檔: 11, 治療: 12, 休息: 13, 以物易物: 14, 情報: 10, 清除傷痕: 9, 系統: 15 };
+
 // 按住會一直重複，越按越快
 function pwHold(btn, fn) {
   let t = null, n = 0;
@@ -52,7 +55,7 @@ function npcWindow(cfg) {
 
     function draw() {
       $('pw-money').innerHTML = cfg.money ? cfg.money() : `你的錢 <b>${S.gold}</b> G`;
-      $('pw-tabs').innerHTML = cfg.tabs.map((t, i) => `<button class="pw-tab${i === tab ? ' on' : ''}" data-tab="${i}">${t.name}${t.sub ? `<small>${t.sub}</small>` : ''}</button>`).join('');
+      $('pw-tabs').innerHTML = cfg.tabs.map((t, i) => `<button class="pw-tab${i === tab ? ' on' : ''}" data-tab="${i}">${TAB_ICON[t.name] != null ? `<i class="pw-ti" style="--i:${TAB_ICON[t.name]}"></i>` : ''}<span>${t.name}${t.sub ? `<small>${t.sub}</small>` : ''}</span></button>`).join('');
       const t = T();
       let chipsHtml = '';
       if (t.chips) chipsHtml = t.chips.map((c, i) => `<button class="pw-chip${i === chip ? ' on' : ''}" data-chip="${i}">${c}</button>`).join('');

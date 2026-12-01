@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#1d2340">
 <title>Jrpg（開發中）</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&display=swap">
-<link rel="stylesheet" href="css/style.css?v=0.8.2">
+<link rel="stylesheet" href="css/style.css?v=0.8.3">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -62,9 +62,10 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="pw-rough"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="9"/></filter></svg>
 <div id="pw" class="hidden">
   <div class="pw-paper"></div><div class="pw-burn"></div>
+  <i class="pw-c tl"></i><i class="pw-c tr"></i><i class="pw-c bl"></i><i class="pw-c br"></i>
   <div class="pw-head">
     <canvas id="pw-face" width="48" height="48"></canvas>
-    <div class="pw-who"><b id="pw-title"></b><span id="pw-line"></span></div>
+    <div class="pw-who"><span class="pw-tt"><b id="pw-title"></b><i class="pw-fl"></i></span><span id="pw-line"></span></div>
     <div id="pw-money"></div>
     <button id="pw-close">離開 ✕</button>
   </div>
@@ -116,17 +117,17 @@
   </div>
 </div>
 
-<script src="js/data.js?v=0.8.2"></script>
-<script src="js/ruin.js?v=0.8.2"></script>
-<script src="js/items.js?v=0.8.2"></script>
-<script src="js/inventory.js?v=0.8.2"></script>
-<script src="js/status.js?v=0.8.2"></script>
-<script src="js/tiles.js?v=0.8.2"></script>
-<script src="js/battle.js?v=0.8.2"></script>
-<script src="js/save.js?v=0.8.2"></script>
-<script src="js/shopwin.js?v=0.8.2"></script>
-<script src="js/mobs.js?v=0.8.2"></script>
-<script src="js/dungeon.js?v=0.8.2"></script>
-<script src="js/game.js?v=0.8.2"></script>
+<script src="js/data.js?v=0.8.3"></script>
+<script src="js/ruin.js?v=0.8.3"></script>
+<script src="js/items.js?v=0.8.3"></script>
+<script src="js/inventory.js?v=0.8.3"></script>
+<script src="js/status.js?v=0.8.3"></script>
+<script src="js/tiles.js?v=0.8.3"></script>
+<script src="js/battle.js?v=0.8.3"></script>
+<script src="js/save.js?v=0.8.3"></script>
+<script src="js/shopwin.js?v=0.8.3"></script>
+<script src="js/mobs.js?v=0.8.3"></script>
+<script src="js/dungeon.js?v=0.8.3"></script>
+<script src="js/game.js?v=0.8.3"></script>
 </body>
 </html>
