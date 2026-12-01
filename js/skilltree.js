@@ -19,7 +19,7 @@ function treePath(dir, list) {
 }
 const TREES = {
   swordsman: {
-    name: '劍士', nodes: [
+    name: '劍士', emblem: 'e0', nodes: [
       { id: 'attack', type: 'start', path: 'core', i: 0, name: '普攻', free: true },
       { id: 'slash0', type: 'start', path: 'core', i: 0, skill: 'slash', free: true },
       { id: 'core', type: 'stat', path: 'core', i: 0, prev: 'root', stat: { hp: 5 } },
@@ -40,11 +40,11 @@ const TREES = {
     //   tx＝哪幾格的名字放哪邊（r 右、l 左、b 下）；label＝方向名稱的位置
     shapes: {
       a: { img: 'sk-sword', rect: [-38.75, -233, 77.5, 208], label: [-78, -150],   // 劍：大技在劍尖
-        pts: [[0.5, 0.935], [0.5, 0.84], [0.04, 0.733], [0.96, 0.733], [0.5, 0.6], [0.5, 0.45], [0.5, 0.3], [0.5, 0.15], [0.5, 0]], tx: { 4: 'r', 9: 'r' } },
+        pts: [[0.5, 0.935], [0.5, 0.84], [0.04, 0.733], [0.96, 0.733], [0.5, 0.62], [0.5, 0.48], [0.5, 0.34], [0.5, 0.2], [0.5, 0]], tx: { 4: 'r', 9: 'r' } },
       d: { img: 'sk-shield', rect: [-284, 22, 166, 196], label: [-215, 240],   // 盾：沿著盾邊繞一圈，大技在盾中心
         pts: [[1, 0.17], [0.5, 0], [0, 0.17], [0, 0.4], [0.16, 0.74], [0.5, 0.99], [0.84, 0.74], [1, 0.4], [0.5, 0.47]], tx: { 4: 'l', 9: 'b' } },
       t: { img: 'sk-bird', rect: [118, 4, 199, 220], label: [205, 240],   // 燕子：頭→身體→尾巴→翅膀，大技在翅膀尖
-        pts: [[0.006, 0.36], [0.177, 0.554], [0.405, 0.657], [0.671, 0.703], [0.38, 0.43], [0.48, 0.314], [0.58, 0.263], [0.81, 0.137], [0.956, 0.006]],
+        pts: [[0.006, 0.36], [0.177, 0.554], [0.405, 0.657], [0.671, 0.703], [0.38, 0.43], [0.47, 0.33], [0.62, 0.24], [0.8, 0.13], [0.956, 0.006]],
         deco: [[0.218, 0.006], [0.911, 0.989], [0.994, 0.743]], dl: [[5, 'd0'], [4, 'd1'], [4, 'd2']], tx: { 4: 'b', 9: 'l' } },
     },
   },
@@ -127,8 +127,17 @@ function nodeState(m, n) {
   if (SKUI.pending.includes(n.id)) return 'pend';
   return canLearn(m, n, SKUI.pending) ? 'can' : 'off';
 }
-const NODE_R = { start: 12, stat: 5, mid: 8, skill: 11, passive: 11, big: 15 };
+const NODE_R = { start: 20, stat: 9, mid: 15, skill: 20, passive: 20, big: 25 };
+// GPT 畫的外框（小點／中型點／技能／大技 × 鎖住／可以點／學會）和圖示
+const NODE_FRAME = { stat: 'fs', mid: 'fm', skill: 'fk', passive: 'fk', start: 'fk', big: 'fb' };
+const NODE_ICON = n => n.id === 'attack' ? 'attack' : n.skill || n.passive || Object.keys(n.stat || {})[0];
+const ICON_K = { stat: 0.52, mid: 0.5, skill: 0.62, passive: 0.62, start: 0.62, big: 0.6 };
 const NODE_KIND = { start: '起點', stat: '小點', mid: '中型點', skill: '主動技', passive: '被動技', big: '大技' };
+function icon(n, x, y, r, st) {
+  const id = NODE_ICON(n); if (!id) return '';
+  const k = r * 2 * ICON_K[n.type];
+  return `<image href="assets/ui/sk/${id}.png" x="${(x - k / 2).toFixed(1)}" y="${(y - k / 2).toFixed(1)}" width="${k.toFixed(1)}" height="${k.toFixed(1)}" class="sk-ic ${st}"/>`;
+}
 function nodeDesc(n) {
   if (n.id === 'attack') return '普通攻擊。一開始就會。';
   if (n.skill) { const k = SKILLS[n.skill]; return `${k.desc}（MP ${k.mp}）`; }
@@ -178,7 +187,7 @@ function jTabSkill() {
           : side === 'r' ? `<text x="${x + r + 7}" y="${y + 5}" class="sk-tx ${st}" style="text-anchor:start">${nm}</text>`
           : side === 'l' ? `<text x="${x - r - 7}" y="${y + 5}" class="sk-tx ${st}" style="text-anchor:end">${nm}</text>`
           : `<text x="${x}" y="${y + r + 14}" class="sk-tx ${st}">${nm}</text>`;
-        return `<g class="sk-n ${st} ${n.type}${sel ? ' sel' : ''}" data-node="${n.id}"><circle cx="${x}" cy="${y}" r="${r + 12}" class="sk-hit"/>${st === 'can' ? `<circle cx="${x}" cy="${y}" r="${r + 5}" class="sk-can"/>` : ''}${st === 'on' || st === 'pend' ? `<circle cx="${x}" cy="${y}" r="${r + 4}" class="sk-glow"/>` : ''}<circle cx="${x}" cy="${y}" r="${r}" class="sk-c"/>${sel ? `<circle cx="${x}" cy="${y}" r="${r + 5}" class="sk-sel"/>` : ''}</g>${label}`;
+        return `<g class="sk-n ${st} ${n.type}${sel ? ' sel' : ''}" data-node="${n.id}"><circle cx="${x}" cy="${y}" r="${Math.max(16, r + 6)}" class="sk-hit"/>${st === 'can' ? `<circle cx="${x}" cy="${y}" r="${r + 5}" class="sk-can"/>` : ''}${st === 'on' || st === 'pend' ? `<circle cx="${x}" cy="${y}" r="${r + 4}" class="sk-glow"/>` : ''}<image href="assets/ui/sk/${NODE_FRAME[n.type]}-${st === 'pend' ? 'can' : st}.png" x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}" class="sk-fr"/>${icon(n, x, y, r, st)}${sel ? `<circle cx="${x}" cy="${y}" r="${r + 5}" class="sk-sel"/>` : ''}</g>${label}`;
       });
       // 方向名稱、背後的線稿（這條路學越多格越亮）、裝飾星和裝飾線
       const learned = k => tr.nodes.filter(n => n.path === k && nodeState(m, n) === 'on').length;
@@ -198,12 +207,12 @@ function jTabSkill() {
       const stars = SK_STARS.map(([x, y, r, o, tw, dl]) => `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r}" fill="#fff" opacity="${o.toFixed(2)}"${tw ? ` class="sk-tw${tw}" style="animation-delay:-${dl}s"` : ''}/>`).join('');
       // 右邊：選到的格子、點數、技能欄
       const n = SKUI.sel && nodeOf(tr, SKUI.sel), st = n && nodeState(m, n);
-      const info = n ? `<b class="sk-name">${nodeName(n)}</b> <small class="sk-kind">${NODE_KIND[n.type]}</small><p class="sk-desc">${nodeDesc(n)}</p><p class="sk-st ${st}">${{ on: '已學會', pend: '預定中（再點一次取消）', can: pts > 0 ? '可以點（點一下預定）' : '點數不夠', off: offWhy(m, tr, n) }[st]}</p>`
+      const info = n ? `${NODE_ICON(n) ? `<img class="sk-bigic" src="assets/ui/sk/${NODE_ICON(n)}.png" alt="">` : ''}<b class="sk-name">${nodeName(n)}</b> <small class="sk-kind">${NODE_KIND[n.type]}</small><p class="sk-desc">${nodeDesc(n)}</p><p class="sk-st ${st}">${{ on: '已學會', pend: '預定中（再點一次取消）', can: pts > 0 ? '可以點（點一下預定）' : '點數不夠', off: offWhy(m, tr, n) }[st]}</p>`
         : '<p class="sk-desc">點星星看說明。</p>';
       const sl = slotsOf(m), chip = (id, kind) => { const on = sl[kind].includes(id), nm = kind === 'passive' ? PASSIVES[id].name : SKILLS[id].name; return `<button class="sk-slot${on ? ' on' : ''}" data-slot="${id}">${nm}</button>`; };
       const act = learnedSkills(m), pas = learnedPassives(m);
-      return `<div class="sk-wrap"><div class="sk-board"><svg viewBox="-345 -250 690 500" preserveAspectRatio="xMidYMid meet">${SK_NEBULA}${stars}${art.join('')}${deco.join('')}${lines.join('')}${nodes.join('')}${dirs.join('')}</svg></div>
-        <div class="sk-side"><div class="sk-pts">技能點 <b>${pts}</b>${SKUI.pending.length ? `　<small>（預定 ${SKUI.pending.length}）</small>` : ''}</div>
+      return `<div class="sk-wrap"><div class="sk-board"><svg viewBox="-345 -268 690 518" preserveAspectRatio="xMidYMid meet">${SK_NEBULA}${stars}${art.join('')}${deco.join('')}${lines.join('')}${nodes.join('')}${dirs.join('')}</svg></div>
+        <div class="sk-side"><div class="sk-pts">${tr.emblem ? `<img class="sk-emb" src="assets/ui/sk/${tr.emblem}.png" alt="">` : ''}<span class="sk-job">${tr.name}</span>技能點 <b>${pts}</b>${SKUI.pending.length ? `　<small>（預定 ${SKUI.pending.length}）</small>` : ''}</div>
           <div class="sk-info">${info}</div>
           <div class="sk-btns"><button class="sk-ok" data-skok="1" ${SKUI.pending.length ? '' : 'disabled'}>確定學習</button><button class="sk-cancel" data-skcancel="1" ${SKUI.pending.length ? '' : 'disabled'}>全部取消</button></div>
           <div class="sk-slots"><div>主動技能欄 ${sl.active.length}/${SLOT_MAX.active}</div>${act.map(id => chip(id, 'active')).join('') || '<small>還沒有</small>'}

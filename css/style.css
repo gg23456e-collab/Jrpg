@@ -559,22 +559,20 @@ html, body {
 #pw .sk-ds { fill: #8a95b8; opacity: .7; }
 #pw .sk-tw1 { animation: sk-tw 2.6s ease-in-out infinite; } #pw .sk-tw2 { animation: sk-tw 3.4s ease-in-out infinite; } #pw .sk-tw3 { animation: sk-tw 4.2s ease-in-out infinite; }
 @keyframes sk-tw { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
+#pw .sk-fr, #pw .sk-ic { image-rendering: pixelated; pointer-events: none; }
+#pw .sk-ic.off { filter: grayscale(1) brightness(.45); } #pw .sk-ic.can { filter: grayscale(.5) brightness(.75); } #pw .sk-ic.pend { filter: brightness(.9) drop-shadow(0 0 2px #8fe3ff); }
 #pw .sk-n { cursor: pointer; } #pw .sk-hit { fill: transparent; }
-#pw .sk-c { fill: #2a3352; stroke: #4a5680; stroke-width: 2; }
-#pw .sk-n.can .sk-c { fill: #2a4a70; stroke: #bff0ff; stroke-width: 2.5; }
 #pw .sk-can { fill: rgba(143,227,255,.18); stroke: #8fe3ff; stroke-width: 1.5; animation: sk-pulse 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes sk-pulse { 0%, 100% { opacity: .35; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.15); } }
-#pw .sk-n.pend .sk-c { fill: #7fd8f0; stroke: #e0fbff; }
-#pw .sk-n.on .sk-c { fill: #ffe9a8; stroke: #fff7da; }
-#pw .sk-glow { fill: rgba(255,220,120,.25); } #pw .sk-n.pend .sk-glow { fill: rgba(143,227,255,.25); }
-#pw .sk-n.big .sk-c, #pw .sk-n.skill .sk-c, #pw .sk-n.passive .sk-c { stroke-width: 3; }
-#pw .sk-n.passive .sk-c { stroke-dasharray: 3 2; }
+#pw .sk-glow { fill: rgba(255,220,120,.14); } #pw .sk-n.pend .sk-glow { fill: rgba(143,227,255,.25); }
 #pw .sk-sel { fill: none; stroke: #ff9a6a; stroke-width: 2; }
 #pw .sk-tx { fill: #8a95b8; font-size: 13px; text-anchor: middle; font-weight: 700; paint-order: stroke; stroke: #0a0f22; stroke-width: 3px; }
 #pw .sk-tx.on { fill: #ffe9a8; } #pw .sk-tx.pend { fill: #8fe3ff; } #pw .sk-tx.can { fill: #c8d4f0; }
 #pw .sk-dir { fill: #c8a86a; font-size: 16px; text-anchor: middle; font-weight: 900; opacity: .8; }
 #pw .sk-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; overflow: auto; }
-#pw .sk-pts b { color: var(--red); font-size: 20px; }
+#pw .sk-pts { display: flex; align-items: center; gap: 6px; } #pw .sk-pts b { color: var(--red); font-size: 20px; }
+#pw .sk-emb { width: 34px; height: 34px; image-rendering: pixelated; } #pw .sk-job { font-weight: 900; margin-right: 6px; }
+#pw .sk-bigic { width: 36px; height: 36px; image-rendering: pixelated; float: left; margin: 2px 8px 0 0; background: #1a2240; border-radius: 6px; padding: 3px; box-sizing: content-box; }
 #pw .sk-info { min-height: 92px; } #pw .sk-name { font-size: 16px; } #pw .sk-kind { color: var(--ink2); }
 #pw .sk-desc { margin: 4px 0; font-size: 13px; } #pw .sk-st { margin: 0; font-size: 12px; font-weight: 700; color: var(--ink2); } #pw .sk-st.can, #pw .sk-st.pend { color: #2a6a8a; } #pw .sk-st.on { color: #8a6a14; }
 #pw .sk-btns { display: flex; gap: 6px; } #pw .sk-btns button { flex: 1; padding: 6px; font: inherit; font-weight: 700; border: 2px solid #5a3a1c; border-radius: 4px; background: #f0e0b8; color: var(--ink); cursor: pointer; }
@@ -582,4 +580,4 @@ html, body {
 #pw .sk-slots { font-size: 12px; color: var(--ink2); } #pw .sk-slots > div { margin-top: 4px; }
 #pw .sk-slot { margin: 2px 4px 2px 0; padding: 2px 8px; font: inherit; font-size: 13px; border: 1px dashed #8a6a40; border-radius: 12px; background: transparent; color: var(--ink2); cursor: pointer; }
 #pw .sk-slot.on { border-style: solid; background: #5a3a1c; color: #f6e7c4; }
-@media (max-height: 460px) { #pw .sk-board { flex: 2.2; } #pw .sk-tx { font-size: 17px; } #pw .sk-dir { font-size: 20px; } #pw .sk-side { font-size: 12px; } #pw .sk-btns button { padding: 3px; } #pw .sk-info { min-height: 60px; } #pw .sk-desc { font-size: 12px; } #pw .sk-pts b { font-size: 16px; } }
+@media (max-height: 460px) { #pw .sk-board { flex: 2.2; } #pw .sk-tx { font-size: 17px; } #pw .sk-dir { font-size: 20px; } #pw .sk-side { font-size: 12px; } #pw .sk-btns button { padding: 3px; } #pw .sk-info { min-height: 60px; } #pw .sk-desc { font-size: 12px; } #pw .sk-pts b { font-size: 16px; } #pw .sk-emb { width: 26px; height: 26px; } #pw .sk-bigic { width: 26px; height: 26px; } }
