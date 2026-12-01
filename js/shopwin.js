@@ -136,7 +136,7 @@ function pwEquipCompare(s) {
   const d = ITEMS[s.id]; if (d.type !== 'equip') return '';
   const neu = equipStats({ id: s.id, g: s.g ?? 1, aff: s.aff || [] });
   const rows = S.party.map(m => {
-    const slot = d.slot === 'acc' ? 'acc1' : d.slot, cur = m.eq && m.eq[slot], old = cur ? equipStats(cur) : {};
+    const slot = slotFor(m, d), cur = m.eq && m.eq[slot], old = cur ? equipStats(cur) : {};
     const keys = [...new Set([...Object.keys(neu), ...Object.keys(old)])];
     const diff = keys.map(k => { const v = Math.round(((neu[k] || 0) - (old[k] || 0)) * 100) / 100; return v ? `<span class="${v > 0 ? 'up' : 'down'}">${STAT_NAME[k]} ${v > 0 ? '+' : ''}${k === 'crit' ? Math.round(v * 100) + '%' : v}</span>` : ''; }).filter(Boolean);
     return `<span>${HEROES[m.id].name}</span><span>${diff.length ? diff.join('　') : '<span class="eq">一樣</span>'}${cur ? ` <span class="eq">（現在：${itemName(cur)}）</span>` : ''}</span>`;
@@ -150,13 +150,13 @@ const pwShopMoney = id => () => {
 };
 
 function tabBuy(id, W) {
-  const sh = SHOPS[id], slots = ['全部', '武器', '副手', '頭', '身體', '腳', '飾品'];
+  const sh = SHOPS[id], slots = ['全部', '武器', '副手', '頭盔', '護甲', '護腿', '飾品'];
   const hasEquip = shopGoods(id).some(gd => ITEMS[gd.id].type === 'equip') && !sh.marco;
   const proto = gd => ITEMS[gd.id].type === 'mat' ? makeStack(gd.id, 1, { q: 1 }) : makeStack(gd.id, 1, { g: gd.g });
   return {
     name: '買', sub: sh.marco ? '這次帶來的貨' : id === 'smith' ? '裝備' : '道具', line: SHOP_LINES[id] && SHOP_LINES[id].buy,
     chips: hasEquip ? slots : null,
-    items: c => shopGoods(id).filter(gd => !c || SLOTS[ITEMS[gd.id].slot] === slots[c] || (slots[c] === '飾品' && ITEMS[gd.id].slot === 'acc')).map(gd => {
+    items: c => shopGoods(id).filter(gd => !c || SLOT_KIND[ITEMS[gd.id].slot] === slots[c] || (slots[c] === '飾品' && ['ring', 'neck', 'charm'].includes(ITEMS[gd.id].slot))).map(gd => {
       const s = proto(gd);
       return { label: pwLabel(s), right: `${buyPrice(gd.id, gd.g)} G`, off: gd.left <= 0, gd, s };
     }),

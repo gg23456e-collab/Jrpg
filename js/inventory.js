@@ -72,7 +72,7 @@ function equipStats(e) {
 function itemDesc(s) {
   const d = ITEMS[s.id];
   if (d.type === 'equip') {
-    const parts = [`${SLOTS[d.slot] || '飾品'}　${statText(equipStats(s))}`];
+    const parts = [`${SLOT_KIND[d.slot] || '飾品'}${d.twoHand ? '（雙手）' : ''}　${statText(equipStats(s))}`];
     if (s.aff && s.aff.length) parts.push(`附加：${statText(Object.fromEntries(s.aff.map(a => [a.k, a.v])))}`);
     if (s.g === 0) parts.push('破損：數值只有一半，可以找葛倫修理');
     return parts.join('　');
@@ -140,20 +140,36 @@ function addEquipStats(st, m) {
 }
 const affName = a => ['排斥', '遲鈍', '普通', '親近', '共鳴'][Math.min(4, Math.floor(a / 20))];
 function slotFor(m, d) {
-  if (d.slot !== 'acc') return d.slot;
+  if (d.slot !== 'ring') return d.slot;
   m.eq = m.eq || {};
-  return !m.eq.acc1 ? 'acc1' : !m.eq.acc2 ? 'acc2' : 'acc1';
+  return !m.eq.ring1 ? 'ring1' : !m.eq.ring2 ? 'ring2' : 'ring1';
 }
-// 把背包裡的 s 裝到 m 的 slot（s = null 表示卸下），成功回傳 true
+// 把背包裡的 s 裝到 m 的 slot（s = null 表示卸下），成功回傳 true；背包放不下回傳 false
+// 雙手武器：裝上時副手會卸下；裝副手時雙手武器會卸下
 function equipTo(m, slot, s) {
   m.eq = m.eq || {};
-  const old = m.eq[slot];
-  if (!s && old && roomFor(old) < 1) return false;
+  const old = m.eq[slot], d = s && ITEMS[s.id];
+  const bump = [];
+  if (d && slot === 'weapon' && d.twoHand && m.eq.offhand) bump.push('offhand');
+  if (d && slot === 'offhand' && m.eq.weapon && ITEMS[m.eq.weapon.id].twoHand) bump.push('weapon');
+  const out = [old, ...bump.map(k => m.eq[k])].filter(Boolean);
+  if (out.length - (s ? 1 : 0) > bagCap() - usedSlots()) return false;   // 換下來的東西背包放不下
   if (s) removeFrom(s, 1);
-  if (old) addItem({ ...old, n: 1, lock: false });
+  for (const o of out) addItem({ ...o, n: 1, lock: false });
+  for (const k of bump) m.eq[k] = null;
   m.eq[slot] = s ? { id: s.id, g: s.g, aff: s.aff || [] } : null;
   const st = heroStats(m); m.hp = Math.min(m.hp, st.hp); m.mp = Math.min(m.mp, st.mp);
   return true;
+}
+// 舊存檔：腳→護腿、飾品 1／2→依道具種類放到戒指／項鍊／護身符
+function migrateEq(m) {
+  const e = m.eq; if (!e) return;
+  if (e.feet !== undefined) { if (e.feet && !e.legs) e.legs = e.feet; delete e.feet; }
+  for (const k of ['acc1', 'acc2']) {
+    const x = e[k]; delete e[k]; if (!x || !ITEMS[x.id]) continue;
+    const kind = ITEMS[x.id].slot, to = kind === 'ring' ? (!e.ring1 ? 'ring1' : 'ring2') : kind;
+    if (SLOTS[to] && !e[to]) e[to] = x; else addItem({ ...x, n: 1, lock: false });
+  }
 }
 
 // ---------- 清單選單（背包、商店都用這個）----------
@@ -227,49 +243,6 @@ function sortBag(list) {
     : cat(a) - cat(b) || (ITEMS[a.id].slot || '').localeCompare(ITEMS[b.id].slot || '') || ITEMS[a.id].name.localeCompare(ITEMS[b.id].name) || (b.q || b.g || 0) - (a.q || a.g || 0));
 }
 const bagInfo = () => `${S.gold} G　背包 ${usedSlots()}/${bagCap()}`;
-async function bagMenu() {
-  const state = { tab: 0, sel: 0 };
-  while (true) {
-    const r = await listMenu({
-      title: '背包', info: bagInfo, tabs: BAG_TABS, tab: state.tab, sel: state.sel,
-      items: t => sortBag(S.bag.filter(s => bagTabOf(s) === t)).map(s => ({ label: itemLabel(s), right: '×' + s.n, desc: itemDesc(s), s })),
-      buttons: [{ label: `排序：${S.sortQ ? '品質' : '種類'}`, key: 'sort', hotkey: 'Q' }],
-    });
-    if (!r) return;
-    state.tab = r.tab; state.sel = r.i;
-    if (r.extra === 'sort') { S.sortQ = !S.sortQ; continue; }
-    if (r.item) await itemAction(r.item.s);
-  }
-}
-async function itemAction(s) {
-  const d = ITEMS[s.id], opts = [];
-  const usable = (d.type === 'use' || d.type === 'scroll' && d.kind === 'heal');
-  if (usable) opts.push('使用');
-  if (d.type === 'equip') opts.push('裝備');
-  if (d.type !== 'key') opts.push(s.lock ? '解除上鎖' : '上鎖（不會被賣掉、丟掉）', '丟掉');
-  opts.push('取消');
-  const i = await choose(itemName(s) + (s.n > 1 ? ` ×${s.n}` : ''), opts);
-  const o = opts[i];
-  if (o === '使用') {
-    const who = await choose('對誰使用？', S.party.map(m => { const st = heroStats(m); return { label: HEROES[m.id].name, sub: `HP ${m.hp}/${st.hp}　MP ${m.mp}/${st.mp}` }; }));
-    if (who < 0) return;
-    const m = S.party[who], st = heroStats(m), wasPoison = !!m.poison, r = useItemOn(s, S.party[0], m);
-    removeFrom(s, 1); sfx('heal');
-    const cured = wasPoison && !m.poison;
-    await say(null, [`${HEROES[m.id].name}${r.hp ? `回復了 ${r.hp} HP` : ''}${r.hp && r.mp ? '、' : ''}${r.mp ? `回復了 ${r.mp} MP` : ''}${cured ? `${r.hp || r.mp ? '，' : ''}毒解掉了` : ''}${!r.hp && !r.mp && !cured ? '……好像沒什麼效果' : ''}。（HP ${m.hp}/${st.hp}）`]);
-  } else if (o === '裝備') {
-    const who = await choose(`誰要裝備${itemName(s)}？`, S.party.map(m => ({ label: HEROES[m.id].name, sub: equipCompare(m, s) })));
-    if (who < 0) return;
-    const m = S.party[who];
-    equipTo(m, slotFor(m, d), s); sfx('equip');
-  } else if (o && o.startsWith('上鎖') || o === '解除上鎖') { s.lock = !s.lock; sfx('ok'); }
-  else if (o === '丟掉') {
-    if (s.lock) return say(null, ['上鎖的東西不能丟。']);
-    const n = await chooseQty(`要丟掉幾個${itemName(s)}？`, s.n);
-    if (!n) return;
-    if (await choose(`真的要丟掉 ${itemName(s)} ×${n}？`, ['丟掉', '取消']) === 0) removeFrom(s, n);
-  }
-}
 // 使用道具：回傳回復量（user 是使用的人，卷軸會參考他的魔攻）
 function useItemOn(s, user, m) {
   const d = ITEMS[s.id], st = heroStats(m), gm = GRADES[s.g ?? 1].stat;
@@ -291,30 +264,6 @@ function equipCompare(m, s) {
   const diff = keys.map(k => { const v = Math.round(((a[k] || 0) - (b[k] || 0)) * 100) / 100; return v ? `${STAT_NAME[k]}${v > 0 ? '+' : ''}${k === 'crit' ? Math.round(v * 100) + '%' : v}` : ''; }).filter(Boolean);
   return diff.join(' ') || '沒有變化';
 }
-async function equipMenu() {
-  let who = 0;
-  if (S.party.length > 1) { who = await choose('誰要換裝備？', S.party.map(m => ({ label: HEROES[m.id].name, sub: `Lv${m.lv}　${HEROES[m.id].job}` }))); if (who < 0) return; }
-  const m = S.party[who], keys = Object.keys(SLOTS);
-  let sel = 0;
-  while (true) {
-    m.eq = m.eq || {};
-    const r = await listMenu({
-      title: `${HEROES[m.id].name}的裝備`, info: () => statLine(m), sel,
-      items: () => keys.map(k => ({ label: `<span class="dim">${SLOTS[k]}</span>　${m.eq[k] ? itemLabel(m.eq[k]) : '<span class="dim">（沒有）</span>'}`, desc: m.eq[k] ? itemDesc(m.eq[k]) : '', k })),
-    });
-    if (!r) return; sel = r.i;
-    const slot = r.item.k, want = slot.startsWith('acc') ? 'acc' : slot;
-    const cands = sortBag(S.bag.filter(s => typeOf(s) === 'equip' && ITEMS[s.id].slot === want));
-    const r2 = await listMenu({
-      title: `${HEROES[m.id].name}的${SLOTS[slot]}`, info: () => statLine(m),
-      items: () => [...(m.eq[slot] ? [{ label: '<span class="dim">卸下</span>', desc: `把${itemName(m.eq[slot])}放回背包`, off: true }] : []),
-        ...cands.map(s => ({ label: itemLabel(s), right: equipCompareSlot(m, slot, s), desc: itemDesc(s), s }))],
-    });
-    if (!r2) continue;
-    if (r2.item.off) { if (!equipTo(m, slot, null)) await say(null, ['背包滿了，沒辦法卸下。']); else sfx('equip'); }
-    else { equipTo(m, slot, r2.item.s); sfx('equip'); }
-  }
-}
 function equipCompareSlot(m, slot, s) {
   const cur = (m.eq || {})[slot], a = equipStats(s), b = cur ? equipStats(cur) : {};
   const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])];
@@ -324,20 +273,6 @@ function statLine(m) {
   const st = heroStats(m);
   return `物攻 ${st.atk}　魔攻 ${st.matk}　物防 ${st.def}　魔防 ${st.mdef}　速度 ${st.spd}`;
 }
-async function statusMenu() {
-  const pages = S.party.map(m => {
-    const d = HEROES[m.id], st = heroStats(m);
-    return `${d.name}　${d.race || ''}・${d.job}　Lv${m.lv}（經驗 ${m.exp}/${expToNext(m.lv)}）\n` +
-      `HP ${m.hp}/${st.hp}　MP ${m.mp}/${st.mp}　物攻 ${st.atk}　魔攻 ${st.matk}\n` +
-      `物防 ${st.def}　魔防 ${st.mdef}　速度 ${st.spd}　爆擊率 ${Math.round(st.crit * 100)}%\n` +
-      `魔法親和度：${affName(st.aff)}（${st.aff}）　魔法威力 ×${st.affMul.toFixed(2)}` +
-      (m.poison ? `\n中毒中：大約還有 ${Math.ceil(m.poison.min)} 分鐘（遊戲時間）才會退` : '');
-  });
-  const rep = S.rep || {};
-  if (rep.mercy || rep.ruthless) pages.push(`名聲\n放過求饒的怪物：${rep.mercy || 0} 次\n打倒求饒的怪物：${rep.ruthless || 0} 次`);
-  await say(null, pages);
-}
-
 // ---------- 商店 ----------
 const marcoHere = (day = S.day) => day % MARCO_CYCLE < MARCO_STAY;
 const shopNpc = id => S.npcs.find(n => n.id === SHOPS[id].npc);

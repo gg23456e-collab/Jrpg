@@ -31,7 +31,11 @@ const STACK = { use: 20, scroll: 5, mat: 99, loot: 99, equip: 1, key: 999 };
 const BAG_START = 40;
 
 // 裝備欄
-const SLOTS = { weapon: '武器', offhand: '副手', head: '頭', body: '身體', feet: '腳', acc1: '飾品', acc2: '飾品' };
+// 角色身上的 9 個裝備格
+const SLOTS = { weapon: '主手', offhand: '副手', head: '頭盔', body: '護甲', legs: '護腿', ring1: '戒指', ring2: '戒指', neck: '項鍊', charm: '護身符' };
+// 裝備本身的種類（ring 可以放戒指 1 或 2）；twoHand：雙手武器，會佔掉副手
+const SLOT_KIND = { weapon: '武器', offhand: '副手', head: '頭盔', body: '護甲', legs: '護腿', ring: '戒指', neck: '項鍊', charm: '護身符' };
+const kindOfSlot = slot => slot.startsWith('ring') ? 'ring' : slot;
 const STAT_NAME = { hp: 'HP', mp: 'MP', atk: '物攻', matk: '魔攻', def: '物防', mdef: '魔防', spd: '速度', crit: '爆擊率', drain: '吸血' };
 
 // type：use＝消耗品　scroll＝卷軸　mat＝素材　loot＝戰利品（只能賣）　equip＝裝備　key＝貴重品（不佔格子）
@@ -112,19 +116,19 @@ const ITEMS = {
   shortsword: { name: '短劍', type: 'equip', cat: '裝備', slot: 'weapon', price: 60, stats: { atk: 5 }, salvage: [['ironscrap', 1]], repairRare: true },
   ironsword: { name: '鐵劍', type: 'equip', cat: '裝備', slot: 'weapon', price: 150, stats: { atk: 9 }, salvage: [['ironscrap', 2]] },
   dagger: { name: '匕首', type: 'equip', cat: '裝備', slot: 'weapon', price: 90, stats: { atk: 5, spd: 2 }, salvage: [['ironscrap', 1]] },
-  staff: { name: '木杖', type: 'equip', cat: '裝備', slot: 'weapon', price: 80, stats: { atk: 1, matk: 5 }, salvage: [['bone', 1]] },
+  staff: { name: '木杖', type: 'equip', cat: '裝備', slot: 'weapon', twoHand: true, price: 80, stats: { atk: 1, matk: 5 }, salvage: [['bone', 1]] },
   buckler: { name: '小圓盾', type: 'equip', cat: '裝備', slot: 'offhand', price: 50, stats: { def: 3 }, salvage: [['ironscrap', 1]] },
   leathercap: { name: '皮帽', type: 'equip', cat: '裝備', slot: 'head', price: 35, stats: { def: 2 }, salvage: [['rag', 1]] },
   leatherarmor: { name: '皮甲', type: 'equip', cat: '裝備', slot: 'body', price: 90, stats: { def: 5 }, salvage: [['pelt', 1]] },
   robe: { name: '布袍', type: 'equip', cat: '裝備', slot: 'body', price: 70, stats: { def: 1, mdef: 4 }, salvage: [['rag', 2]] },
-  boots: { name: '皮靴', type: 'equip', cat: '裝備', slot: 'feet', price: 45, stats: { def: 1, spd: 1 }, salvage: [['pelt', 1]] },
+  boots: { name: '皮靴', type: 'equip', cat: '裝備', slot: 'legs', price: 45, stats: { def: 1, spd: 1 }, salvage: [['pelt', 1]] },
   ironshield: { name: '鐵盾', type: 'equip', cat: '裝備', slot: 'offhand', price: 140, stats: { def: 6 }, salvage: [['ironscrap', 2]] },
   chainmail: { name: '鎖子甲', type: 'equip', cat: '裝備', slot: 'body', price: 240, stats: { def: 9, spd: -1 }, salvage: [['ironscrap', 3]] },
   wizardhat: { name: '法師帽', type: 'equip', cat: '裝備', slot: 'head', price: 75, stats: { matk: 2, mdef: 2 }, salvage: [['rag', 1]] },
   knightsword: { name: '古代騎士劍', type: 'equip', cat: '裝備', slot: 'weapon', price: 600, stats: { atk: 14 }, salvage: [['ironscrap', 3], ['crystalshard', 1]], desc: '銀鷹騎士團的長劍。劍柄上的藍寶石還在發光' },
   knightshield: { name: '古代騎士盾', type: 'equip', cat: '裝備', slot: 'offhand', price: 520, stats: { def: 8, mdef: 3 }, salvage: [['ironscrap', 3]], desc: '刻著銀鷹的高盾' },
   knighthelm: { name: '古代騎士盔', type: 'equip', cat: '裝備', slot: 'head', price: 480, stats: { def: 5, hp: 20 }, salvage: [['ironscrap', 2]], desc: '插著藍色羽飾的頭盔' },
-  luckycharm: { name: '幸運符', type: 'equip', cat: '裝備', slot: 'acc', price: 160, stats: { crit: 0.03 }, salvage: [['rag', 1]] },
+  luckycharm: { name: '幸運符', type: 'equip', cat: '裝備', slot: 'charm', price: 160, stats: { crit: 0.03 }, salvage: [['rag', 1]] },
 };
 
 // 隨機附加屬性（精良以上才有）：每一條的基本數值，品級越高越強
