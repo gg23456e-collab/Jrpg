@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.15.0';
-const VERSION_NOTE = '莉雅的魔法師技能盤（冰槍、彗星、毒蛇三個星座）：冰槍、隕石、劇毒之霧、弱點專精、趁虛而入，和 8 招熟練度';
+const VERSION = 'v0.15.1';
+const VERSION_NOTE = '隕石削弱（MP 16、魔攻 ×1.2）：避免一回合清場';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -450,7 +450,7 @@ const SKILLS = {
   ironWall: { name: '鐵壁反擊', mp: 6, cd: 2, type: 'ironwall', target: 'self', desc: '2 回合內物防 ×2，每次被打都會反擊（物攻 ×1.2）' },
   galeCombo: { name: '疾風連斬', mp: 7, cd: 1, type: 'phys', power: 0.7, hits: 3, shred: 0.1, target: 'enemy', desc: '連砍 3 刀，每刀物攻 ×0.7，每刀讓敵人物防 −10%（最多 −30%，3 回合）' },
   iceLance: { name: '冰槍', mp: 9, cd: 2, type: 'magic', elem: 'water', power: 3.0, target: 'enemy', desc: '水屬性的冰槍，魔攻 ×3.0' },
-  meteor: { name: '隕石', mp: 14, cd: 3, type: 'magic', elem: 'fire', power: 1.6, target: 'all', desc: '打全部敵人的火屬性大魔法，魔攻 ×1.6' },
+  meteor: { name: '隕石', mp: 16, cd: 3, type: 'magic', elem: 'fire', power: 1.2, target: 'all', desc: '打全部敵人的火屬性大魔法，魔攻 ×1.2' },
   poisonMist: { name: '劇毒之霧', mp: 8, cd: 2, type: 'mist', target: 'all', desc: '全部敵人 70% 機率中毒（每回合 −6% HP，3 回合）' },
   smash: { name: '重錘', mp: 4, type: 'phys', power: 2.0, target: 'enemy', desc: '用鍛造錘全力一擊，物攻 ×2.0' },
 };
