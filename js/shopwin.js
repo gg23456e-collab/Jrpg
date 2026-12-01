@@ -41,7 +41,7 @@ function npcWindow(cfg) {
     root.dataset.accent = cfg.accent || '';
 
     const setTab = i => { tab = (i + cfg.tabs.length) % cfg.tabs.length; sel = 0; qty = 1; chip = 0; armed = null; W.pick = null; W.info = null; W.say(T().line || cfg.line || ''); draw(); };
-    const move = d => { if (!items.length) return; const n = Math.max(0, Math.min(items.length - 1, sel + d)); if (n !== sel) { sel = n; qty = 1; armed = null; W.pick = null; W.info = null; sfx('cursor'); draw(); } };
+    const move = d => { if (T().sheet && T().chips) { const n = Math.max(0, Math.min(T().chips.length - 1, chip + d)); if (n !== chip) { chip = n; sfx('cursor'); draw(); } return; } if (!items.length) return; const n = Math.max(0, Math.min(items.length - 1, sel + d)); if (n !== sel) { sel = n; qty = 1; armed = null; W.pick = null; W.info = null; sfx('cursor'); draw(); } };
     const setQty = d => { if (!act || !act.qty) return; const n = Math.max(1, Math.min(act.qty, qty + d)); if (n !== qty) { qty = n; sfx('cursor'); drawFoot(); } };
     const doAct = async () => {
       if (busy || !act || act.why || !act.label) return;
@@ -62,6 +62,10 @@ function npcWindow(cfg) {
       if (t.note) chipsHtml += `<span class="pw-note">${t.note()}</span>`;
       if (t.extra) { const ex = t.extra(); if (ex) chipsHtml += `<button class="pw-extra${armed === 'extra' ? ' armed' : ''}" data-extra="1">${armed === 'extra' ? ex.confirm : ex.label}</button>`; }
       $('pw-chips').innerHTML = chipsHtml; $('pw-chips').classList.toggle('hidden', !chipsHtml);
+      // 整頁模式（角色卡）：不用左右兩欄
+      const main = root.querySelector('.pw-main'); main.classList.toggle('sheet', !!t.sheet);
+      if (t.sheet) { $('pw-sheet').classList.remove('hidden'); $('pw-sheet').innerHTML = (t.chips ? `<div class="pw-sheet-chips">${chipsHtml}</div>` : '') + t.sheet(chip, W); items = []; act = null; if (t.after) t.after(chip, W); return; }
+      $('pw-sheet').classList.add('hidden');
       items = t.items(chip);
       sel = Math.max(0, Math.min(sel, items.length - 1));
       $('pw-list').innerHTML = items.length ? items.map((it, i) =>
@@ -90,6 +94,7 @@ function npcWindow(cfg) {
     root.onclick = e => {
       const b = e.target.closest('button'); if (!b || busy) return;
       if (b.id === 'pw-close') { sfx('back'); return finish(); }
+      if (b.dataset.jump) { const [tb, c, i] = b.dataset.jump.split(',').map(Number); sfx('cursor'); setTab(tb); chip = c; sel = i; return draw(); }
       if (b.dataset.tab) { if (+b.dataset.tab !== tab) { sfx('cursor'); setTab(+b.dataset.tab); } return; }
       if (b.dataset.chip) { chip = +b.dataset.chip; sel = 0; qty = 1; armed = null; W.pick = null; sfx('cursor'); return draw(); }
       if (b.dataset.i) { const i = +b.dataset.i; if (i === sel && !items[i].off && act && act.label) return doAct(); sel = i; qty = 1; armed = null; W.pick = null; W.info = null; sfx('cursor'); return draw(); }

@@ -347,3 +347,43 @@ html, body {
 #pw .pw-head { padding-left: 34px; }
 #pw-foot:empty { display: none; }
 @media (max-height: 460px) { #pw .pw-head { padding-left: 28px; } }
+/* 角色卡（冒險手記・隊伍） */
+#pw .pw-main.sheet { grid-template-columns: 1fr; }
+#pw .pw-main.sheet .pw-left, #pw .pw-main.sheet .pw-right { display: none; }
+#pw-sheet { overflow-y: auto; min-height: 0; padding: 6px 22px 14px; touch-action: pan-y; }
+#pw .pw-sheet-chips { display: flex; gap: 5px; padding: 2px 0 8px; }
+#pw .cs { display: grid; grid-template-columns: minmax(130px, .7fr) 1.2fr 1.3fr; gap: 14px; align-items: start; }
+#pw .cs-id { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; }
+#pw .cs-face { width: 128px; height: 128px; image-rendering: pixelated; border-radius: 50%; background: radial-gradient(circle, rgba(255,248,225,.7), rgba(201,168,110,.35) 70%); border: 2px solid #5a3a1c; box-shadow: 0 0 0 4px rgba(122,74,42,.18); }
+#pw .cs-name { font-size: 22px; font-weight: 900; margin-top: 4px; }
+#pw .cs-sub { color: var(--ink2); font-size: 13px; line-height: 1.4; }
+#pw .cs-lv { font-weight: 900; color: var(--red); font-size: 18px; }
+#pw .cs-exp { width: 100%; display: flex; flex-direction: column; gap: 1px; } #pw .cs-exp small { color: var(--ink2); font-size: 11px; }
+#pw .cs-box { border: 1px solid var(--line); border-radius: 4px; padding: 7px 10px; background: rgba(255,248,225,.25); display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+#pw .cs-box h4 { margin: 0 0 2px; font-size: 14px; color: var(--red); letter-spacing: .2em; border-bottom: 1px dashed var(--line); padding-bottom: 2px; }
+#pw .cs-bar { flex: 1; height: 9px; border-radius: 2px; background: rgba(90,55,20,.15); box-shadow: inset 0 0 0 1px rgba(90,55,20,.3); overflow: hidden; display: block; }
+#pw .cs-bar i { display: block; height: 100%; background: #8a6a3a; }
+#pw .cs-bar.hp i { background: linear-gradient(#5fa23c, #3f7a24); } #pw .cs-bar.mp i { background: linear-gradient(#4f86c9, #2d5f9e); } #pw .cs-bar.exp i { background: #b0852a; }
+#pw .cs-bar.atk i { background: #a3401f; } #pw .cs-bar.matk i { background: #6b3fa0; } #pw .cs-bar.def i { background: #7a6a4a; } #pw .cs-bar.mdef i { background: #3f6f8a; } #pw .cs-bar.spd i { background: #3f8a5a; } #pw .cs-bar.crit i { background: #c0782a; } #pw .cs-bar.aff i { background: #8a4fa0; }
+#pw .cs-hp, #pw .cs-st { display: grid; grid-template-columns: 4.5em 1fr 5.2em; align-items: center; gap: 8px; font-size: 14px; }
+#pw .cs-hp b, #pw .cs-st b { text-align: right; font-variant-numeric: tabular-nums; }
+#pw .cs-hp .cs-bar { height: 12px; }
+#pw .cs-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; margin-top: 2px; }
+#pw .cs-tag { padding: 0 8px; border-radius: 99px; border: 1px solid; } #pw .cs-tag.ok { color: var(--up); } #pw .cs-tag.bad { color: var(--down); }
+#pw .cs-scarl { margin-left: auto; color: var(--ink2); }
+#pw .cs-scars { display: flex; gap: 3px; } #pw .cs-scars i { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--down); opacity: .5; } #pw .cs-scars i.on { background: var(--down); opacity: 1; }
+#pw .cs-note { color: var(--ink2); font-size: 12px; }
+#pw .cs-eq { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+#pw .cs-slot { display: flex; align-items: center; gap: 4px; text-align: left; padding: 3px 6px; border: 1px solid var(--line); border-radius: 4px; background: rgba(255,248,225,.35); font-size: 13px; min-width: 0; }
+#pw .cs-slot span { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; overflow: hidden; } #pw .cs-slot small { color: var(--ink2); font-size: 11px; }
+#pw .cs-slot.empty { opacity: .6; border-style: dashed; }
+#pw .cs-slot:hover { border-color: var(--red); }
+#pw .cs-skill { display: grid; grid-template-columns: auto auto 1fr; gap: 0 8px; align-items: baseline; font-size: 13px; } #pw .cs-skill small { color: #2d5f9e; } #pw .cs-skill span { grid-column: 1 / -1; color: var(--ink2); font-size: 12px; }
+#pw .cs-kv { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 13px; }
+@media (max-height: 460px) {
+  #pw-sheet { padding: 4px 16px 10px; }
+  #pw .cs { grid-template-columns: 110px 1fr 1.1fr; gap: 10px; }
+  #pw .cs-face { width: 88px; height: 88px; } #pw .cs-name { font-size: 17px; }
+  #pw .cs-box { padding: 5px 8px; margin-bottom: 6px; } #pw .cs-hp, #pw .cs-st { font-size: 12px; gap: 6px; }
+}
+@media (max-width: 700px) { #pw .cs { grid-template-columns: 1fr; } }

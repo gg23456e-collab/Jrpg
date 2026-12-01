@@ -79,19 +79,49 @@ function jTabEquip() {
 
 function jTabParty() {
   return {
-    name: '隊伍', sub: '狀態', line: '大家的狀態。',
-    items: () => [...S.party.map(m => ({ label: `${heroName(m)}　<span class="pw-own">Lv${m.lv}　${HEROES[m.id].job}</span>`, right: m.hp <= 0 ? '<span class="down">瀕死</span>' : `HP ${m.hp}`, m })),
-      ...((S.rep && (S.rep.mercy || S.rep.ruthless)) ? [{ label: '名聲', right: '', rep: true }] : [])],
-    detail: it => {
-      if (it.rep) { const r = S.rep || {}; return `<b class="pw-n">名聲</b><div class="pw-cmp"><span>放過求饒的怪物</span><span>${r.mercy || 0} 次</span><span>打倒求饒的怪物</span><span>${r.ruthless || 0} 次</span></div>`; }
-      const m = it.m, d = HEROES[m.id], st = heroStats(m);
-      const rows = [['種族・職業', `${d.race || ''}・${d.job}`], ['等級', `Lv${m.lv}　經驗 ${m.exp}/${expToNext(m.lv)}`], ['HP', `${m.hp}/${st.hp}`], ['MP', `${m.mp}/${st.mp}`],
-        ['物攻', st.atk], ['魔攻', st.matk], ['物防', st.def], ['魔防', st.mdef], ['速度', st.spd], ['爆擊率', Math.round(st.crit * 100) + '%'],
-        ['魔法親和度', `${affName(st.aff)}（${st.aff}）　魔法威力 ×${st.affMul.toFixed(2)}`]];
-      if (m.hp <= 0) rows.push(['狀態', '<span class="down">瀕死（到教會免費救起來）</span>']);
-      if (m.scars) rows.push(['傷痕', `<span class="down">${m.scars} / 3（3 道會真正死亡，教會可以清掉）</span>`]);
-      if (m.poison) rows.push(['中毒', `<span class="down">大約還有 ${Math.ceil(m.poison.min)} 分鐘</span>`]);
-      return `<b class="pw-n">${d.name}</b><div class="pw-cmp">${rows.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('')}</div>`;
+    name: '隊伍', sub: '角色', line: '點裝備格可以直接去換裝。',
+    chips: S.party.map(heroName),
+    sheet: c => {
+      const m = S.party[c] || S.party[0], d = HEROES[m.id], st = heroStats(m); m.eq = m.eq || {};
+      const bar = (v, max, cls) => `<span class="cs-bar ${cls}"><i style="width:${Math.max(0, Math.min(100, v / max * 100))}%"></i></span>`;
+      const scale = 10 + m.lv * 4;   // 數值條的滿格（看等級）
+      const stats = [['物攻', st.atk, 'atk'], ['魔攻', st.matk, 'matk'], ['物防', st.def, 'def'], ['魔防', st.mdef, 'mdef'], ['速度', st.spd, 'spd']];
+      const tags = [];
+      if (m.hp <= 0) tags.push('<span class="cs-tag bad">瀕死</span>');
+      if (m.poison) tags.push(`<span class="cs-tag bad">中毒　約 ${Math.ceil(m.poison.min)} 分</span>`);
+      if (!tags.length) tags.push('<span class="cs-tag ok">健康</span>');
+      const scars = `<span class="cs-scars" title="傷痕">${[0, 1, 2].map(i => `<i class="${i < (m.scars || 0) ? 'on' : ''}"></i>`).join('')}</span>`;
+      const eq = EQ_SLOTS.map((k, i) => { const e = m.eq[k];
+        return `<button class="cs-slot${e ? '' : ' empty'}" data-jump="1,${c},${i}" title="${SLOTS[k]}">${e ? iconHtml(e) : ''}<span><small>${SLOTS[k]}</small>${e ? pwLabel(e).replace(/<i class="ico[^>]*><\/i>/, '') : '（沒有）'}</span></button>`; }).join('');
+      const sk = (d.skills || []).map(id => SKILLS[id]).filter(Boolean).map(k => `<div class="cs-skill"><b>${k.name}</b><small>MP ${k.mp}</small><span>${k.desc}</span></div>`).join('');
+      const rep = m.id === 'allen' && S.rep && (S.rep.mercy || S.rep.ruthless) ? `<div class="cs-box"><h4>名聲</h4><div class="cs-kv"><span>放過求饒的怪物</span><b>${S.rep.mercy || 0} 次</b><span>打倒求饒的怪物</span><b>${S.rep.ruthless || 0} 次</b></div></div>` : '';
+      return `<div class="cs">
+        <div class="cs-id">
+          <canvas class="cs-face" width="128" height="128"></canvas>
+          <b class="cs-name">${d.name}</b>
+          <span class="cs-sub">${d.race || ''}<br>${d.job}</span>
+          <span class="cs-lv">Lv ${m.lv}</span>
+          <span class="cs-exp">${bar(m.exp, expToNext(m.lv), 'exp')}<small>經驗 ${m.exp} / ${expToNext(m.lv)}</small></span>
+        </div>
+        <div class="cs-mid">
+          <div class="cs-box"><div class="cs-hp"><span>HP</span>${bar(m.hp, st.hp, 'hp')}<b>${m.hp} / ${st.hp}</b></div><div class="cs-hp"><span>MP</span>${bar(m.mp, st.mp, 'mp')}<b>${m.mp} / ${st.mp}</b></div>
+            <div class="cs-tags">${tags.join('')}<span class="cs-scarl">傷痕</span>${scars}</div></div>
+          <div class="cs-box"><h4>能力</h4>${stats.map(([n, v, k]) => `<div class="cs-st"><span>${n}</span>${bar(v, scale, 'st ' + k)}<b>${v}</b></div>`).join('')}
+            <div class="cs-st"><span>爆擊率</span>${bar(st.crit, 0.4, 'st crit')}<b>${Math.round(st.crit * 100)}%</b></div>
+            <div class="cs-st"><span>魔法親和</span>${bar(st.aff, 100, 'st aff')}<b>${affName(st.aff)}</b></div><small class="cs-note">魔法威力 ×${st.affMul.toFixed(2)}</small></div>
+        </div>
+        <div class="cs-right">
+          <div class="cs-box"><h4>裝備</h4><div class="cs-eq">${eq}</div></div>
+          <div class="cs-box"><h4>技能</h4>${sk || '<small class="cs-note">還沒有技能</small>'}</div>
+          ${rep}
+        </div>
+      </div>`;
+    },
+    // 頭像：之後換成 GPT 畫的半身像；現在先用戰鬥圖的待機姿勢
+    after: c => {
+      const m = S.party[c] || S.party[0], cv = $('pw-sheet').querySelector('.cs-face'); if (!cv) return;
+      const g = cv.getContext('2d'), img = IMG[HEROES[m.id].sheet]; g.imageSmoothingEnabled = false; g.clearRect(0, 0, 128, 128);
+      if (img) { g.save(); g.translate(128, 0); g.scale(-1, 1); g.drawImage(img, 0, 0, 64, 64, 0, 4, 128, 128); g.restore(); }
     },
   };
 }
