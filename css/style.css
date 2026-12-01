@@ -344,6 +344,10 @@ html, body {
 #pw[data-accent="dungeon"] .pw-paper::before { background:
   radial-gradient(ellipse 20% 16% at 20% 80%, rgba(60,70,60,.28), transparent 70%), radial-gradient(ellipse 14% 20% at 85% 25%, rgba(60,70,60,.22), transparent 70%),
   radial-gradient(ellipse 60% 55% at 50% 45%, #ddc99c 0%, #cdb27e 60%, #a88a56 92%, #806640 100%); }
+#pw[data-accent="storage"] .pw-paper::before { background:
+  repeating-linear-gradient(90deg, transparent 0 46px, rgba(90,60,30,.06) 46px 48px),
+  radial-gradient(ellipse 12% 9% at 86% 82%, rgba(110,80,40,.22), transparent 70%),
+  radial-gradient(ellipse 60% 55% at 50% 45%, #ecdcb2 0%, #dfc796 60%, #c3a36a 92%, #a2804c 100%); }
 #pw .pw-head { padding-left: 34px; }
 #pw-foot:empty { display: none; }
 @media (max-height: 460px) { #pw .pw-head { padding-left: 28px; } }

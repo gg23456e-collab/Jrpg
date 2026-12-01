@@ -366,26 +366,6 @@ function marcoSchedule() {
   return marcoHere() ? { here: true, days: MARCO_STAY - d } : { here: false, days: MARCO_CYCLE - d };
 }
 
-// ---------- 倉庫（村長家的儲藏室）----------
-async function storageMenu() {
-  S.storage = S.storage || [];
-  const state = { tab: 0, sel: 0 };
-  while (true) {
-    const r = await listMenu({
-      title: '倉庫（村長家的儲藏室）', info: () => `背包 ${usedSlots()}/${bagCap()}　倉庫 ${usedSlots(S.storage)} 格`, tabs: ['存進倉庫', '從倉庫拿出'], tab: state.tab, sel: state.sel,
-      items: t => sortBag((t === 0 ? S.bag : S.storage).filter(s => typeOf(s) !== 'key')).map(s => ({ label: itemLabel(s), right: '×' + s.n, desc: itemDesc(s), s })),
-    });
-    if (!r) return;
-    state.tab = r.tab; state.sel = r.i;
-    const s = r.item.s, from = r.tab === 0 ? S.bag : S.storage, to = r.tab === 0 ? S.storage : S.bag, cap = r.tab === 0 ? 300 : bagCap();
-    const room = roomFor(s, to, cap);
-    if (!room) { await say(null, [r.tab === 0 ? '倉庫滿了。' : typeOf(s) === 'scroll' ? '卷軸最多只能帶 5 張。' : '背包滿了。']); continue; }
-    const q = await chooseQty(`要${r.tab === 0 ? '存' : '拿'}幾個${itemName(s)}？`, Math.min(s.n, room));
-    if (!q) continue;
-    addItem({ ...s, n: q }, to, cap); removeFrom(s, q, from); sfx('ok');
-  }
-}
-
 // ---------- 戰鬥後：背包滿了 ----------
 async function handleOverflow() {
   const list = S.overflow || []; S.overflow = null;

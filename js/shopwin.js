@@ -9,7 +9,7 @@ const pwLabel = s => itemLabel(s).replace(/color:(#[0-9a-f]{6})/gi, (m, c) => 'c
 const pwEsc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 
 // 分頁圖示（assets/ui/tabs.png 的第幾格）
-const TAB_ICON = { 買: 0, 賣: 1, 買回: 2, 修理: 3, 分解: 4, 背包: 5, 裝備: 6, 隊伍: 7, 筆記: 8, 技能: 9, 地圖: 10, 存檔: 11, 治療: 12, 休息: 13, 以物易物: 14, 情報: 10, 清除傷痕: 9, 系統: 15 };
+const TAB_ICON = { 買: 0, 賣: 1, 買回: 2, 修理: 3, 分解: 4, 背包: 5, 裝備: 6, 隊伍: 7, 筆記: 8, 技能: 9, 地圖: 10, 存檔: 11, 治療: 12, 休息: 13, 以物易物: 14, 情報: 10, 清除傷痕: 9, 系統: 15, 存進: 5, 拿出: 2 };
 
 // 按住會一直重複，越按越快
 function pwHold(btn, fn) {
@@ -398,4 +398,38 @@ async function churchMenu(obj) {
     },
   });
   await npcWindow({ title: '教會', npc: elvin, accent: 'church', money: () => `你的錢 <b>${S.gold}</b> G`, tabs: tabs.map(t => wrapTab(t, holder)) });
+}
+
+// ---------- 倉庫（村長家的儲藏室）----------
+const STORE_CAP = 300, STORE_CHIPS = ['全部', '道具', '素材', '裝備'];
+const storeOf = c => s => typeOf(s) !== 'key' && (c === 0 || bagTabOf(s) === c - 1);
+function tabStore(put) {
+  const from = () => put ? S.bag : S.storage, to = () => put ? S.storage : S.bag, cap = () => put ? STORE_CAP : bagCap();
+  return {
+    name: put ? '存進' : '拿出', sub: put ? '背包 → 倉庫' : '倉庫 → 背包',
+    line: put ? '「東西放這裡就好，我幫你看著。」' : '「要拿什麼？自己找找看。」',
+    chips: STORE_CHIPS,
+    extra: () => put && S.bag.some(s => typeOf(s) === 'mat' && !s.lock) ? { label: '素材全部存進去', confirm: '再按一次：存進所有沒上鎖的素材', run: W => {
+      let n = 0; for (const s of [...S.bag]) if (typeOf(s) === 'mat' && !s.lock) { const q = Math.min(s.n, roomFor(s, S.storage, STORE_CAP)); if (q > 0) { addItem({ ...s, n: q }, S.storage, STORE_CAP); removeFrom(s, q, S.bag); n += q; } }
+      sfx('ok'); W && W.say && W.say(n ? `存進了 ${n} 個素材。` : '倉庫放不下了。');
+    } } : null,
+    items: c => sortBag(from().filter(storeOf(c))).map(s => ({ label: pwLabel(s), right: '×' + s.n + (put && s.lock ? '　上鎖' : ''), s })),
+    empty: put ? '背包裡沒有可以存的東西。' : '倉庫裡沒有這一類的東西。',
+    detail: it => pwDetail(it.s, `<span class="pw-d">背包有 ${countItem(it.s.id, S.bag)}　倉庫有 ${countItem(it.s.id, S.storage)}</span>`),
+    action: (it, W) => {
+      const s = it.s, room = roomFor(s, to(), cap());
+      const why = !room ? (put ? '倉庫滿了' : typeOf(s) === 'scroll' ? '卷軸最多只能帶 5 張' : '背包滿了') : null;
+      return { label: put ? '存進去' : '拿出來', qty: why ? 0 : Math.min(s.n, room), total: () => '', why, run: async q => {
+        addItem({ ...s, n: q }, to(), cap()); removeFrom(s, q, from()); sfx('ok');
+        W.say(`${put ? '存進' : '拿出'}了 ${itemName(s)} ×${q}。`);
+      } };
+    },
+  };
+}
+async function storageMenu() {
+  S.storage = S.storage || [];
+  const chief = S.npcs.find(n => n.id === 'chief') || null;
+  await npcWindow({ title: '倉庫・村長家的儲藏室', npc: chief, accent: 'storage',
+    money: () => `背包 <b>${usedSlots()}</b>/${bagCap()}<br><small>倉庫 ${usedSlots(S.storage)}/${STORE_CAP}</small>`,
+    tabs: [tabStore(true), tabStore(false)] });
 }
