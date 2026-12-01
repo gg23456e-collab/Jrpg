@@ -391,3 +391,45 @@ html, body {
   #pw .cs-box { padding: 5px 8px; margin-bottom: 6px; } #pw .cs-hp, #pw .cs-st { font-size: 12px; gap: 6px; }
 }
 @media (max-width: 700px) { #pw .cs { grid-template-columns: 1fr; } }
+
+/* ---------- 羊皮紙：對話框、HUD、選項、提示（戰鬥介面之後再改）---------- */
+#dialog, .hud, #choice, #toast, #codebox, #lm {
+  --ink: #3a2614; --ink2: #7a5c3a; --red: #8b2e16;
+  color: var(--ink); font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+  background:
+    radial-gradient(ellipse 70% 80% at 50% 45%, #f0e0b8 0%, #e4cd9c 65%, #cfb07a 100%);
+  border: 0; border-radius: 3px;
+  box-shadow: 0 4px 12px rgba(0,0,0,.45), inset 0 0 18px 3px rgba(110,65,20,.45), inset 0 0 0 1px rgba(90,55,20,.55);
+}
+#dialog::before, .hud::before, #choice::before, #codebox::before, #lm::before { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; mix-blend-mode: multiply; opacity: .45;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35 0 0 0 0 .22 0 0 0 0 .08 0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+.hud { position: fixed; }
+#dialog, #choice, #codebox, #lm { position: fixed; }
+.hud .dim, #dialog .dim { color: var(--ink2); }
+#time { color: var(--red); font-weight: 700; }
+#wanted { color: #b9a37a; }
+#hud-hp .low { color: #b3261e; font-weight: 700; }
+#hud-hp .scar { color: #a3261b; border-color: #a3261b; }
+#hud-hp .psn { color: #6b3fa0; border-color: #6b3fa0; }
+#loc { font-weight: 900; }
+/* 對話框：大頭像＋名牌 */
+#dialog { padding: 14px 18px; gap: 14px; min-height: 108px; }
+#portrait { width: 84px; height: 84px; background: radial-gradient(circle, rgba(255,248,225,.8), rgba(201,168,110,.5) 75%); border: 2px solid #5a3a1c; border-radius: 4px; box-shadow: 0 0 0 3px rgba(122,74,42,.2); }
+#dlg-name { display: inline-block; color: #f6e7c4; background: var(--red); font-weight: 700; font-size: 14px; padding: 1px 12px; border-radius: 2px; margin-bottom: 6px; letter-spacing: .05em; }
+#dlg-text { font-size: 17px; }
+#dlg-next { color: var(--red); }
+/* 選項 */
+#choice-title { color: var(--red); font-weight: 900; border-bottom: 1px dashed rgba(92,60,28,.45); margin-bottom: 4px; }
+#choice .b-item, #codebox .b-item, #lm .b-item { color: var(--ink); }
+#choice .b-item small, #codebox .b-item small, #lm .b-item small, #lm .dim { color: var(--ink2); }
+#choice .b-item.sel, #codebox .b-item.sel, #lm .b-item.sel { background: rgba(139,46,22,.13); box-shadow: inset 3px 0 0 var(--red); }
+#choice .b-item:disabled, #lm .b-item:disabled { color: #b9a37a; }
+#lm-title { color: var(--red); font-weight: 900; }
+#lm-desc { color: var(--ink2); border-top-color: rgba(92,60,28,.45); }
+#lm .lm-tab { background: rgba(255,248,225,.35); color: var(--ink2); border-color: rgba(92,60,28,.45); }
+#lm .lm-tab.sel { background: var(--red); color: #f6e7c4; }
+#toast { color: var(--ink); font-weight: 700; z-index: 30; }
+/* 圓按鈕 */
+.round-btn { background: radial-gradient(circle at 40% 35%, #f0e0b8, #cfb07a); color: #3a2614; border: 2px solid #5a3a1c; box-shadow: 0 2px 6px rgba(0,0,0,.45); font-family: "Noto Serif TC", serif; font-weight: 700; }
+#btn-sound.off { color: #9a8560; }
+#btn-a.near { border-color: #8b2e16; color: #8b2e16; box-shadow: 0 0 0 3px rgba(139,46,22,.35), 0 2px 6px rgba(0,0,0,.45); }

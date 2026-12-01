@@ -23,7 +23,7 @@ const FILES = {
 for (const m of ['slime', 'goblin', 'hornwolf', 'skeleton', 'bat', 'gargoyle', 'ghost', 'guardian', 'crystal']) FILES['mon_' + m] = `assets/monsters/${m}.png`;
 FILES.ruinTiles = 'assets/tiles/ruin.png';
 // 半身頭像（GPT 第六批）：角色卡、對話框、店家視窗
-const PORTRAITS = ['allen', 'lia', 'bro', 'fei', 'guard', 'smith'];
+const PORTRAITS = ['allen', 'lia', 'bro', 'fei', 'guard', 'smith', 'elvin', 'marco', 'rosa', 'martha', 'chief', 'aoi'];
 for (const n of PORTRAITS) FILES['por_' + n] = `assets/portraits/${n}.png`;
 for (const o of ['chest', 'chest-open', 'pillar', 'pillar-broken', 'stairs-down', 'stairs-up', 'rubble', 'skeleton-sit', 'pot', 'pots', 'spikes-off', 'spikes-on', 'brazier', 'big-door', 'altar', 'knight-statue']) FILES[o] = `assets/objects/${o}.png`;
 FILES.status = 'assets/icons/status.png';
@@ -243,7 +243,7 @@ function openDialog(name, pages, npc) {
   $('dlg-name').textContent = name || '';
   $('dlg-name').style.display = name ? '' : 'none';
   const pc = $('portrait'); pc.style.display = npc ? '' : 'none';
-  if (npc) { const g = pc.getContext('2d'); g.clearRect(0, 0, 48, 48); g.fillStyle = '#3a4270'; g.fillRect(0, 0, 48, 48); drawFace(g, npc, 48); }
+  if (npc) { const g = pc.getContext('2d'); g.clearRect(0, 0, 48, 48); drawFace(g, npc, 48); }
   $('dlg-text').textContent = S.dialog.pages[0];
 }
 function advanceDialog() {
