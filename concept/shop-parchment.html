@@ -1,0 +1,200 @@
+<title>破舊羊皮紙試做</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&display=swap">
+<style>
+/* 版面：說明 → 一個 16:9 的遊戲畫面，裡面是放大的商店視窗（分頁＋清單＋說明），→ 改了什麼 */
+:root{--bg:#e9ece9;--fg:#1f2624;--muted:#5b6662;--line:#c6cdca;--card:#fff;
+  --sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;--serif:"Noto Serif TC","Songti TC",serif;
+  /* 遊戲內視窗（風格還沒定，先用現在的深藍）*/
+  --g-bg:#e6d3a8;--g-panel:rgba(120,80,35,.10);--g-line:rgba(92,60,28,.45);--g-fg:#3a2614;--g-dim:#7a5c3a;--g-acc:#8b2e16;--g-sel:rgba(139,46,22,.13);--g-up:#2f6b23;--g-down:#a3261b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121615;--fg:#e1e8e5;--muted:#95a39e;--line:#2f3a37;--card:#1b2220;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121615;--fg:#e1e8e5;--muted:#95a39e;--line:#2f3a37;--card:#1b2220;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);line-height:1.55}
+.wrap{max-width:1100px;margin:0 auto;padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:20px}
+h1{font-family:var(--serif);font-weight:900;font-size:clamp(26px,4.5vw,40px);margin:0}
+.sub{color:var(--muted);margin:4px 0 0;max-width:70ch}
+.notes{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 18px;font-size:14px}
+.notes h2{font-size:16px;margin:0 0 6px;font-family:var(--serif)}
+.notes ul{margin:0;padding-left:20px}
+
+/* ---------- 遊戲畫面 ---------- */
+.screen{position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:linear-gradient(180deg,#5d8a4a,#83a85a 55%,#b7955c);font-size:clamp(11px,1.45vw,15px)}
+.screen::before{content:"";position:absolute;inset:0;background:rgba(8,10,25,.45)}
+.win{position:absolute;inset:3.5% 3%;color:var(--g-fg);display:grid;grid-template-rows:auto auto 1fr;font-family:var(--serif);isolation:isolate}
+.paper{position:absolute;inset:0;z-index:-1;filter:url(#rough) drop-shadow(0 6px 14px rgba(0,0,0,.55));}
+.paper::before{content:"";position:absolute;inset:0;background:
+  radial-gradient(ellipse 18% 22% at 82% 18%,rgba(120,70,20,.22),transparent 70%),
+  radial-gradient(ellipse 10% 14% at 12% 78%,rgba(110,60,20,.20),transparent 70%),
+  radial-gradient(circle at 70% 85%,transparent 3.2%,rgba(110,60,20,.18) 3.6%,transparent 4.4%),
+  radial-gradient(ellipse 60% 55% at 50% 45%,#f0e0b8 0%,#e4cd9c 60%,#c9a86e 92%,#a98450 100%);}
+.paper::after{content:"";position:absolute;inset:0;background:
+  linear-gradient(90deg,transparent 49.6%,rgba(90,55,20,.16) 50%,rgba(255,250,230,.25) 50.4%,transparent 51%),
+  linear-gradient(180deg,transparent 33%,rgba(90,55,20,.10) 33.3%,transparent 33.9%),
+  url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35 0 0 0 0 .22 0 0 0 0 .08 0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  mix-blend-mode:multiply;opacity:.55}
+.burn{position:absolute;inset:0;z-index:-1;pointer-events:none;box-shadow:inset 0 0 40px 6px rgba(90,50,15,.55),inset 0 0 6px 2px rgba(60,30,10,.6);filter:url(#rough)}
+.head{display:flex;align-items:center;gap:.8em;padding:.8em 1.2em .5em;border-bottom:1px dashed var(--g-line)}
+.face{width:2.6em;height:2.6em;border-radius:50%;background:#7a4a2a;border:2px solid #5a3a1c;box-shadow:0 0 0 3px rgba(122,74,42,.25);display:grid;place-items:center;font-weight:700;color:#ffd7a8;flex:none}
+.who{min-width:0;flex:1}
+.who b{font-size:1.1em}
+.who span{display:block;color:var(--g-dim);font-size:.9em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.money{text-align:right;font-variant-numeric:tabular-nums;font-size:.92em;flex:none}
+.money b{color:var(--g-acc)}.x{border-radius:3px!important}
+.x{flex:none;font:inherit;background:transparent;color:var(--g-fg);border:1px solid var(--g-line);border-radius:6px;padding:.25em .7em;cursor:pointer}
+.tabs{display:flex;border-bottom:2px solid var(--g-line);padding:0 1em}
+.tab{flex:1;font:inherit;font-weight:700;padding:.55em 0;background:transparent;color:var(--g-dim);border:0;border-bottom:3px solid transparent;cursor:pointer}
+.tab{font-family:var(--serif)}.tab.on{color:var(--g-acc);border-bottom-color:var(--g-acc);background:rgba(255,248,225,.35)}
+.tab small{display:block;font-weight:400;font-size:.72em;opacity:.8}
+.main{display:grid;grid-template-columns:1.15fr 1fr;min-height:0}
+.left{display:grid;grid-template-rows:auto 1fr;min-height:0;border-right:1px dashed var(--g-line);padding-left:.6em;padding-bottom:.6em}
+.chips{display:flex;gap:.35em;padding:.5em .6em;flex-wrap:wrap}
+.chip{font:inherit;font-size:.85em;padding:.1em .7em;border-radius:99px;border:1px solid var(--g-line);background:transparent;color:var(--g-dim);cursor:pointer}
+.chip.on{background:var(--g-acc);color:#f6e7c4;border-color:var(--g-acc)}
+.listwrap{display:grid;grid-template-columns:1fr auto;min-height:0}
+.list{overflow:auto;padding:0 .4em .4em .6em;display:flex;flex-direction:column;gap:2px;min-height:0;scrollbar-width:thin}
+.row{display:grid;grid-template-columns:1fr auto;gap:.6em;align-items:center;padding:.35em .6em;border-radius:4px;border:1px solid transparent;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.row.on{background:var(--g-sel);border-color:transparent;border-left:3px solid var(--g-acc);border-radius:0}
+.row.off{opacity:.42}
+.row .r{color:var(--g-dim);font-variant-numeric:tabular-nums;font-size:.92em}
+.row .own{font-size:.78em;color:var(--g-dim)}
+.arrows{display:flex;flex-direction:column;gap:4px;padding:.4em .4em .4em 0}
+.ar{flex:1;width:2.4em;font:inherit;font-size:1.1em;background:rgba(120,80,35,.12);color:var(--g-fg);border:1px solid var(--g-line);border-radius:6px;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none}
+.ar:active,.ar.held{background:var(--g-sel);border-color:var(--g-acc)}
+.right{display:grid;grid-template-rows:1fr auto;min-height:0}
+.det{padding:.6em .9em;overflow:auto;display:flex;flex-direction:column;gap:.35em;min-height:0}
+.det b.n{font-size:1.15em}
+.det .q{font-size:.85em}
+.det .d{color:var(--g-dim);font-size:.92em}
+.cmp{display:grid;grid-template-columns:auto 1fr;gap:.1em .8em;font-size:.9em;margin-top:.2em}
+.cmp .up{color:var(--g-up)} .cmp .down{color:var(--g-down)} .cmp .eq{color:var(--g-dim)}
+.foot{border-top:1px dashed var(--g-line);padding:.55em 1.2em .8em .8em;display:flex;align-items:center;gap:.6em;flex-wrap:wrap}
+.step{display:flex;align-items:center;gap:.3em}
+.step button{width:2.1em;height:2.1em;font:inherit;font-weight:700;background:rgba(255,248,225,.4);color:var(--g-fg);border:1px solid var(--g-line);border-radius:6px;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none}
+.step button.held{border-color:var(--g-acc);background:var(--g-sel)}
+.step span{min-width:2.2em;text-align:center;font-variant-numeric:tabular-nums;font-weight:700}
+.total{flex:1;text-align:right;font-variant-numeric:tabular-nums}
+.total b{color:var(--g-acc)}
+.go{font:inherit;font-weight:900;padding:.4em 1.4em;background:#8b2e16;color:#f6e7c4;border:0;border-radius:3px;cursor:pointer;box-shadow:inset 0 0 0 2px rgba(0,0,0,.18),0 2px 0 #5a1c0c;letter-spacing:.2em}
+.go:disabled{opacity:.4;cursor:default}
+.toast{position:absolute;left:50%;bottom:6%;transform:translateX(-50%);background:#000c;color:#fff;padding:.3em 1em;border-radius:99px;font-size:.9em;pointer-events:none;opacity:0;transition:opacity .2s}
+.toast.show{opacity:1}
+.win button:focus-visible{outline:2px solid var(--g-acc);outline-offset:1px}
+@media (max-width:640px){.screen{aspect-ratio:auto;height:560px;font-size:13px}.main{grid-template-columns:1fr;grid-template-rows:1fr auto}.left{border-right:0;border-bottom:1px solid var(--g-line)}.det{max-height:150px}}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>破舊羊皮紙試做</h1>
+    <p class="sub">葛倫的鐵匠鋪。點「交易」之後直接打開這個大視窗，所有功能都是上面的分頁，點一下就切換，不用一層一層退出。這版換成稍微破舊的羊皮紙：泛黃、有污漬和摺痕、邊緣不平整，字像墨水寫的。紙質全部是程式畫的，沒有用圖片。</p>
+  </header>
+
+  <div class="screen">
+    <svg width="0" height="0" style="position:absolute"><filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="9"/></filter></svg>
+    <div class="win" id="win"><div class="paper"></div><div class="burn"></div>
+      <div class="head">
+        <div class="face" aria-hidden="true">葛</div>
+        <div class="who"><b>葛倫的鐵匠鋪</b><span id="line">「要什麼自己看。別亂摸，燙。」</span></div>
+        <div class="money">你的錢 <b id="gold">520</b> G<br><small>店裡的收購金 380 G</small></div>
+        <button class="x" id="close">離開 ✕</button>
+      </div>
+      <div class="tabs" id="tabs"></div>
+      <div class="main">
+        <div class="left">
+          <div class="chips" id="chips"></div>
+          <div class="listwrap">
+            <div class="list" id="list"></div>
+            <div class="arrows">
+              <button class="ar" id="up" aria-label="往上">▲</button>
+              <button class="ar" id="down" aria-label="往下">▼</button>
+            </div>
+          </div>
+        </div>
+        <div class="right">
+          <div class="det" id="det"></div>
+          <div class="foot" id="foot"></div>
+        </div>
+      </div>
+    </div>
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <div class="notes">
+    <h2>試試看</h2>
+    <ul>
+      <li><b>按住 ▲ ▼</b>：一開始一格一格動，按久了會越來越快。電腦上按住方向鍵也一樣</li>
+      <li><b>按住數量的 − ＋</b>：一次要買或賣很多個的時候，按住就會一直加</li>
+      <li>「賣」的分頁故意放了很多東西，可以試按住往下</li>
+      <li>買裝備時，下面會直接比較<b>每個隊友</b>換上去之後的數值變化（綠色變強、紅色變弱）</li>
+      <li>「賣」的分頁裡，這家店不收的東西會變暗，不用賣了才被拒絕</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const PARTY=[['艾倫',{weapon:['鐵劍',{atk:9}],body:['皮甲',{def:5}],offhand:['小圓盾',{def:3}]}],['洛克',{weapon:['短劍',{atk:5}],body:['鎖子甲',{def:9,spd:-1}]}],['莉雅',{weapon:['木杖',{atk:1,matk:5}],body:['布袍',{def:1,mdef:4}]}]];
+const SN={atk:'物攻',matk:'魔攻',def:'防禦',mdef:'魔防',spd:'速度'};
+const GOODS=[['木棍','武器','weapon',30,{atk:3}],['短劍','武器','weapon',60,{atk:5}],['鐵劍','武器','weapon',150,{atk:9}],['匕首','武器','weapon',90,{atk:5,spd:2}],['木杖','武器','weapon',80,{atk:1,matk:5}],['小圓盾','副手','offhand',50,{def:3}],['鐵盾','副手','offhand',140,{def:6}],['皮帽','頭','head',35,{def:2}],['法師帽','頭','head',75,{matk:2,mdef:2}],['皮甲','身體','body',90,{def:5}],['鎖子甲','身體','body',240,{def:9,spd:-1}],['布袍','身體','body',70,{def:1,mdef:4}],['皮靴','腳','feet',45,{def:1,spd:1}]];
+const SELL=[['碎礦石',7,3,1],['粗糙鐵片',4,8,1],['銀礦',1,25,1],['狼牙',5,7,1],['狼爪',3,6,1],['獸骨',9,4,1],['史萊姆凝膠',12,0,0],['清澈的水滴',6,0,0],['狼皮',4,0,0],['破布',8,0,0],['木棍（破損）',1,5,1],['短劍',1,30,1],['皮帽',2,17,1],['石像碎片',3,9,1],['生鏽的硬幣',2,0,0],['玻璃珠',1,0,0],['藥草',6,0,0],['解毒藥',3,0,0],['褪色的徽章',1,0,0],['骷髏的指骨',6,5,1],['蝙蝠翅膀',4,0,0],['守衛之心',1,0,0]];
+const BACK=[['皮帽',17],['狼牙',7],['狼牙',7]];
+const REPAIR=[['木棍（破損）',12,'物攻 3 → 修好後恢復原本數值'],['短劍（破損）',24,'修好後物攻恢復成 5']];
+const SALV=[['木棍',[['獸骨',1]]],['短劍',[['粗糙鐵片',1]]],['皮帽',[['破布',1]]]];
+const TABS=[['買','buy','裝備'],['賣','sell','收購'],['買回','back','剛賣的'],['修理','repair','破損裝備'],['分解','salv','變回素材']];
+const LINES={buy:'「要什麼自己看。別亂摸，燙。」',sell:'「金屬、骨頭、裝備，我都收。別的拿去給別人。」',back:'「後悔了？原價拿回去。」',repair:'「壞了就拿來，能修的我都修。」',salv:'「拆了能拿回一點材料，裝備就沒了喔。」'};
+let tab='buy',sel=0,qty=1,chip='全部',gold=520;
+const $=id=>document.getElementById(id);
+function items(){
+  if(tab==='buy')return GOODS.filter(g=>chip==='全部'||g[1]===chip).map(g=>({label:g[0],right:g[3]+' G',d:g}));
+  if(tab==='sell')return SELL.map(s=>({label:s[0],right:s[3]?s[2]+' G':'不收',own:'×'+s[1],off:!s[3],d:s}));
+  if(tab==='back')return BACK.map(b=>({label:b[0],right:b[1]+' G',d:b}));
+  if(tab==='repair')return REPAIR.map(r=>({label:r[0],right:r[1]+' G',d:r}));
+  return SALV.map(s=>({label:s[0],right:'分解',d:s}));
+}
+function cmpRows(g){
+  return PARTY.map(([n,eq])=>{const cur=eq[g[2]];const keys=new Set([...Object.keys(g[4]),...Object.keys(cur?cur[1]:{})]);
+    const parts=[...keys].map(k=>{const dv=(g[4][k]||0)-((cur&&cur[1][k])||0);return dv?`<span class="${dv>0?'up':'down'}">${SN[k]} ${dv>0?'+':''}${dv}</span>`:''}).filter(Boolean);
+    return `<span>${n}</span><span>${parts.length?parts.join('　'):'<span class="eq">一樣</span>'}${cur?` <span class="eq">（現在：${cur[0]}）</span>`:''}</span>`}).join('');
+}
+function draw(){
+  $('tabs').innerHTML=TABS.map(([t,k,s])=>`<button class="tab ${k===tab?'on':''}" data-k="${k}">${t}<small>${s}</small></button>`).join('');
+  $('line').textContent=LINES[tab];$('gold').textContent=gold;
+  $('chips').innerHTML=tab==='buy'?['全部','武器','副手','頭','身體','腳'].map(c=>`<button class="chip ${c===chip?'on':''}">${c}</button>`).join(''):`<span style="font-size:.85em;color:var(--g-dim)">${tab==='sell'?'今天收購：金屬、骨牙、裝備　高價：狼牙':tab==='back'?'離開商店之前都可以買回':tab==='repair'?'只顯示破損的裝備':'分解後拿回部分素材'}</span>`;
+  const L=items();sel=Math.max(0,Math.min(sel,L.length-1));
+  $('list').innerHTML=L.map((x,i)=>`<button class="row ${i===sel?'on':''} ${x.off?'off':''}" data-i="${i}"><span>${x.label}${x.own?` <span class="own">${x.own}</span>`:''}</span><span class="r">${x.right}</span></button>`).join('');
+  const it=L[sel];let det='',foot='';
+  if(!it){$('det').innerHTML='<span class="d">這裡沒有東西。</span>';$('foot').innerHTML='';return}
+  if(tab==='buy'){const g=it.d;det=`<b class="n">${g[0]}</b><span class="q" style="color:#6b5a44">● 一般　${g[1]}</span><span class="d">${Object.entries(g[4]).map(([k,v])=>SN[k]+(v>0?' +':' ')+v).join('、')}</span><div class="cmp">${cmpRows(g)}</div>`;
+    foot=stepper(99)+`<span class="total">共 <b>${g[3]*qty}</b> G</span><button class="go" ${g[3]*qty>gold?'disabled':''} data-go>買</button>`}
+  else if(tab==='sell'){const s=it.d;det=`<b class="n">${s[0]}</b><span class="d">持有 ${s[1]}</span>${s[3]?`<span class="d">一個賣 ${s[2]} G</span>`:'<span class="d" style="color:var(--g-down)">葛倫不收這個。可以拿去別的店</span>'}`;
+    foot=s[3]?stepper(s[1])+`<span class="total">共 <b>${s[2]*qty}</b> G</span><button class="go" data-go>賣</button>`:'<span class="total" style="color:var(--g-dim)">這家店不收</span>'}
+  else if(tab==='back'){det=`<b class="n">${it.d[0]}</b><span class="d">剛剛賣掉的，原價買回</span>`;foot=`<span class="total"><b>${it.d[1]}</b> G</span><button class="go" data-go>買回</button>`}
+  else if(tab==='repair'){det=`<b class="n">${it.d[0]}</b><span class="d">${it.d[2]}</span>`;foot=`<span class="total">修理費 <b>${it.d[1]}</b> G</span><button class="go" data-go>修理</button>`}
+  else {det=`<b class="n">${it.d[0]}</b><span class="d">分解後得到：${it.d[1].map(m=>m[0]+' ×'+m[1]).join('、')}</span><span class="d" style="color:var(--g-down)">裝備會消失</span>`;foot=`<span class="total"></span><button class="go" data-go>分解</button>`}
+  $('det').innerHTML=det;$('foot').innerHTML=foot;
+  const on=$('list').querySelector('.row.on');if(on)on.scrollIntoView({block:'nearest'});
+}
+function stepper(max){qty=Math.max(1,Math.min(qty,max));return `<div class="step" data-max="${max}"><button data-d="-1" aria-label="減少">−</button><span>${qty}</span><button data-d="1" aria-label="增加">＋</button></div>`}
+// 按住會一直重複，越按越快
+function hold(btn,fn){let t,n=0;const stop=()=>{clearTimeout(t);btn.classList.remove('held')};
+  btn.addEventListener('pointerdown',e=>{e.preventDefault();n=0;btn.classList.add('held');fn();const tick=()=>{n++;fn();t=setTimeout(tick,Math.max(35,140-n*8))};t=setTimeout(tick,320)});
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>btn.addEventListener(ev,stop))}
+function move(d){const L=items();sel=Math.max(0,Math.min(L.length-1,sel+d));qty=1;draw()}
+hold($('up'),()=>move(-1));hold($('down'),()=>move(1));
+$('win').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.k){tab=b.dataset.k;sel=0;qty=1;chip='全部';draw()}
+  else if(b.classList.contains('chip')){chip=b.textContent;sel=0;draw()}
+  else if(b.dataset.i){sel=+b.dataset.i;qty=1;draw()}
+  else if('go' in b.dataset){toast('（試做畫面：'+b.textContent+'）')}
+  else if(b.id==='close')toast('（試做畫面：關閉商店）')});
+$('foot').addEventListener('pointerdown',e=>{const b=e.target.closest('button[data-d]');if(!b)return;e.preventDefault();
+  const max=+b.parentElement.dataset.max,d=+b.dataset.d;let t,n=0;
+  const f=()=>{qty=Math.max(1,Math.min(max,qty+d));const s=$('foot').querySelector('.step span');if(s)s.textContent=qty;const tot=$('foot').querySelector('.total b');const L=items()[sel];
+    if(tot&&L){const unit=tab==='buy'?L.d[3]:L.d[2];tot.textContent=unit*qty;const go=$('foot').querySelector('.go');if(go&&tab==='buy')go.disabled=unit*qty>gold}};
+  const btn=b;btn.classList.add('held');f();const tick=()=>{n++;f();t=setTimeout(tick,Math.max(30,140-n*8))};t=setTimeout(tick,320);
+  const stop=()=>{clearTimeout(t);btn.classList.remove('held');removeEventListener('pointerup',stop);removeEventListener('pointercancel',stop)};
+  addEventListener('pointerup',stop);addEventListener('pointercancel',stop)});
+addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();move(1)}else if(e.key==='ArrowUp'){e.preventDefault();move(-1)}
+  else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const i=TABS.findIndex(t=>t[1]===tab);tab=TABS[(i+(e.key==='ArrowRight'?1:TABS.length-1))%TABS.length][1];sel=0;qty=1;chip='全部';draw()}});
+let tt;function toast(s){const t=$('toast');t.textContent=s;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),1200)}
+draw();
+</script>
