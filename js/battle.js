@@ -24,6 +24,9 @@ function newHero(id, lv = 1) {
 
 // ---------- 開始戰鬥 ----------
 function startBattle(list, opt = {}) {
+  // 進戰鬥前：把地圖上的對話框、提示收掉
+  if (S.dialog) { S.dialog = null; $('dialog').classList.add('hidden'); }
+  S.toast = 0; $('toast').classList.add('hidden'); S.goto = null;
   const B_ = B;
   B_.boss = !!opt.boss; B_.forceLose = false; B_.order = null; B_.dim = 0; B_.banner = null; B_.skip = false; B_.canSkip = false;
   B_.on = true; B_.over = false; B_.turn = 0; B_.popups = []; B_.parts = []; B_.projs = []; B_.bolts = []; B_.flashScreen = 0; B_.slashes = []; B_.quake = 0; B_.freeze = 0; B_.hurtFlash = 0; B_.msgText = ''; B_.target = null;

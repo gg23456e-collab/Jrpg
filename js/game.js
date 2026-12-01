@@ -415,7 +415,7 @@ function showPage(d) {
 }
 function advanceDialog() {
   const d = S.dialog; d.i++;
-  if (d.i >= d.pages.length) { S.dialog = null; $('dialog').classList.add('hidden'); if (d.done) d.done(); return; }
+  if (d.i >= d.pages.length) { S.dialog = null; $('dialog').classList.add('hidden'); S.safeT = Math.max(S.safeT || 0, 1); if (d.done) d.done(); return; }   // 講完話給 1 秒緩衝
   showPage(d);
 }
 function toast(text) { const t = $('toast'); t.textContent = text; t.classList.remove('hidden'); S.toast = 2.2; }
@@ -509,7 +509,7 @@ function update(dt) {
   }
   updateFollowers(p.moving);
   for (const n of S.npcs) updateNPC(n, dt);   // 不在村子時作息照樣進行
-  updateMobs(dt); if (S.busy) return;
+  if (!S.dialog) { updateMobs(dt); if (S.busy) return; }   // 對話中：怪物停住，不會被襲擊
   poisonTick();
   if (dungeonStep()) return;
   // 換地圖
