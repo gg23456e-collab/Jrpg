@@ -10,11 +10,12 @@ const hpLine = m => { const st = heroStats(m); return `HP ${m.hp}/${st.hp}　MP 
 // 隊友的小按鈕（選誰用、選誰換裝）
 const pickParty = (W, f) => `<div class="pw-picks">${S.party.map((m, i) => `<button class="pw-chip${W.pick === i ? ' on' : ''}" data-pick="${i}">${heroName(m)}${f ? `　<small>${f(m)}</small>` : ''}</button>`).join('')}</div>`;
 
-async function fieldMenu() {
+async function fieldMenu(opt = {}) {
   if (S.choice || S.busy || S.dialog || B.on) return;
   sfx('ok');
-  const tabs = [jTabBag(), jTabEquip(), jTabParty(), ...(S.party.some(m => treeOf(m)) ? [jTabSkill()] : []), jTabBook(), jTabSystem()];
-  await npcWindow({ title: '冒險手記', npc: null, accent: S.map && S.map.dungeon ? 'dungeon' : 'journal', start: S.menuTab || 0, onTab: t => S.menuTab = t,
+  PUI.mode = opt.skill ? 'skill' : null; PUI.slot = null; PUI.hover = null;
+  const tabs = [jTabBag(), jTabParty(), jTabBook(), jTabSystem()];
+  await npcWindow({ title: '冒險手記', npc: null, accent: S.map && S.map.dungeon ? 'dungeon' : 'journal', start: opt.skill ? 1 : Math.min(S.menuTab || 0, tabs.length - 1), onTab: t => S.menuTab = t,
     money: () => `你的錢 <b>${S.gold}</b> G<br><small>背包 ${usedSlots()}/${bagCap()}</small>`, tabs });
 }
 
@@ -55,37 +56,45 @@ function jTabBag() {
   };
 }
 
-function jTabEquip() {
-  return {
-    name: '裝備', sub: '換裝', line: '左邊選位置，右邊點要換上的裝備。',
-    chips: S.party.map(heroName),
-    note: () => '',
-    items: c => { const m = S.party[c] || S.party[0]; m.eq = m.eq || {};
-      return EQ_SLOTS.map(k => ({ label: `<span class="pw-own">${SLOTS[k]}</span>　${m.eq[k] ? pwLabel(m.eq[k]) : `<span class="pw-own">${k === 'offhand' && twoHanded(m) ? '（拿著雙手武器）' : '（沒有）'}</span>`}`, k, m })); },
-    detail: (it, W) => {
-      const m = it.m, slot = it.k, want = kindOfSlot(slot), st = heroStats(m);
-      const cands = sortBag(S.bag.filter(s => typeOf(s) === 'equip' && ITEMS[s.id].slot === want));
-      let h = `<b class="pw-n">${heroName(m)}　<small class="pw-own">Lv${m.lv}　${HEROES[m.id].job}</small></b><span class="pw-d">物攻 ${st.atk}　魔攻 ${st.matk}　物防 ${st.def}　魔防 ${st.mdef}　速度 ${st.spd}</span>`;
-      h += `<span class="pw-d">${SLOTS[slot]}：${m.eq[slot] ? itemDesc(m.eq[slot]) : '沒有裝備'}</span>`;
-      h += cands.length ? `<span class="pw-d">背包裡可以換的：</span><div class="pw-cands">${cands.map((s, i) => `<button class="pw-cand${W.pick === i ? ' on' : ''}" data-pick="${i}"><span class="pw-l">${pwLabel(s)}</span><span class="pw-r">${equipCompareSlot(m, slot, s) || '<span class="eq">一樣</span>'}</span></button>`).join('')}</div>` : '<span class="pw-d">背包裡沒有這個位置的裝備。</span>';
-      return h;
-    },
-    action: (it, W) => {
-      const m = it.m, slot = it.k, want = kindOfSlot(slot);
-      const cands = sortBag(S.bag.filter(s => typeOf(s) === 'equip' && ITEMS[s.id].slot === want)), s = W.pick != null ? cands[W.pick] : null;
-      return { label: '換上', why: s ? null : cands.length ? '先在右邊選一件' : '沒有可以換的', total: () => '',
-        alt: m.eq[slot] ? [{ label: '卸下', run: () => { if (!equipTo(m, slot, null)) W.say('背包滿了，沒辦法卸下。'); else { sfx('equip'); W.say(`卸下了。`); } } }] : [],
-        run: async () => { const tw = (ITEMS[s.id].twoHand && m.eq.offhand) || (slot === 'offhand' && twoHanded(m)); if (!equipTo(m, slot, s)) return W.say('背包滿了，沒辦法換。'); sfx('equip'); W.pick = null; W.say(`${heroName(m)}換上了${itemName(s)}。${tw ? '（雙手武器和副手不能同時拿，換下來的放回背包了）' : ''}`); } };
-    },
-  };
+// 隊伍頁的狀態：mode＝null（角色卡）／'eq'（換裝）／'skill'（技能盤）
+const PUI = { mode: null, slot: null, hover: null };
+const PARTY_LINE = '點裝備格可以直接換裝；有技能盤的角色可以按「技能盤」。';
+const needDot = m => !!treeOf(m) && skillPoints(m) > 0;   // 還有技能點沒用：小紅點
+const eqCands = (m, slot) => sortBag(S.bag.filter(s => typeOf(s) === 'equip' && ITEMS[s.id].slot === kindOfSlot(slot)));
+// 換上之後會怎樣（不真的換）
+function previewEquip(m, slot, s) {
+  const eq = { ...m.eq, [slot]: s };
+  if (ITEMS[s.id].twoHand) eq.offhand = null;
+  if (slot === 'offhand' && twoHanded(m)) eq.weapon = null;
+  return { ...m, eq };
 }
-
+function eqPanel(m, slot, cands) {
+  const cur = m.eq[slot];
+  return `<div class="cs-box cs-eqp"><h4>換${SLOTS[slot]} <button class="cs-back" data-eqback="1">← 返回</button></h4>
+    <div class="cs-cur"><small>現在：</small>${cur ? pwLabel(cur) : `<span class="cs-note">${slot === 'offhand' && twoHanded(m) ? '拿著雙手武器' : '沒有裝備'}</span>`}${cur ? ' <button class="cs-un" data-unequip="1">卸下</button>' : ''}</div>
+    ${cands.length ? `<div class="cs-cands">${cands.map((s, i) => `<button class="cs-cand${PUI.hover === i ? ' on' : ''}" data-cand="${i}"><span class="pw-l">${pwLabel(s)}</span><span class="pw-r">${equipCompareSlot(m, slot, s) || '<span class="eq">一樣</span>'}</span></button>`).join('')}</div>`
+      : '<p class="cs-note">背包裡沒有這個位置的裝備。</p>'}</div>`;
+}
 function jTabParty() {
   return {
-    name: '隊伍', sub: '角色', line: '點裝備格可以直接去換裝。',
-    chips: S.party.map(heroName),
-    sheet: c => {
-      const m = S.party[c] || S.party[0], d = HEROES[m.id], st = heroStats(m); m.eq = m.eq || {};
+    name: '隊伍', sub: '角色', line: PARTY_LINE,
+    get chips() { return S.party.map(m => heroName(m) + (needDot(m) ? '<i class="pw-dot"></i>' : '')); },
+    dot: () => S.party.some(needDot),
+    leave: async W => PUI.mode === 'skill' ? skillLeave(W) : true,
+    // Esc：技能盤／換裝 → 回到角色卡
+    back: async W => {
+      if (!PUI.mode) return false;
+      if (PUI.mode === 'skill' && !(await skillLeave(W))) return true;
+      PUI.mode = null; PUI.hover = null; sfx('back'); W.say(PARTY_LINE); W.refresh(); return true;
+    },
+    sheet: (c, W) => {
+      const m = S.party[c] || S.party[0], d = HEROES[m.id]; m.eq = m.eq || {};
+      if (PUI.mode === 'skill' && treeOf(m)) return skillBoard.sheet(m, `<button class="cs-back" data-psback="1">← 回到${d.name}的角色卡</button>`);
+      const cands = PUI.mode === 'eq' ? eqCands(m, PUI.slot) : [];
+      const pv = PUI.mode === 'eq' && PUI.hover != null && cands[PUI.hover] ? previewEquip(m, PUI.slot, cands[PUI.hover]) : null;
+      const st0 = heroStats(m), st = pv ? heroStats(pv) : st0;
+      // 預覽：數值後面標 ↑↓
+      const dv = (k, f = v => v) => { if (!pv) return ''; const a = st0[k], b = st[k]; if (Math.abs(a - b) < 1e-9) return ''; return ` <i class="cs-dv ${b > a ? 'up' : 'down'}">${b > a ? '▲' : '▼'}${f(Math.abs(b - a))}</i>`; };
       const bar = (v, max, cls) => `<span class="cs-bar ${cls}"><i style="width:${Math.max(0, Math.min(100, v / max * 100))}%"></i></span>`;
       const scale = 10 + m.lv * 4;   // 數值條的滿格（看等級）
       const stats = [['物攻', st.atk, 'atk'], ['魔攻', st.matk, 'matk'], ['物防', st.def, 'def'], ['魔防', st.mdef, 'mdef'], ['速度', st.spd, 'spd']];
@@ -96,7 +105,7 @@ function jTabParty() {
       const scars = `<span class="cs-scars" title="傷痕">${[0, 1, 2].map(i => `<i class="${i < (m.scars || 0) ? 'on' : ''}"></i>`).join('')}</span>`;
       const eq = EQ_SLOTS.map((k, i) => { const e = m.eq[k];
         const nm = e ? pwLabel(e).replace(/<i class="ico[^>]*><\/i>/, '') : k === 'offhand' && twoHanded(m) ? '雙手武器' : '';
-        return `<button class="cs-slot${e ? '' : ' empty'}" data-jump="1,${c},${i}" title="${SLOTS[k]}${e ? '：' + itemName(e) : ''}"><small>${SLOTS[k]}</small>${e ? iconHtml(e) : `<i class="cs-ghost" style="--i:${SLOT_GHOST[k]}"></i>`}<span>${nm}</span></button>`; }).join('');
+        return `<button class="cs-slot${e ? '' : ' empty'}${PUI.mode === 'eq' && PUI.slot === k ? ' on' : ''}" data-eqslot="${k}" title="${SLOTS[k]}${e ? '：' + itemName(e) : ''}"><small>${SLOTS[k]}</small>${e ? iconHtml(e) : `<i class="cs-ghost" style="--i:${SLOT_GHOST[k]}"></i>`}<span>${nm}</span></button>`; }).join('');
       const sk = slotsOf(m).active.map(id => SKILLS[id]).filter(Boolean).map(k => `<div class="cs-skill"><b>${k.name}</b><small>MP ${k.mp}</small><span>${k.desc}</span></div>`).join('');
       const rep = m.id === 'allen' && S.rep && (S.rep.mercy || S.rep.ruthless) ? `<div class="cs-box"><h4>名聲</h4><div class="cs-kv"><span>放過求饒的怪物</span><b>${S.rep.mercy || 0} 次</b><span>打倒求饒的怪物</span><b>${S.rep.ruthless || 0} 次</b></div></div>` : '';
       return `<div class="cs">
@@ -105,26 +114,48 @@ function jTabParty() {
           <b class="cs-name">${d.name}</b>
           <span class="cs-sub">${d.race || ''}<br>${d.job}</span>
           <span class="cs-lv">Lv ${m.lv}</span>
+          ${treeOf(m) ? `<button class="cs-skbtn" data-skopen="1">技能盤${needDot(m) ? '<i class="pw-dot"></i>' : ''}</button>` : ''}
           <span class="cs-exp">${bar(m.exp, expToNext(m.lv), 'exp')}<small>經驗 ${m.exp} / ${expToNext(m.lv)}（還差 ${expToNext(m.lv) - m.exp} 升級）</small></span>
         </div>
         <div class="cs-mid">
-          <div class="cs-box"><div class="cs-hp"><span>HP</span>${bar(m.hp, st.hp, 'hp')}<b>${m.hp} / ${st.hp}</b></div><div class="cs-hp"><span>MP</span>${bar(m.mp, st.mp, 'mp')}<b>${m.mp} / ${st.mp}</b></div>
+          <div class="cs-box"><div class="cs-hp"><span>HP</span>${bar(m.hp, st.hp, 'hp')}<b>${m.hp} / ${st.hp}${dv('hp')}</b></div><div class="cs-hp"><span>MP</span>${bar(m.mp, st.mp, 'mp')}<b>${m.mp} / ${st.mp}${dv('mp')}</b></div>
             <div class="cs-tags">${tags.join('')}<span class="cs-scarl">傷痕</span>${scars}</div></div>
-          <div class="cs-box"><h4>能力</h4>${stats.map(([n, v, k]) => `<div class="cs-st"><span>${n}</span>${bar(v, scale, 'st ' + k)}<b>${v}</b></div>`).join('')}
-            <div class="cs-st"><span>爆擊率</span>${bar(st.crit, 0.4, 'st crit')}<b>${Math.round(st.crit * 100)}%</b></div>
-            <div class="cs-st"><span>爆擊傷害</span>${bar(st.critDmg - 1, 1.5, 'st crit')}<b>${Math.round(st.critDmg * 100)}%</b></div>
+          <div class="cs-box"><h4>能力</h4>${stats.map(([n, v, k]) => `<div class="cs-st"><span>${n}</span>${bar(v, scale, 'st ' + k)}<b>${v}${dv(k)}</b></div>`).join('')}
+            <div class="cs-st"><span>爆擊率</span>${bar(st.crit, 0.4, 'st crit')}<b>${Math.round(st.crit * 100)}%${dv('crit', v => Math.round(v * 100) + '%')}</b></div>
+            <div class="cs-st"><span>爆擊傷害</span>${bar(st.critDmg - 1, 1.5, 'st crit')}<b>${Math.round(st.critDmg * 100)}%${dv('critDmg', v => Math.round(v * 100) + '%')}</b></div>
             <div class="cs-st"><span>魔法親和</span>${bar(st.aff, 100, 'st aff')}<b>${affName(st.aff)}</b></div><small class="cs-note">魔法威力 ×${st.affMul.toFixed(2)}</small></div>
         </div>
-        <div class="cs-right">
-          <div class="cs-box"><h4>裝備</h4><div class="cs-eq">${eq}</div></div>
+        <div class="cs-right">${PUI.mode === 'eq' ? eqPanel(m, PUI.slot, cands) : `
+          <div class="cs-box"><h4>裝備 <small class="cs-note">點格子換裝</small></h4><div class="cs-eq">${eq}</div></div>
           <div class="cs-box"><h4>技能</h4>${sk || '<small class="cs-note">還沒有技能</small>'}</div>
-          ${rep}
+          ${rep}`}
         </div>
       </div>`;
     },
     // 頭像：之後換成 GPT 畫的半身像；現在先用戰鬥圖的待機姿勢
-    after: c => {
-      const m = S.party[c] || S.party[0], cv = $('pw-sheet').querySelector('.cs-face'); if (!cv) return;
+    after: (c, W) => {
+      const m = S.party[c] || S.party[0], box = $('pw-sheet');
+      const on = (sel, f) => box.querySelectorAll(sel).forEach(b => b.onclick = e => { e.stopPropagation(); f(b); });
+      if (PUI.mode === 'skill' && treeOf(m)) {
+        skillBoard.after(m, W);
+        on('[data-psback]', async () => { if (!(await skillLeave(W))) return; PUI.mode = null; sfx('back'); W.say(PARTY_LINE); W.refresh(); });
+        return;
+      }
+      on('[data-skopen]', () => { PUI.mode = 'skill'; sfx('ok'); W.say(SKILL_LINE); W.refresh(); });
+      on('[data-eqslot]', b => { PUI.mode = 'eq'; PUI.slot = b.dataset.eqslot; PUI.hover = null; sfx('cursor'); W.say(`選一件${SLOTS[PUI.slot]}換上，或按「卸下」。`); W.refresh(); });
+      on('[data-eqback]', () => { PUI.mode = null; PUI.hover = null; sfx('back'); W.say(PARTY_LINE); W.refresh(); });
+      on('[data-unequip]', () => { if (!equipTo(m, PUI.slot, null)) W.say('背包滿了，沒辦法卸下。'); else { sfx('equip'); W.say('卸下了。'); } PUI.hover = null; W.refresh(); });
+      const cands = PUI.mode === 'eq' ? eqCands(m, PUI.slot) : [];
+      on('[data-cand]', b => {
+        const s2 = cands[+b.dataset.cand]; if (!s2) return;
+        const tw = (ITEMS[s2.id].twoHand && m.eq.offhand) || (PUI.slot === 'offhand' && twoHanded(m));
+        if (!equipTo(m, PUI.slot, s2)) return W.say('背包滿了，沒辦法換。');
+        sfx('equip'); PUI.hover = null; W.say(`${heroName(m)}換上了${itemName(s2)}。${tw ? '（雙手武器和副手不能同時拿，換下來的放回背包了）' : ''}`); W.refresh();
+      });
+      // 滑鼠移到裝備上：左邊的數值先預覽
+      box.querySelectorAll('[data-cand]').forEach(b => { b.onmouseenter = () => { const i = +b.dataset.cand; if (PUI.hover !== i) { PUI.hover = i; W.refresh(); } }; });
+      const list = box.querySelector('.cs-cands'); if (list) list.onmouseleave = () => { if (PUI.hover != null) { PUI.hover = null; W.refresh(); } };
+      const cv = box.querySelector('.cs-face'); if (!cv) return;
       const g = cv.getContext('2d'), img = IMG[HEROES[m.id].sheet]; g.imageSmoothingEnabled = false; g.clearRect(0, 0, 128, 128);
       if (IMG['por_' + m.id]) g.drawImage(IMG['por_' + m.id], 0, 0, 64, 64, 0, 0, 128, 128);
       else if (img) { g.save(); g.translate(128, 0); g.scale(-1, 1); g.drawImage(img, 0, 0, 64, 64, 0, 4, 128, 128); g.restore(); }

@@ -691,7 +691,8 @@ function bubble(x, y) {
 function hud() {
   const hero = S.party[0];
   if (hero) $('hud-hp').innerHTML = S.party.map(m => { const st = heroStats(m);
-    return `<div>${HEROES[m.id].name} Lv${m.lv}　HP <span class="${m.hp < st.hp * 0.3 ? 'low' : ''}">${m.hp}/${st.hp}</span>${m.poison ? ' <span class="psn">毒</span>' : ''}${m.scars ? ` <span class="scar">傷${m.scars}</span>` : ''}</div>`; }).join('') + `<div>${S.gold} G</div>`;
+    return `<div>${HEROES[m.id].name} Lv${m.lv}${needDot(m) ? '<i class="pw-dot" title="有技能點還沒用"></i>' : ''}　HP <span class="${m.hp < st.hp * 0.3 ? 'low' : ''}">${m.hp}/${st.hp}</span>${m.poison ? ' <span class="psn">毒</span>' : ''}${m.scars ? ` <span class="scar">傷${m.scars}</span>` : ''}</div>`; }).join('') + `<div>${S.gold} G</div>`;
+  $('btn-menu').classList.toggle('has-dot', S.party.some(needDot));
   const m = Math.floor(S.minutes), hh = Math.floor(m / 60), mm = m % 60;
   const season = SEASONS[Math.floor(S.day / 30) % 4], d = S.day % 30 + 1;
   $('date').textContent = `${season} 第${d}日（${WEEKDAYS[S.day % 7]}曜）`;
@@ -878,6 +879,7 @@ addEventListener('keydown', e => {
     if (!e.repeat || holdKey(k)) (S.choice.key || choiceKey)(k); return;
   }
   if (S.busy) return;
+  if (k === 'k') { e.preventDefault(); if (!e.repeat && !S.dialog && S.party.some(m => treeOf(m))) fieldMenu({ skill: true }); return; }   // K：直接打開技能盤
   if (['m', 'i', 'Escape', 'Tab'].includes(k)) { e.preventDefault(); if (!e.repeat && !S.dialog) fieldMenu(); return; }
   if ([' ', 'Enter', 'e', 'z'].includes(k)) { e.preventDefault(); if (!e.repeat) interact(); return; }
   S.keys.add(k);

@@ -951,7 +951,8 @@ async function showResult(exp, gold, got) {
         m.hp += nw.hp - old.hp; m.mp += nw.mp - old.mp; p.st = nw; p.maxhp = nw.hp;
         popup(p.x, p.y - 60, 'LEVEL UP!', '#ffd75a', 1); sfx('levelup');
         $('br-lv' + i).textContent = 'Lv ' + m.lv;
-        $('br-up' + i).innerHTML = `<b>LEVEL UP!</b> HP+${nw.hp - old.hp} 物攻+${nw.atk - old.atk} 物防+${nw.def - old.def} 速度+${nw.spd - old.spd}`;
+        p.gotSp = (p.gotSp || 0) + (treeOf(m) ? 1 : 0);
+        $('br-up' + i).innerHTML = `<b>LEVEL UP!</b> HP+${nw.hp - old.hp} 物攻+${nw.atk - old.atk} 物防+${nw.def - old.def} 速度+${nw.spd - old.spd}${p.gotSp ? `　<b class="br-sp">得到 ${p.gotSp} 技能點！</b>` : ''}`;
         renderParty();
       }
       setBar(i, m);

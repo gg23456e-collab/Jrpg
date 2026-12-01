@@ -29,7 +29,7 @@ function npcWindow(cfg) {
   return new Promise(done => {
     const root = $('pw');
     let tab = cfg.start || 0, sel = 0, qty = 1, chip = 0, armed = null, items = [], act = null, busy = false;
-    const W = { pick: null, info: null, say: t => { $('pw-line').textContent = t; }, refresh: () => draw() };
+    const W = { pick: null, info: null, setChip: c => { chip = c; }, say: t => { $('pw-line').textContent = t; }, refresh: () => draw() };
     const T = () => cfg.tabs[tab];
     // 離開這一頁之前：分頁可以先問一下（技能盤有預定的格子）
     const guard = async go => { if (T().leave && !(await T().leave(W))) return; go(); };
@@ -43,7 +43,7 @@ function npcWindow(cfg) {
     root.dataset.accent = cfg.accent || '';
 
     const setTab = i => { tab = (i + cfg.tabs.length) % cfg.tabs.length; sel = 0; qty = 1; chip = 0; armed = null; W.pick = null; W.info = null; W.say(T().line || cfg.line || ''); draw(); };
-    const move = d => { if (T().sheet && T().chips) { const n = Math.max(0, Math.min(T().chips.length - 1, chip + d)); if (n !== chip) { chip = n; sfx('cursor'); draw(); } return; } if (!items.length) return; const n = Math.max(0, Math.min(items.length - 1, sel + d)); if (n !== sel) { sel = n; qty = 1; armed = null; W.pick = null; W.info = null; sfx('cursor'); draw(); } };
+    const move = d => { if (T().sheet && T().chips) { const n = Math.max(0, Math.min(T().chips.length - 1, chip + d)); if (n !== chip) guard(() => { chip = n; sfx('cursor'); draw(); }); return; } if (!items.length) return; const n = Math.max(0, Math.min(items.length - 1, sel + d)); if (n !== sel) { sel = n; qty = 1; armed = null; W.pick = null; W.info = null; sfx('cursor'); draw(); } };
     // 拉桿（音量）：←→ 或拖動
     const slide = d => { const it = items[sel]; if (!it || !it.slider) return false; it.slider.set(it.slider.get() + d * 0.05); if (it.slider.test) it.slider.test(); updSliders(); return true; };
     const updSliders = () => $('pw-list').querySelectorAll('[data-sl]').forEach(el => { const v = items[+el.dataset.sl].slider.get(); el.querySelector('i').style.width = v * 100 + '%'; el.nextElementSibling.textContent = Math.round(v * 100) + '%'; });
@@ -60,7 +60,7 @@ function npcWindow(cfg) {
 
     function draw() {
       $('pw-money').innerHTML = cfg.money ? cfg.money() : `你的錢 <b>${S.gold}</b> G`;
-      $('pw-tabs').innerHTML = cfg.tabs.map((t, i) => `<button class="pw-tab${i === tab ? ' on' : ''}" data-tab="${i}">${TAB_ICON[t.name] != null ? `<i class="pw-ti" style="--i:${TAB_ICON[t.name]}"></i>` : ''}<span>${t.name}${t.sub ? `<small>${t.sub}</small>` : ''}</span></button>`).join('');
+      $('pw-tabs').innerHTML = cfg.tabs.map((t, i) => `<button class="pw-tab${i === tab ? ' on' : ''}" data-tab="${i}">${TAB_ICON[t.name] != null ? `<i class="pw-ti" style="--i:${TAB_ICON[t.name]}"></i>` : ''}<span>${t.name}${t.sub ? `<small>${t.sub}</small>` : ''}</span>${t.dot && t.dot() ? '<i class="pw-dot"></i>' : ''}</button>`).join('');
       const t = T();
       let chipsHtml = '';
       if (t.chips) chipsHtml = t.chips.map((c, i) => `<button class="pw-chip${i === chip ? ' on' : ''}" data-chip="${i}">${c}</button>`).join('');
@@ -109,7 +109,7 @@ function npcWindow(cfg) {
       if (b.id === 'pw-close') { sfx('back'); return guard(finish); }
       if (b.dataset.jump) { const [tb, c, i] = b.dataset.jump.split(',').map(Number); sfx('cursor'); setTab(tb); chip = c; sel = i; return draw(); }
       if (b.dataset.tab) { if (+b.dataset.tab !== tab) { const i = +b.dataset.tab; sfx('cursor'); guard(() => setTab(i)); } return; }
-      if (b.dataset.chip) { chip = +b.dataset.chip; sel = 0; qty = 1; armed = null; W.pick = null; sfx('cursor'); return draw(); }
+      if (b.dataset.chip) { const c = +b.dataset.chip; if (c === chip) return; return guard(() => { chip = c; sel = 0; qty = 1; armed = null; W.pick = null; sfx('cursor'); draw(); }); }
       if (b.dataset.i) { const i = +b.dataset.i; if (i === sel) return;   // 點已選的那列不會直接買賣，一定要按下面的按鈕
         sel = i; qty = 1; armed = null; W.pick = null; W.info = null; sfx('cursor'); return draw(); }
       if (b.dataset.pick) { W.pick = +b.dataset.pick; sfx('cursor'); return draw(); }
@@ -136,7 +136,7 @@ function npcWindow(cfg) {
       else if (['-', 'q'].includes(k)) { if (!slide(-1)) setQty(-1); }
       else if (['=', '+', 'e'].includes(k)) { if (!slide(1)) setQty(1); }
       else if ([' ', 'Enter', 'z'].includes(k)) doAct();
-      else if (['Escape', 'x', 'Backspace'].includes(k)) { if (armed != null) { armed = null; draw(); } else { sfx('back'); guard(finish); } }
+      else if (['Escape', 'x', 'Backspace'].includes(k)) { if (armed != null) { armed = null; draw(); } else if (T().back) T().back(W).then(ok => { if (!ok) { sfx('back'); guard(finish); } }); else { sfx('back'); guard(finish); } }
     } };
     S.choice = keys; keys.t0 = performance.now();
     root.classList.remove('hidden');

@@ -153,23 +153,21 @@ function offWhy(m, tr, n) {
 }
 function skillCommit(m) { m.tree = [...(m.tree || []), ...SKUI.pending]; SKUI.pending = []; slotsOf(m); }
 
-function jTabSkill() {
-  const heroes = S.party.filter(m => treeOf(m));
-  const who = c => heroes[c] || heroes[0];
-  return {
-    name: '技能', sub: '技能盤', line: '點格子預定，按「確定學習」才會學會。學會的技能點一下可以放上／拿下技能欄。',
-    chips: heroes.map(heroName),
-    leave: async W => {
-      if (!SKUI.pending.length) return true;
-      let i = 2;
-      await W.suspend(async () => { i = await choose(`還有 ${SKUI.pending.length} 格預定中，要學嗎？`, ['確定學習', '不學了（取消預定）', '繼續點'], false); });
-      const m = SKUI.who;
-      if (i === 0 && m) { skillCommit(m); sfx('levelup'); return true; }
-      if (i === 1) { SKUI.pending = []; return true; }
-      return false;
-    },
-    sheet: c => {
-      const m = who(c); if (!m) return '<div class="pw-empty">沒有人有技能盤。</div>';
+// 技能盤（放在冒險手記的隊伍頁裡：角色卡按「技能盤」展開）
+// 有預定的格子時，離開前先問
+async function skillLeave(W) {
+  if (!SKUI.pending.length) return true;
+  let i = 2;
+  await W.suspend(async () => { i = await choose(`還有 ${SKUI.pending.length} 格預定中，要學嗎？`, ['確定學習', '不學了（取消預定）', '繼續點'], false); });
+  const m = SKUI.who;
+  if (i === 0 && m) { skillCommit(m); sfx('levelup'); return true; }
+  if (i === 1) { SKUI.pending = []; return true; }
+  return false;
+}
+const SKILL_LINE = '點格子預定，按「確定學習」才會學會。學會的技能點一下可以放上／拿下技能欄。';
+const skillBoard = {
+    sheet: (m, back) => {
+      if (!treeOf(m)) return '<div class="pw-empty">這個人沒有技能盤。</div>';
       if (SKUI.who !== m) { SKUI.who = m; SKUI.pending = []; SKUI.sel = null; }
       const tr = treeOf(m), pos = treeLayout(tr), pts = skillPoints(m) - SKUI.pending.length;
       const lines = tr.nodes.filter(n => n.prev && n.prev !== 'root').map(n => {
@@ -212,14 +210,14 @@ function jTabSkill() {
       const sl = slotsOf(m), chip = (id, kind) => { const on = sl[kind].includes(id), nm = kind === 'passive' ? PASSIVES[id].name : SKILLS[id].name; return `<button class="sk-slot${on ? ' on' : ''}" data-slot="${id}">${nm}</button>`; };
       const act = learnedSkills(m), pas = learnedPassives(m);
       return `<div class="sk-wrap"><div class="sk-board"><svg viewBox="-345 -268 690 518" preserveAspectRatio="xMidYMid meet">${SK_NEBULA}${stars}${art.join('')}${deco.join('')}${lines.join('')}${nodes.join('')}${dirs.join('')}</svg></div>
-        <div class="sk-side"><div class="sk-pts">${tr.emblem ? `<img class="sk-emb" src="assets/ui/sk/${tr.emblem}.png" alt="">` : ''}<span class="sk-job">${tr.name}</span>技能點 <b>${pts}</b>${SKUI.pending.length ? `　<small>（預定 ${SKUI.pending.length}）</small>` : ''}</div>
+        <div class="sk-side">${back || ''}<div class="sk-pts">${tr.emblem ? `<img class="sk-emb" src="assets/ui/sk/${tr.emblem}.png" alt="">` : ''}<span class="sk-job">${tr.name}</span>技能點 <b>${pts}</b>${SKUI.pending.length ? `　<small>（預定 ${SKUI.pending.length}）</small>` : ''}</div>
           <div class="sk-info">${info}</div>
           <div class="sk-btns"><button class="sk-ok" data-skok="1" ${SKUI.pending.length ? '' : 'disabled'}>確定學習</button><button class="sk-cancel" data-skcancel="1" ${SKUI.pending.length ? '' : 'disabled'}>全部取消</button></div>
           <div class="sk-slots"><div>主動技能欄 ${sl.active.length}/${SLOT_MAX.active}</div>${act.map(id => chip(id, 'active')).join('') || '<small>還沒有</small>'}
             <div>被動技能欄 ${sl.passive.length}/${SLOT_MAX.passive}</div>${pas.map(id => chip(id, 'passive')).join('') || '<small>還沒有</small>'}</div></div></div>`;
     },
-    after: (c, W) => {
-      const m = who(c), box = $('pw-sheet'); if (!m) return;
+    after: (m, W) => {
+      const box = $('pw-sheet'); if (!treeOf(m)) return;
       box.querySelectorAll('[data-node]').forEach(g => g.onclick = e => {
         e.stopPropagation();
         const id = g.dataset.node, n = nodeOf(treeOf(m), id), st = nodeState(m, n);
@@ -237,5 +235,4 @@ function jTabSkill() {
       const cc = box.querySelector('[data-skcancel]'); if (cc) cc.onclick = e => { e.stopPropagation(); SKUI.pending = []; sfx('back'); W.refresh(); };
       box.querySelectorAll('[data-slot]').forEach(b => b.onclick = e => { e.stopPropagation(); if (toggleSlot(m, b.dataset.slot)) sfx('ok'); else { sfx('back'); W.say('技能欄滿了，先拿下一個。'); } W.refresh(); });
     },
-  };
-}
+};
