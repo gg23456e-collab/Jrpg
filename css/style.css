@@ -628,3 +628,6 @@ html, body {
 #pw .pw-qbtn { display: flex; gap: 10px; }
 #pw .pw-qbtn .pw-go { background: var(--red); color: #fff3dc; min-width: 80px; }
 #pw .pw-qtot { font-size: 14px; }
+/* 狀態圖示右下角的回合數 */
+.sti { position: relative; }
+.sti .stn { position: absolute; right: -4px; bottom: -4px; font: 900 8px/1 sans-serif; color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; }

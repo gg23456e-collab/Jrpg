@@ -42,7 +42,7 @@ function startBattle(list, opt = {}) {
     st: heroStats(m), alive: m.hp > 0, alpha: 1, ox: 160, oy: 0, fw: 30, fh: 46, pose: m.hp > 0 ? 'idle' : 'ko', flash: 0, shake: 0, phase: 0, sts: {}, cool: {} }));
   for (const p of B_.party) {
     p.maxhp = p.st.hp;
-    if (p.m.poison && p.alive) { p.sts.poison = { pow: p.m.poison.pow, turns: 3, src: p.m.poison.src }; }   // 帶進戰鬥的毒
+    if (p.m.poison && p.alive) { p.sts.poison = { pow: p.m.poison.pow, turns: 3, src: p.m.poison.src, at: 0 }; }   // 帶進戰鬥的毒
     delete p.m.poison;
   }
   B_.spareExp = 0; B_.events = []; B_.profCnt = {};
@@ -139,14 +139,14 @@ async function battleLoop() {
     for (const a of acts) {
       B.orderAt = acts.indexOf(a); renderOrder();
       if (!a.actor.alive) continue;
-      if (a.type === 'guard' || await canAct(a.actor)) await doAction(a);
+      if ((a.type === 'guard' && !hasSt(a.actor, 'stun')) || await canAct(a.actor)) await doAction(a);
+      // 這個人的這一次結束了：持續傷害發作、效果倒數（看自己輪到幾次）
+      if (a.actor.alive) await endTurn(a.actor);
       renderParty();
       if (await onlyBeggars() || enemiesGone()) return endBattle('win');
       if (wiped()) return endBattle('lose');
     }
     B.orderAt = acts.length; renderOrder();
-    // 回合結束：中毒扣血、狀態倒數
-    await tickStatuses();
     await reassemble();
     if (await onlyBeggars(true) || enemiesGone()) return endBattle('win');
     if (wiped()) return endBattle('lose');
@@ -481,10 +481,10 @@ async function strike(a, t, power, kind, label, status = null, o = {}) {
     lsHealCheck(t);
     hitFx(a, t, r, style);
     onHit(t);
-    if (status && t.hp > 0) applyStatus(t, status, label ? `${a.name}的${label}` : a.name);
+    if (status && t.hp > 0) applyStatus(t, status, label ? `${a.name}的${label}` : a.name, label || 'attack');
     // 吸血：招式本身（大蝙蝠）或裝備的附加屬性
-    if (o.stun && t.hp > 0 && Math.random() < o.stun) applyStatus(t, { type: 'stun' }, a.name);
-    if (o.armor && t.hp > 0) applyStatus(t, { type: 'defDown', pow: o.armor, turns: 2 }, a.name);
+    if (o.stun && t.hp > 0 && Math.random() < o.stun) applyStatus(t, { type: 'stun' }, a.name, 'profStun');
+    if (o.armor && t.hp > 0) applyStatus(t, { type: 'defDown', pow: o.armor, turns: 2 }, `${a.name}的破甲`, 'slashArmor');
     if (o.mpHit && a.m) { const mx = heroStats(a.m).mp; if (a.m.mp < mx) { a.m.mp = Math.min(mx, a.m.mp + o.mpHit); popup(a.x, a.y - (a.fh || 46) - 4, 'MP+' + o.mpHit, '#7ab8ff', 0.8); } }
     const dr = a.side === 'enemy' ? (a.drainNow || 0) : (a.st.drain || 0) + (o.drain || 0);
     if (dr > 0 && a.alive) { const h = Math.max(1, Math.round(r.dmg * dr)); a.hp = Math.min(a.maxhp, a.hp + h); popup(a.x, a.y - (a.fh || 46) - 4, '+' + h, '#7fe07a', 0.9); }
@@ -516,7 +516,7 @@ async function strike(a, t, power, kind, label, status = null, o = {}) {
   }
 }
 async function knockOut(t) {
-  t.alive = false; t.sts = {}; t.charging = null; t.downed = false;
+  t.alive = false; t.sts = {}; t.mods = []; t.charging = null; t.downed = false;
   // 骷髏兵：散架，下一回合可能組回來（被火打倒的不會）
   if (t.side === 'enemy' && t.def.revive && !t.revived && !t.lastFire && !t.begging && Math.random() < t.def.revive) {
     t.collapsed = true; t.pose = 'hurt'; sfx('thud');
@@ -626,7 +626,7 @@ async function doAction(a) {
       await strike(p, t, power, 'phys', a.type === 'skill' && h === 0 ? a.skill.name : null, null, o);
       if (!t.alive) killed = true;
       // 疾風連斬：每刀破甲（物防 −10%，最多 −30%）
-      if (shred && t.alive) { t.sts = t.sts || {}; const cur = stPow(t, 'defDown'); t.sts.defDown = { pow: Math.min(shred * 3, Math.round((cur + shred) * 100) / 100), turns: 3, src: a.skill.name }; popup(t.x, t.y - (t.fh || 40) - 18, '破甲', STATUS.defDown.col, 0.7); }
+      if (shred && t.alive) applyStatus(t, { type: 'defDown', pow: shred, turns: 3, stack: Math.round(shred * 3 * 100) / 100 }, a.skill.name, 'galeCombo');   // 這招自己可以疊
     }
     // 第 4 刀、普攻的追擊
     const more = P('extra') || (P('follow') && Math.random() < P('follow') ? 0.5 : 0);
@@ -779,7 +779,7 @@ async function enemyAct(e) {
     const targets = target ? [target] : n > 1 ? alive.sort(() => Math.random() - 0.5).slice(0, n) : [pickTarget(e, mv.target || 'one')];
     if (mv.power > 0) await cast(e, targets, mv.power, mv.elem || null, mv.name);
     else { msg(`${e.name}的${mv.name}！`); e.pose = 'attack'; e.glow = 1; sfx(mv.magic ? 'zap' : 'howl'); await wait(500); e.pose = 'idle'; e.glow = 0; }
-    if (mv.status) for (const t of targets) if (t.alive) applyStatus(t, mv.status, `${e.name}的${mv.name}`);
+    if (mv.status) for (const t of targets) if (t.alive) applyStatus(t, mv.status, `${e.name}的${mv.name}`, mv.name);
     renderParty(); await wait(mv.power > 0 ? 200 : 700); return;
   }
   if (mv.drain) { e.useSpecial = true; e.drainNow = mv.drain; }
@@ -823,7 +823,7 @@ async function enemyCall(e) {
 }
 async function enemyHowl(e, mv) {
   msg(`${e.name}仰天長嚎！`); sfx('howl'); B.quake = 3; await wait(500);
-  for (const x of B.enemies) if (x.alive && x.def.pack) applyStatus(x, mv.status, `${e.name}的嚎叫`);
+  for (const x of B.enemies) if (x.alive && x.def.pack) applyStatus(x, mv.status, `${e.name}的嚎叫`, 'howl');
   bookLore('hornwolf');
   await wait(700);
 }
@@ -975,6 +975,8 @@ async function enemySweep(e, mv) {
 // 解除狀態（道具、技能）：types 是陣列，或 'all'（全部負面狀態）
 function cureUnit(u, types) {
   for (const t of Object.keys(u.sts || {})) if (types === 'all' ? STATUS[t].bad : types.includes(t)) { delete u.sts[t]; popup(u.x, u.y - 60, STATUS[t].name + '解除', '#7fe07a', 0.8); }
+  const gone = [...new Set((u.mods || []).filter(m => types === 'all' ? STATUS[m.type].bad : types.includes(m.type)).map(m => m.type))];
+  for (const t of gone) { clearStatus(u, t); popup(u.x, u.y - 60, STATUS[t].name + '解除', '#7fe07a', 0.8); }
 }
 
 // ---------- 戰鬥結算畫面 ----------
@@ -1283,11 +1285,17 @@ function renderBattle(dt) {
       a.tagX = fx; a.tagY = by + (a.def.mp ? 8 : 6);
     }
     // 頭上的狀態圖示
-    const sts = a.alive ? Object.keys(a.sts || {}) : [];
+    const sts = a.alive ? stView(a) : [];
     if (sts.length && IMG.status) {
-      const top = Math.round(fy - (a.side === 'party' ? 50 : sh * (a.scale || 1) + 4)) - 10, n = sts.length;
+      // 頭上：狀態圖示＋右下角剩幾回合（控制類＝還會少動幾次）
+      const top = Math.round(fy - (a.side === 'party' ? 50 : sh * (a.scale || 1) + 4)) - 10, n = sts.length, gap = 14;
       ctx.imageSmoothingEnabled = true;
-      sts.forEach((t, i) => ctx.drawImage(IMG.status, STATUS[t].icon * 24, 0, 24, 24, Math.round(fx - n * 5.5 + i * 11), top, 10, 10));
+      sts.forEach((v, i) => {
+        const x = Math.round(fx - n * gap / 2 + i * gap);
+        ctx.drawImage(IMG.status, STATUS[v.t].icon * 24, 0, 24, 24, x, top, 10, 10);
+        ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 2; ctx.strokeStyle = '#11152b'; ctx.fillStyle = '#fff';
+        ctx.strokeText(String(v.turns), x + 9, top + 10); ctx.fillText(String(v.turns), x + 9, top + 10);
+      });
       ctx.imageSmoothingEnabled = false;
     }
     if (a.charging && a.alive) { ctx.fillStyle = `rgba(255,154,106,${0.4 + Math.sin(performance.now() / 90) * 0.3})`; ctx.beginPath(); ctx.ellipse(fx, fy, sw * 0.4, 5, 0, 0, Math.PI * 2); ctx.fill(); }

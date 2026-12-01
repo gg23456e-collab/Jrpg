@@ -1,7 +1,12 @@
 // ============================================================
 // 狀態異常、增益，以及怪物圖鑑（艾倫的筆記本）
 // 狀態是「種類」，強度（pow）和回合數由造成它的技能決定；下面是預設值
-// 每個角色／怪物身上：u.sts = { 種類: { pow, turns, src } }，u.cool = { 種類: 剩幾回合不會再中 }
+// 每個角色／怪物身上：u.sts = { 種類: { pow, turns, src, at } }（異常狀態、特殊狀態：同一種只有一個）
+//                     u.mods = [{ type, pow, turns, at, key, src }]（數值增減：不同招各一筆，加總有上限）
+//                     u.cool = { 種類: 還要輪到幾次才會再中 }
+// 回合數＝「身上帶著效果的那個人」輪到幾次：放上去的那一輪不算（at＝放上去時的 B.turn），之後每輪到一次（行動完）扣 1
+// 控制類（暈眩、睡眠、麻痺、混亂）：回合數＝少動幾次，每輪到一次就扣，不管哪一輪放的
+// 持續傷害／回復：那個人每次行動完就發作（所以看時機，1 回合的灼燒可能發作兩次）
 // ============================================================
 const pc = v => Math.round(v * 100) + '%';
 const STATUS = {
@@ -9,99 +14,129 @@ const STATUS = {
   paralyze: { name: '麻痺', icon: 1, bad: true, ctrl: true, pow: 0.4, turns: 3, col: '#ffe14a', text: s => `每回合 ${pc(s.pow)} 機率不能行動` },
   sleep: { name: '睡眠', icon: 2, bad: true, ctrl: true, pow: 1, turns: 3, col: '#7ab8ff', text: () => '不能行動，被打就會醒' },
   burn: { name: '灼燒', icon: 3, bad: true, pow: 0.06, turns: 3, col: '#ff8a4a', text: s => `每回合 −${pc(s.pow)} HP，物攻 −20%` },
-  slow: { name: '緩速', icon: 4, bad: true, pow: 0.4, turns: 3, col: '#7ab8ff', text: s => `速度 −${pc(s.pow)}` },
+  slow: { mod: 'spd', name: '緩速', icon: 4, bad: true, pow: 0.4, turns: 3, col: '#7ab8ff', text: s => `速度 −${pc(s.pow)}` },
   confuse: { name: '混亂', icon: 5, bad: true, ctrl: true, pow: 0.5, turns: 3, col: '#ff8af0', text: s => `${pc(s.pow)} 機率攻擊隨機目標` },
   silence: { name: '沉默', icon: 6, bad: true, pow: 1, turns: 3, col: '#ff8a9a', text: () => '不能用花 MP 的技能' },
   blind: { name: '失明', icon: 7, bad: true, pow: 0.5, turns: 3, col: '#a8a6c0', text: s => `物理傷害 −${pc(s.pow)}，不會爆擊` },
-  atkUp: { name: '攻擊提升', icon: 8, pow: 0.25, turns: 3, opp: 'atkDown', col: '#ff9a6a', text: s => `物攻 +${pc(s.pow)}` },
-  defUp: { name: '防禦提升', icon: 9, pow: 0.25, turns: 3, opp: 'defDown', col: '#7ab8ff', text: s => `物防 +${pc(s.pow)}` },
-  spdUp: { name: '速度提升', icon: 10, pow: 0.25, turns: 3, col: '#ffe14a', text: s => `速度 +${pc(s.pow)}` },
-  matkUp: { name: '魔攻提升', icon: 11, pow: 0.25, turns: 3, col: '#c08aff', text: s => `魔攻 +${pc(s.pow)}` },
-  atkDown: { name: '攻擊下降', icon: 12, bad: true, pow: 0.25, turns: 3, opp: 'atkUp', col: '#ff8a7a', text: s => `物攻 −${pc(s.pow)}` },
-  defDown: { name: '防禦下降', icon: 13, bad: true, pow: 0.25, turns: 3, opp: 'defUp', col: '#ff8a7a', text: s => `物防 −${pc(s.pow)}` },
+  atkUp: { mod: 'atk', name: '攻擊提升', icon: 8, pow: 0.25, turns: 3, col: '#ff9a6a', text: s => `物攻 +${pc(s.pow)}` },
+  defUp: { mod: 'def', name: '防禦提升', icon: 9, pow: 0.25, turns: 3, col: '#7ab8ff', text: s => `物防 +${pc(s.pow)}` },
+  spdUp: { mod: 'spd', name: '速度提升', icon: 10, pow: 0.25, turns: 3, col: '#ffe14a', text: s => `速度 +${pc(s.pow)}` },
+  matkUp: { mod: 'matk', name: '魔攻提升', icon: 11, pow: 0.25, turns: 3, col: '#c08aff', text: s => `魔攻 +${pc(s.pow)}` },
+  atkDown: { mod: 'atk', name: '攻擊下降', icon: 12, bad: true, pow: 0.25, turns: 3, col: '#ff8a7a', text: s => `物攻 −${pc(s.pow)}` },
+  defDown: { mod: 'def', name: '防禦下降', icon: 13, bad: true, pow: 0.25, turns: 3, col: '#ff8a7a', text: s => `物防 −${pc(s.pow)}` },
   taunt: { name: '嘲諷', icon: 14, pow: 3, turns: 3, col: '#ff9a6a', text: s => `被敵人盯上的機率 ×${s.pow}` },
   guardUp: { name: '舉盾', icon: 9, pow: 0.5, turns: 3, col: '#9fd0ff', text: s => `下一次受到的物理傷害 −${pc(s.pow)}` },
   mbarrier: { name: '魔力屏障', icon: 11, pow: 0.5, turns: 2, col: '#b8a0ff', text: s => `受到的魔法傷害 −${pc(s.pow)}` },
   stone: { name: '石化', icon: 9, pow: 0.8, turns: 2, col: '#c8c8d0', text: s => `受到的物理傷害 −${pc(s.pow)}，這回合不攻擊` },
   ironwall: { name: '鐵壁', icon: 9, pow: 1, turns: 2, col: '#ffd75a', text: () => '物防 ×2，被打就反擊' },
-  stun: { name: '暈眩', icon: 1, bad: true, ctrl: true, pow: 1, turns: 2, col: '#ffd75a', text: () => '下一次行動不能動' },
+  stun: { name: '暈眩', icon: 1, bad: true, ctrl: true, pow: 1, turns: 1, col: '#ffd75a', text: () => '下一次行動不能動' },
   regen: { name: '再生', icon: 15, pow: 0.06, turns: 3, col: '#7fe07a', text: s => `每回合回復 ${pc(s.pow)} HP` },
 };
-const CTRL_COOL = 2;   // 睡眠、麻痺、混亂結束後，幾回合內不會再中同一種
+const CTRL_COOL = 2;   // 控制類結束後，那個人再輪到 2 次之前，不會再中同一種
+const MOD_CAP = 0.5;   // 數值增減的上限：增益加總最多 +50%、減益加總最多 −50%（分開算，再互相抵銷）
 
-// 套用狀態：成功回傳 true
-function applyStatus(u, spec, src) {
+// 套用狀態：成功回傳 true。key＝哪一招（同一招重複放＝刷新；不同招的數值增減可以相加）
+function applyStatus(u, spec, src, key) {
   const d = STATUS[spec.type]; if (!d || !u.alive) return false;
   if (d.bad && u.tauntImmune && hasSt(u, 'taunt')) { popup(u.x, u.y - (u.fh || 46) - 6, '免疫', '#f2efe4', 0.8); return false; }   // 挑釁：免疫
-  u.sts = u.sts || {}; u.cool = u.cool || {};
-  const pow = spec.pow ?? d.pow, turns = spec.turns ?? d.turns;
+  u.sts = u.sts || {}; u.cool = u.cool || {}; u.mods = u.mods || [];
+  const pow = spec.pow ?? d.pow, turns = spec.turns ?? d.turns, at = B.turn || 0;
   const res = (u.def && u.def.resist && u.def.resist[spec.type]) || 0;
-  if (u.cool[spec.type] > 0 || Math.random() >= (spec.chance ?? 1) * (1 - res)) {
-    if (d.bad) popup(u.x, u.y - (u.fh || 46) - 6, '沒有效果', '#a8a6c0', 0.75);
-    return false;
+  const fail = () => { if (d.bad) popup(u.x, u.y - (u.fh || 46) - 6, '沒有效果', '#a8a6c0', 0.75); return false; };
+  if (u.cool[spec.type] > 0 || Math.random() >= (spec.chance ?? 1) * (1 - res)) return fail();
+  if (d.mod) {
+    // 數值增減：同一招刷新（spec.stack＝這招可以疊到多少），不同招各一筆
+    const k = key || spec.key || src || spec.type, ex = u.mods.find(m => m.type === spec.type && m.key === k);
+    if (ex) { ex.pow = spec.stack ? Math.min(spec.stack, Math.round((ex.pow + pow) * 100) / 100) : pow; ex.turns = turns; ex.at = at; ex.src = src; }
+    else u.mods.push({ type: spec.type, pow, turns, at, key: k, src });
+  } else {
+    // 異常狀態：同一種只留一個。比總量（效果量 × 剩下回合），大的整組留下；控制類直接比剩幾次
+    const ex = u.sts[spec.type];
+    if (ex && d.bad) {
+      const oldV = d.ctrl ? ex.turns : ex.pow * ex.turns, newV = d.ctrl ? turns : pow * turns;
+      if (newV < oldV) return fail();
+    }
+    u.sts[spec.type] = { pow, turns, src, at };
   }
-  if (d.opp && u.sts[d.opp]) {   // 提升和下降互相抵消
-    delete u.sts[d.opp]; popup(u.x, u.y - (u.fh || 46) - 6, '抵消', '#f2efe4', 0.8); return true;
-  }
-  const ex = u.sts[spec.type];
-  if (ex && ex.pow > pow) ex.turns = Math.max(ex.turns, turns);   // 比較弱：只補回合數
-  else u.sts[spec.type] = { pow, turns, src };
   popup(u.x, u.y - (u.fh || 46) - 6, d.name, d.col, 0.85);
   return true;
 }
 function clearStatus(u, type) {
+  if (STATUS[type] && STATUS[type].mod) { u.mods = (u.mods || []).filter(m => m.type !== type); return; }
   if (!u.sts || !u.sts[type]) return;
   delete u.sts[type];
   if (STATUS[type].ctrl) { u.cool = u.cool || {}; u.cool[type] = CTRL_COOL; }
 }
-const hasSt = (u, t) => !!(u.sts && u.sts[t]);
-const stPow = (u, t) => (u.sts && u.sts[t] ? u.sts[t].pow : 0);
+const hasSt = (u, t) => STATUS[t] && STATUS[t].mod ? !!(u.mods && u.mods.some(m => m.type === t)) : !!(u.sts && u.sts[t]);
+const stPow = (u, t) => STATUS[t] && STATUS[t].mod ? (u.mods || []).filter(m => m.type === t).reduce((a, m) => a + m.pow, 0) : (u.sts && u.sts[t] ? u.sts[t].pow : 0);
+// 某個數值的增減倍率：增益、減益各自最多 50%，再相減
+function modMul(u, stat) {
+  let up = 0, dn = 0;
+  for (const m of u.mods || []) { const d = STATUS[m.type]; if (d.mod !== stat) continue; if (d.bad) dn += m.pow; else up += m.pow; }
+  return 1 + Math.min(MOD_CAP, up) - Math.min(MOD_CAP, dn);
+}
 // 加上狀態以後的數值
 function eff(u) {
   const st = { ...u.st };
-  st.atk *= (1 + stPow(u, 'atkUp') - stPow(u, 'atkDown')) * (hasSt(u, 'burn') ? 0.8 : 1);
-  st.def *= (1 + stPow(u, 'defUp') - stPow(u, 'defDown')) * (hasSt(u, 'ironwall') ? 2 + (u.wallDef || 0) : 1);
+  st.atk *= modMul(u, 'atk') * (hasSt(u, 'burn') ? 0.8 : 1);
+  st.def *= modMul(u, 'def') * (hasSt(u, 'ironwall') ? 2 + (u.wallDef || 0) : 1);
   if (hasSt(u, 'ironwall') && u.wallMdef) st.mdef *= 1 + u.wallMdef;
-  st.spd *= (1 + stPow(u, 'spdUp')) * (1 - stPow(u, 'slow'));
-  st.matk *= 1 + stPow(u, 'matkUp');
+  st.spd *= modMul(u, 'spd');
+  st.matk *= modMul(u, 'matk');
   if (u.def && u.def.pack && B.enemies) st.atk *= 1 + 0.1 * (B.enemies.filter(e => e.alive && e.def.pack).length - 1);
   if (u.prefix) st.atk *= PREFIXES[u.prefix].atk || 1;
   return st;
 }
-// 回合結束：中毒、灼燒扣血，再生回血，回合數倒數
-async function tickStatuses() {
-  for (const u of [...B.party, ...B.enemies]) {
-    if (!u.alive || !u.sts) continue;
-    for (const t of ['poison', 'burn']) if (u.sts[t]) {
-      const dmg = Math.max(1, Math.round(u.maxhp * u.sts[t].pow));
-      u.hp = Math.max(0, u.hp - dmg); u.flash = 0.6;
-      popup(u.x, u.y - (u.fh || 46) * 0.7, String(dmg), STATUS[t].col, 1);
-      sfx(t === 'poison' ? 'poison' : 'fire');
-      msg(`${u.name}受到${STATUS[t].name}的傷害！`); renderParty(); await wait(450);
-      if (u.hp <= 0) { await knockOut(u); break; }
-    }
-    if (!u.alive) continue;
-    // 熟練度：挑釁、鐵壁期間回血
-    const rg = (hasSt(u, 'taunt') ? u.tauntRegen || 0 : 0) + (hasSt(u, 'ironwall') ? u.wallRegen || 0 : 0);
-    if (rg && u.hp < u.maxhp) { const h = Math.max(1, Math.round(u.maxhp * rg)); u.hp = Math.min(u.maxhp, u.hp + h); popup(u.x, u.y - 40, '+' + h, '#7fe07a'); }
-    if (u.sts.regen) { const h = Math.max(1, Math.round(u.maxhp * u.sts.regen.pow)); u.hp = Math.min(u.maxhp, u.hp + h); popup(u.x, u.y - 40, '+' + h, '#7fe07a'); }
-    for (const t in u.sts) if (--u.sts[t].turns <= 0) clearStatus(u, t);
-    for (const t in u.cool || {}) if (--u.cool[t] <= 0) delete u.cool[t];
+// 輪到的人行動完（或輪到了但動不了）：持續傷害／回復發作，再倒數回合
+async function endTurn(u) {
+  if (!u.alive) return;
+  u.sts = u.sts || {}; u.mods = u.mods || []; u.cool = u.cool || {};
+  for (const t of ['poison', 'burn']) if (u.sts[t]) {
+    const dmg = Math.max(1, Math.round(u.maxhp * u.sts[t].pow));
+    u.hp = Math.max(0, u.hp - dmg); u.flash = 0.6;
+    popup(u.x, u.y - (u.fh || 46) * 0.7, String(dmg), STATUS[t].col, 1);
+    sfx(t === 'poison' ? 'poison' : 'fire');
+    msg(`${u.name}受到${STATUS[t].name}的傷害！`); renderParty(); await wait(450);
+    if (u.hp <= 0) { await knockOut(u); return; }
   }
+  // 熟練度：挑釁、鐵壁期間回血；再生
+  const rg = (hasSt(u, 'taunt') ? u.tauntRegen || 0 : 0) + (hasSt(u, 'ironwall') ? u.wallRegen || 0 : 0);
+  if (rg && u.hp < u.maxhp) { const h = Math.max(1, Math.round(u.maxhp * rg)); u.hp = Math.min(u.maxhp, u.hp + h); popup(u.x, u.y - 40, '+' + h, '#7fe07a'); }
+  if (u.sts.regen) { const h = Math.max(1, Math.round(u.maxhp * u.sts.regen.pow)); u.hp = Math.min(u.maxhp, u.hp + h); popup(u.x, u.y - 40, '+' + h, '#7fe07a'); }
+  // 控制後的免疫先倒數（剛結束的控制，從下一次開始算）
+  for (const t in u.cool) if (--u.cool[t] <= 0) delete u.cool[t];
+  const now = B.turn || 0;
+  for (const t in u.sts) {
+    const s = u.sts[t], d = STATUS[t];
+    if (t === 'stun') continue;   // 暈眩在跳過行動時扣（canAct）
+    if (d.ctrl || (s.at ?? -1) < now) if (--s.turns <= 0) clearStatus(u, t);
+  }
+  u.mods = u.mods.filter(m => (m.at ?? -1) >= now || --m.turns > 0);
   renderParty();
 }
 // 行動前：睡著、麻痺就不能動；回傳 false 表示這回合不能行動
 async function canAct(u) {
-  if (hasSt(u, 'stun')) { msg(`${u.name}頭昏眼花，動不了！`); popup(u.x, u.y - (u.fh || 46) - 4, '暈眩', '#ffd75a', 0.9); u.shake = 1; await wait(600); clearStatus(u, 'stun'); return false; }
+  if (hasSt(u, 'stun')) { msg(`${u.name}頭昏眼花，動不了！`); popup(u.x, u.y - (u.fh || 46) - 4, '暈眩', '#ffd75a', 0.9); u.shake = 1; await wait(600); if (--u.sts.stun.turns <= 0) { clearStatus(u, 'stun'); u.cool.stun++; } return false; }   // 這次的行動完還會倒數一次免疫，先補回來
   if (hasSt(u, 'sleep')) { msg(`${u.name}睡得正熟……`); popup(u.x, u.y - (u.fh || 46) - 4, 'Zzz', '#7ab8ff', 0.9); await wait(600); return false; }
   if (hasSt(u, 'paralyze') && Math.random() < stPow(u, 'paralyze')) { msg(`${u.name}全身麻痺，動不了！`); sfx('zap'); u.shake = 1; await wait(600); return false; }
   return true;
 }
-// 狀態清單的文字（查看、圖鑑用）
-function statusLines(u) {
-  return Object.entries(u.sts || {}).map(([t, s]) => ({ t, html: `<i class="sti" style="--i:${STATUS[t].icon}"></i><b style="color:${STATUS[t].col}">${STATUS[t].name}</b>　${STATUS[t].text(s)}　<span class="dim">還剩 ${s.turns} 回合${s.src ? '（' + s.src + '）' : ''}</span>` }));
+// 顯示用：異常狀態各一個；數值增減同一種合成一個（數字＝最快消失的那筆還剩幾次，明細另外列）
+function stView(u) {
+  const out = Object.entries(u.sts || {}).map(([t, s]) => ({ t, turns: s.turns, pow: s.pow, list: [s] }));
+  const g = {};
+  for (const m of u.mods || []) (g[m.type] = g[m.type] || []).push(m);
+  for (const [t, l] of Object.entries(g)) out.push({ t, turns: Math.min(...l.map(m => m.turns)), pow: Math.min(MOD_CAP, l.reduce((a, m) => a + m.pow, 0)), list: l });
+  return out;
 }
-const statusIcons = u => Object.keys(u.sts || {}).map(t => `<i class="sti" style="--i:${STATUS[t].icon}" title="${STATUS[t].name}"></i>`).join('');
+function statusLines(u) {
+  return stView(u).map(v => {
+    const d = STATUS[v.t], many = v.list.length > 1;
+    const det = many ? `<br><span class="dim">　${v.list.map(m => `${m.src || ''} ${d.text(m)}（剩 ${m.turns}）`).join('、')}${v.pow < v.list.reduce((a, m) => a + m.pow, 0) ? '，最多 ' + pc(MOD_CAP) : ''}</span>` : '';
+    return { t: v.t, html: `<i class="sti" style="--i:${d.icon}"></i><b style="color:${d.col}">${d.name}</b>　${d.text(v)}　<span class="dim">${d.ctrl ? `還會少動 ${v.turns} 次` : `還剩 ${v.turns} 回合`}${!many && v.list[0].src ? '（' + v.list[0].src + '）' : ''}</span>${det}` };
+  });
+}
+const statusIcons = u => stView(u).map(v => `<i class="sti" style="--i:${STATUS[v.t].icon}" title="${STATUS[v.t].name}　剩 ${v.turns}"><b class="stn">${v.turns}</b></i>`).join('');
 // 招式說明裡的狀態文字：中毒（每回合 5%，4 回合，成功率 60%）
 function statusSpecText(sp) {
   const d = STATUS[sp.type], s = { pow: sp.pow ?? d.pow };
