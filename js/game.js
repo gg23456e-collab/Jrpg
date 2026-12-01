@@ -154,6 +154,7 @@ function hitChar(x, y, self) {
   const L = x - FOOT.w / 2, R = x + FOOT.w / 2, Tp = y - FOOT.h, B = y;
   for (const c of [S.player, ...npcsHere()]) {
     if (c === self || c.visible === false) continue;
+    if (c.leaving > 0 || (self && self.leaving > 0)) continue;   // 剛離隊、正在走開的人：跟誰都不擋
     if (self && self.ghost > 0 && c !== S.player) continue;
     if (R > c.x - 8 && L < c.x + 8 && B > c.y - 6 && Tp < c.y) return c;
   }
@@ -244,6 +245,18 @@ function updateNPC(n, dt) {
   n.moving = false;
   if (n.away && n.away()) { n.visible = false; n.map = 'away'; return; }   // 出遠門了
   if (S.dialog && S.dialog.npc === n) return;
+  // 剛離開隊伍：先往遠離主角的方向走幾步，再照作息
+  if (n.leaving > 0) {
+    n.leaving -= dt;
+    const p = S.player; let dx = n.x - p.x, dy = n.y - p.y, d = Math.hypot(dx, dy);
+    if (d < 1) { const v = { up: [0, 1], down: [0, -1], left: [1, 0], right: [-1, 0] }[p.dir] || [0, 1]; dx = v[0]; dy = v[1]; d = 1; }
+    const ox = n.x, oy = n.y, step = (n.speed || 40) * dt;
+    moveChar(n, dx / d * step, dy / d * step);
+    if (Math.hypot(n.x - ox, n.y - oy) < step * 0.3) n.leaving = Math.min(n.leaving, 0.3);   // 被擋住：不硬走，交給作息找路
+    n.dir = faceOf(dx, dy, n.dir); n.moving = true; n.anim += dt; n.visible = true;
+    if (n.leaving <= 0 && hitChar(n.x, n.y, n) === S.player) n.leaving = 0.5;   // 還疊在主角身上：再走一下
+    return;
+  }
   // 換地圖：要進室內的先走到門口再進去；從室內出來會出現在門口；其他地圖直接出現在那邊
   const pm = plan.map || 'village', cur = n.map || 'village';
   const inside = MAPS[pm] && MAPS[pm].interior ? MAPS[pm] : null, from = MAPS[cur] && MAPS[cur].interior ? MAPS[cur] : null;
@@ -441,11 +454,22 @@ function resetTrail() {
   for (let i = 0; i < 40; i++) S.trail.push({ x: S.player.x, y: S.player.y, dir: S.player.dir });
   updateFollowers(false);
 }
+// 隊友沿著主角走過的路、在後面固定距離的位置（點和點之間平滑內插，不會一格一格跳）
+const FOLLOW_GAP = 24;
+function trailAt(d) {
+  const tr = S.trail, p = S.player;
+  let ax = p.x, ay = p.y;
+  for (let i = tr.length - 1; i >= 0; i--) {
+    const b = tr[i], len = Math.hypot(ax - b.x, ay - b.y);
+    if (len >= d && len > 0) { const k = d / len; return { x: ax + (b.x - ax) * k, y: ay + (b.y - ay) * k, dir: faceOf(ax - b.x, ay - b.y, b.dir) }; }
+    d -= len; ax = b.x; ay = b.y;
+  }
+  return tr.length ? { x: tr[0].x, y: tr[0].y, dir: tr[0].dir } : { x: p.x, y: p.y, dir: p.dir };
+}
 function updateFollowers(moving) {
-  const tr = S.trail;
   followers().forEach((n, i) => {
-    const pt = tr[Math.max(0, tr.length - 1 - (i + 1) * 8)];
-    n.x = pt.x; n.y = pt.y; n.dir = pt.dir; n.visible = true;
+    const pt = trailAt((i + 1) * FOLLOW_GAP);
+    n.x = pt.x; n.y = pt.y; n.dir = pt.dir; n.visible = true; n.map = S.mapId;
     n.moving = moving; if (moving) n.anim = S.player.anim;
   });
 }
@@ -464,7 +488,8 @@ async function talkTo(n) {
       if (ok === 0) {
         const k = S.party.findIndex(m => m.id === n.id);
         S.left = S.left || {}; S.left[n.id] = S.party[k];   // 記住等級，之後再加入時沿用
-        S.party.splice(k, 1); n.inParty = false; n.target = null; n.wait = 0;
+        S.party.splice(k, 1); n.inParty = false; n.target = null; n.wait = 0; n.path = null;
+        n.map = S.mapId; n.leaving = 3;   // 離隊：從目前的位置慢慢走開（走開的時候不會跟主角互相卡住）
         await say(n.name, n.leave || ['那我先走了。'], n);
         updateFollowers(false);
       }
