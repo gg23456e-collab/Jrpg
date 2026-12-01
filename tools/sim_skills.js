@@ -67,17 +67,17 @@ const N = +process.argv[2] || 30;
       }
       return Promise.resolve({ actor: p, type: 'attack', target: low });
     };
-    // 怪物等級＝隊伍等級（模擬「同等級的內容」）
+    // 真實的情況：怪物用那一區原本的等級；隊伍等級＝玩家大概會在那一區的等級
     const SCEN = [
-      { name: 'Lv5 單人・草原怪（同等級）', lv: 5, map: 'field', party: ['allen'] },
-      { name: 'Lv10 單人・遺跡怪（同等級）', lv: 10, map: 'ruin2', party: ['allen'] },
-      { name: 'Lv15 單人・遺跡深處怪（同等級）', lv: 15, map: 'ruin3', party: ['allen'] },
-      { name: 'Lv25 單人・遺跡深處怪（同等級）', lv: 25, map: 'ruin3', party: ['allen'] },
-      { name: 'Lv25 三人・遺跡深處怪（同等級）', lv: 25, map: 'ruin3', party: ['allen', 'lia', 'bro'] },
+      { name: 'Lv4 艾倫單人・草原（怪 Lv1～4）', lv: 4, map: 'field', party: ['allen'] },
+      { name: 'Lv7 艾倫單人・遺跡上層（怪 Lv4～6）', lv: 7, map: 'ruin2', party: ['allen'] },
+      { name: 'Lv7 三人・遺跡上層（怪 Lv4～6）', lv: 7, map: 'ruin2', party: ['allen', 'lia', 'bro'] },
+      { name: 'Lv10 艾倫單人・遺跡深處（怪 Lv7～9）', lv: 10, map: 'ruin3', party: ['allen'] },
+      { name: 'Lv10 三人・遺跡深處（怪 Lv7～9）', lv: 10, map: 'ruin3', party: ['allen', 'lia', 'bro'] },
     ];
     const out = [];
     for (const sc of SCEN) {
-      useMap(sc.map); window.__monLv = sc.lv;
+      useMap(sc.map); window.__monLv = 0;
       const pool = SPAWNS[sc.map].all || SPAWNS[sc.map].day;
       for (const [bn, order] of Object.entries(ORDERS)) {
         let win = 0, turns = 0, hpLeft = 0, other = {};
