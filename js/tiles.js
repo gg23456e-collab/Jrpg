@@ -37,6 +37,13 @@ function buildTileset(img) {
   };
   for (const d of 'NSEW') narrow.set([...'NSEW'].filter(x => x !== d).sort().join(''), tee(d));
   set.narrow = narrow;
+  // 小河（5×3）：左 3×3 河岸、第 4 欄 內角 TL TR BL、第 5 欄 內角 BR、水、水＋石頭
+  set.river = {};
+  for (let cy = 0; cy < 3; cy++) for (let cx = 0; cx < 3; cx++) set.river[cx + ',' + cy] = tileOf(img.river, cx, cy);
+  set.riverIn = { TL: tileOf(img.river, 3, 0), TR: tileOf(img.river, 3, 1), BL: tileOf(img.river, 3, 2), BR: tileOf(img.river, 4, 0) };
+  set.water = [tileOf(img.river, 4, 1), tileOf(img.river, 4, 2)];
+  // 山壁（5×3）：(1,1) 山頂、(1,2) 山頂下緣、第 4 欄 山壁 普通／藤蔓／洞穴、第 5 欄 瀑布 上中下
+  set.cliff = { top: tileOf(img.cliff, 1, 1), rim: tileOf(img.cliff, 1, 2), face: [0, 1, 2].map(r => tileOf(img.cliff, 3, r)), fall: [0, 1, 2].map(r => tileOf(img.cliff, 4, r)) };
   set.pond = {};
   for (let cy = 0; cy < 3; cy++) for (let cx = 0; cx < 3; cx++) set.pond[cx + ',' + cy] = tileOf(img.pond, cx, cy);
   return set;
@@ -49,7 +56,11 @@ function bakeGround(map, ts) {
   const wide = new Set(), path = new Set(), pond = new Set();
   for (const [x0, y0, x1, y1] of map.wide) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) wide.add(key(x, y));
   for (const [x, y] of map.path) path.add(key(x, y));
-  { const [x0, y0, x1, y1] = map.pond; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) pond.add(key(x, y)); }
+  if (map.pond) { const [x0, y0, x1, y1] = map.pond; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) pond.add(key(x, y)); }
+  const river = new Set(), bridge = new Set(), cl = map.cliff;
+  for (const [x0, y0, x1, y1] of map.river || []) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) river.add(key(x, y));
+  for (const [x0, y0, x1, y1] of map.bridge || []) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) bridge.add(key(x, y));
+  const isFall = (x, y) => cl && x === cl.fall && y >= cl.rows - 2 && y <= cl.rows;
   const inb = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
   const [c, g] = makeCanvas(W * T, H * T);
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -58,6 +69,23 @@ function bakeGround(map, ts) {
     const r = rnd();
     let tile = ts.grass[r < 0.75 ? 0 : r < 0.88 ? 1 : 2];
     const k = key(x, y);
+    // 山壁：最上面是山頂，再來是山頂下緣、山壁正面；瀑布從下緣流到山腳
+    if (cl && (y < cl.rows || isFall(x, y))) {
+      if (!isFall(x, y)) g.drawImage(tile, x * T, y * T);
+      const t = isFall(x, y) ? ts.cliff.fall[y - (cl.rows - 2)] : y < cl.rows - 2 ? ts.cliff.top : y === cl.rows - 2 ? ts.cliff.rim
+        : ts.cliff.face[cl.cave && cl.cave.includes(x) ? 2 : cl.vines && cl.vines.includes(x) ? 1 : 0];
+      g.drawImage(t, x * T, y * T); blocked.add(k); continue;
+    }
+    // 小河：自動接邊；瀑布那一格算成水；地圖外也算水（河流出地圖）
+    if (river.has(k)) {
+      const isR = (dx, dy) => { const xx = x + dx, yy = y + dy; return river.has(key(xx, yy)) || isFall(xx, yy) || (!inb(xx, yy) && yy >= H); };
+      const cx = !isR(-1, 0) ? 0 : !isR(1, 0) ? 2 : 1, cy = !isR(0, -1) ? 0 : !isR(0, 1) ? 2 : 1;
+      let t = ts.river[cx + ',' + cy];
+      if (cx === 1 && cy === 1) t = !isR(-1, -1) ? ts.riverIn.TL : !isR(1, -1) ? ts.riverIn.TR : !isR(-1, 1) ? ts.riverIn.BL : !isR(1, 1) ? ts.riverIn.BR : ts.water[rnd() < 0.08 ? 1 : 0];
+      g.drawImage(t, x * T, y * T);
+      if (!bridge.has(k)) blocked.add(k);
+      continue;
+    }
     if (wide.has(k)) {
       const isW = (dx, dy) => wide.has(key(x + dx, y + dy)) || path.has(key(x + dx, y + dy)) || !inb(x + dx, y + dy);
       const cx = !isW(-1, 0) ? 0 : !isW(1, 0) ? 2 : 1, cy = !isW(0, -1) ? 0 : !isW(0, 1) ? 2 : 1;

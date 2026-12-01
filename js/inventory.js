@@ -383,3 +383,47 @@ async function handleOverflow() {
     }
   }
 }
+
+// ---------- 睡覺：旅館、艾倫的家 ----------
+// 睡到隔天早上 7 點：站著的人 HP、MP 全滿、解毒；倒下的人要去教會
+async function sleepUntilMorning(where) {
+  S.busy = true;
+  await fadeTo(1, 500);
+  if (S.minutes >= 7 * 60) S.day++;
+  S.minutes = 7 * 60;
+  const downed = [];
+  for (const m of S.party) {
+    if (m.hp <= 0) { downed.push(heroName(m)); continue; }
+    const st = heroStats(m); m.hp = st.hp; m.mp = st.mp; delete m.poison;
+  }
+  for (const n of S.npcs) { n.path = null; n.target = null; }
+  await fadeTo(0, 500); S.busy = false;
+  sfx('heal');
+  await say(null, [`${where}睡了一晚。早上了，精神飽滿！`, ...(downed.length ? [`（${downed.join('、')}還倒著，要去教會才能救起來）`] : [])]);
+}
+const INN_PRICE = 30;
+async function innMenu() {
+  const i = await choose(`旅館「月眠亭」：「歡迎！住一晚 ${INN_PRICE} G，附早餐喔。」`, [`住一晚（${INN_PRICE} G）`, '不用了']);
+  if (i !== 0) return;
+  if (S.gold < INN_PRICE) return say(null, ['「哎呀，錢好像不太夠呢……」']);
+  S.gold -= INN_PRICE; sfx('coin');
+  await sleepUntilMorning('在旅館');
+}
+// 艾倫的家：① 清理（只要錢）→ 可以睡覺；② 修屋頂和牆、③ 擺設（之後：錢＋素材＋村民的小任務）
+const HOME_CLEAN = 100;
+async function homeMenu() {
+  const st = S.flags.home || 0;
+  if (st === 0) {
+    await say(null, ['這是你的家……說是家，其實是村長借你的破木屋。', '屋頂破了好幾個洞，地上全是灰塵，窗戶也用木板釘死了。']);
+    const i = await choose(`要花 ${HOME_CLEAN} G 請人幫忙清理嗎？（清理好就能在這裡睡覺）`, [`清理（${HOME_CLEAN} G）`, '先不要']);
+    if (i !== 0) return;
+    if (S.gold < HOME_CLEAN) return say(null, ['錢不夠……先去賺點錢吧。']);
+    S.gold -= HOME_CLEAN; S.flags.home = 1; sfx('levelup');
+    return say(null, ['掃掉灰塵、搬走破掉的木板，總算有個能睡覺的地方了。', '（之後可以免費在家裡睡覺。屋頂和牆壁還要再修）']);
+  }
+  const next = st === 1 ? '修屋頂和牆壁（之後開放）' : st === 2 ? '布置房間（之後開放）' : null;
+  const opts = ['睡到早上（免費）', ...(next ? [next] : []), '離開'];
+  const i = await choose('你的家。', opts);
+  if (i === 0) return sleepUntilMorning('在家裡');
+  if (next && i === 1) return say(null, ['要修房子，除了錢，還需要木材、礦石這些素材，', '也得找村民幫忙才行。（這部分之後開放）']);
+}

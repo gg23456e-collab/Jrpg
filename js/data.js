@@ -4,67 +4,104 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.9.9';
-const VERSION_NOTE = '戰鬥介面換成羊皮紙：行動順序、頭像、指令圖示、敵人名牌';
+const VERSION = 'v0.10.0';
+const VERSION_NOTE = '村子重蓋：靠山、瀑布、小河、廣場、15 棟建築、旅館、艾倫的家';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
-  w: 24, h: 16,
+  w: 48, h: 32,
   music: 'village',
-  // 地面：寬的泥土地（矩形，自動接邊）、一格寬的小路、池塘
-  wide: [[0, 8, 23, 10], [10, 11, 12, 15]],
+  // 配置草圖：concept/village-sketch.png。北邊靠山，瀑布和小河往南流，正中間是廣場
+  // 地面：寬的泥土地（矩形，自動接邊）、一格寬的小路
+  wide: [[0, 13, 47, 14], [17, 10, 23, 17], [19, 18, 20, 31]],
   path: [
-    ...range(11, 14).map(y => [6, y]), ...range(0, 6).map(x => [x, 12]),
-    ...range(4, 7).map(y => [17, y]), ...range(17, 23).map(x => [x, 4]),
+    ...range(15, 19).map(y => [3, y]), ...range(3, 28).map(x => [x, 20]),       // 西南住宅區的小巷
+    ...range(11, 12).map(y => [14, y]),                                           // 羅莎婆婆家
+    ...range(11, 12).map(y => [40, y]),                                           // 藥草屋
+    ...range(6, 12).map(y => [44, y]), ...range(45, 47).map(x => [x, 6]),         // 往山丘的小路
+    ...range(15, 19).map(y => [35, y]), ...range(36, 38).map(x => [x, 20]),       // 艾倫的家
+    ...range(9, 28).map(x => [x, 27]),                                            // 農地的小路
   ],
-  pond: [15, 11, 19, 13],
+  // 小河（矩形，2 格寬）、橋（可以走）、北邊的山壁（上面 rows 格）和瀑布
+  river: [[29, 5, 31, 6], [30, 7, 33, 8], [32, 9, 33, 31]],
+  bridge: [[32, 13, 33, 14]],
+  cliff: { rows: 4, fall: 30, cave: [8], vines: [4, 17, 25, 39, 45] },
   // 走到地圖邊緣時的提示
   exits: [
-    { x: 23, y: 8, w: 1, h: 3, text: '往東是通往王都的大路（還沒開放）' },
-    { x: 10, y: 15, w: 3, h: 1, text: '往南是草原（還沒開放）' },
-    { x: 0, y: 12, w: 1, h: 1, text: '往西的小路通往森林（還沒開放）' },
-    { x: 23, y: 4, w: 1, h: 1, text: '這條小路通往山丘（還沒開放）' },
+    { x: 47, y: 13, w: 1, h: 2, text: '往東是通往王都的大路（還沒開放）' },
+    { x: 19, y: 31, w: 2, h: 1, text: '往南的路還在整修（還沒開放）' },
+    { x: 47, y: 6, w: 1, h: 1, text: '這條小路通往山丘（還沒開放）' },
   ],
   // 走進這些範圍就換地圖
-  links: [{ x: 0, y: 8, w: 1, h: 3, to: 'field', at: [26.2, 9.6] }],
+  links: [{ x: 0, y: 13, w: 1, h: 2, to: 'field', at: [26.2, 9.6] }],
   objects: [
-    // 建築：door 是門在圖片中的水平位置（0～1）
-    { img: 'cottage', x: 4.6, y: 8.15, kind: 'building', door: 0.5, storage: true, text: ['村長的家。', '村長說儲藏室可以借你放東西。'] },
-    { img: 'tavern', x: 8.6, y: 8.15, kind: 'building', door: 0.43, shop: 'tavern', text: ['酒館「醉月亭」。裡面傳來熱鬧的笑聲……（室內還沒做好，找門口的瑪莎買東西）'] },
-    { img: 'smith', x: 13.6, y: 8.15, kind: 'building', door: 0.45, shop: 'smith', text: ['葛倫的鐵匠鋪。爐火燒得正旺。'] },
-    { img: 'church', x: 19.0, y: 8.15, kind: 'building', door: 0.5, heal: true, text: ['小小的教會。門口刻著「願光指引迷途之人」。'] },
-    { img: 'well', x: 15.5, y: 6.9, kind: 'prop', text: ['井水清澈見底，映著藍天。'] },
-    { img: 'lamp', x: 6.4, y: 8.1, kind: 'lamp' },
-    { img: 'lamp', x: 11.9, y: 8.1, kind: 'lamp' },
-    { img: 'lamp', x: 20.6, y: 11.2, kind: 'lamp' },
-    { img: 'barrel', x: 10.9, y: 8.05, kind: 'prop' },
-    { img: 'crates', x: 16.2, y: 8.1, kind: 'prop' },
-    { img: 'signpost', x: 13.45, y: 11.5, kind: 'thin', text: ['路標：', '← 西　迷霧森林　　東 →　王都'] },
-    { img: 'haybale', x: 4.2, y: 11.0, kind: 'prop' },
-    { img: 'rock', x: 22.0, y: 13.2, kind: 'prop' },
-    { img: 'bench', x: 8.4, y: 14.3, kind: 'prop', text: ['一張舊長椅。坐上去會嘎吱作響。'] },
-    { img: 'market-stall', x: 14.0, y: 13.4, kind: 'prop', shop: 'rosa', text: ['蔬果攤。'] },
-    { img: 'wagon', x: 8.3, y: 11.6, kind: 'prop', shop: 'marco', when: 'marco', text: ['旅行商人馬可的篷車。貨物堆得滿滿的。'] },
-    { img: 'noticeboard', x: 4.6, y: 14.9, kind: 'prop', text: () => {
+    // 建築：door 是門在圖片中的水平位置（0～1），doorAt 是門要對準的 x（格）
+    { img: 'bld_inn', doorAt: 5.5, y: 13.15, kind: 'building', door: 0.44, inn: true, text: ['旅館「月眠亭」。招牌上畫著床和月亮。'] },
+    { img: 'tavern', doorAt: 11.0, y: 13.15, kind: 'building', door: 0.43, shop: 'tavern', text: ['酒館「醉月亭」。裡面傳來熱鬧的笑聲……（室內還沒做好，找門口的瑪莎買東西）'] },
+    { img: 'bld_house3', doorAt: 14.6, y: 11.15, kind: 'building', door: 0.51, text: ['羅莎婆婆的家。門邊的菜圃種著高麗菜。', '（室內還沒做好）'] },
+    { img: 'church', doorAt: 20.0, y: 10.15, kind: 'building', door: 0.5, heal: true, text: ['小小的教會。門口刻著「願光指引迷途之人」。'] },
+    { img: 'cottage', doorAt: 26.0, y: 13.15, kind: 'building', door: 0.5, storage: true, text: ['村長的家。', '村長說儲藏室可以借你放東西。'] },
+    { img: 'bld_mill', doorAt: 30.1, y: 13.15, kind: 'building', door: 0.40, text: ['水車磨坊。水車嘎啦嘎啦地轉著，裡面傳來石磨的聲音。', '（室內還沒做好）'] },
+    { img: 'bld_herb', doorAt: 40.0, y: 11.15, kind: 'building', door: 0.51, text: ['藥草屋。門口掛著曬乾的藥草，聞起來有點苦。', '（現在沒有人住。之後會有人搬來）'] },
+    { img: 'bld_house2', doorAt: 5.0, y: 20.15, kind: 'building', door: 0.56, text: ['衛兵洛克的家。門口擺著劈好的柴。', '（室內還沒做好）'] },
+    { img: 'bld_house1', doorAt: 10.0, y: 20.15, kind: 'building', door: 0.5, text: ['瑪莎的家。窗台的花開得很漂亮。', '（室內還沒做好）'] },
+    { img: 'bld_house2', doorAt: 15.0, y: 20.15, kind: 'building', door: 0.56, text: ['小葵的家。門上掛著一個小小的狐狸木雕。', '（室內還沒做好）'] },
+    { img: 'smith', doorAt: 25.0, y: 20.15, kind: 'building', door: 0.45, shop: 'smith', text: ['葛倫的鐵匠鋪。爐火燒得正旺。'] },
+    { img: 'bld_allen1', doorAt: 38.0, y: 20.15, kind: 'building', door: 0.64, home: true, when: 'home01' },
+    { img: 'bld_allen2', doorAt: 38.0, y: 20.15, kind: 'building', door: 0.66, home: true, when: 'home2' },
+    { img: 'bld_allen3', doorAt: 38.0, y: 20.15, kind: 'building', door: 0.60, home: true, when: 'home3' },
+    { img: 'bld_house1', doorAt: 12.0, y: 27.15, kind: 'building', door: 0.5, text: ['農家。門口堆著剛收成的麥子。', '（室內還沒做好）'] },
+    { img: 'bld_barn', doorAt: 16.5, y: 27.15, kind: 'building', door: 0.61, text: ['穀倉。裡面堆滿了乾草，旁邊的雞舍傳來咕咕聲。', '（室內還沒做好）'] },
+    { img: 'bld_house3', doorAt: 25.0, y: 27.15, kind: 'building', door: 0.51, text: ['農家。院子裡曬著辣椒。', '（室內還沒做好）'] },
+    // 橋（平的，走在上面）
+    { img: 'bridge', x: 33.0, y: 15.0, kind: 'flat' },
+    // 廣場
+    { img: 'well', x: 22.4, y: 12.3, kind: 'prop', text: ['井水清澈見底，映著藍天。'] },
+    { img: 'noticeboard', x: 17.9, y: 12.3, kind: 'prop', text: () => {
       const m = marcoSchedule();
       return ['告示板：', '「徵求：剷除村外的史萊姆。報酬 50 金幣。」（任務功能還在做）',
         m.here ? `「馬可商行　本次停留到 ${m.days} 天後，歡迎光臨！」` : `「馬可商行　大約 ${m.days} 天後回到艾爾菲村」`];
     } },
-    { img: 'flowerbed', x: 1.9, y: 7.6, kind: 'prop' },
-    { img: 'fence', x: 18.0, y: 6.4, kind: 'fence' },
-    { img: 'fence', x: 19.9, y: 6.4, kind: 'fence' },
-    { img: 'fence', x: 21.8, y: 6.4, kind: 'fence' },
-    { img: 'campfire', x: 2.0, y: 14.4, kind: 'prop', light: true, text: ['營火劈啪作響，暖洋洋的。'] },
-    { img: 'oak', x: 12.6, y: 5.0, kind: 'tree' },
-    { img: 'pine', x: 3.0, y: 4.6, kind: 'tree' },
-    { img: 'cherry', x: 10.3, y: 4.8, kind: 'tree' },
-    { img: 'bush', x: 7.0, y: 4.0, kind: 'prop' },
-    { img: 'apple', x: 21.3, y: 14.8, kind: 'tree', text: ['蘋果樹。樹上結滿了紅色的果實。'] },
-    { img: 'berry-bush', x: 14.8, y: 15.2, kind: 'prop' },
-    { img: 'stump', x: 1.6, y: 11.85, kind: 'prop' },
+    { img: 'market-stall', x: 17.9, y: 17.0, kind: 'prop', shop: 'rosa', text: ['蔬果攤。'] },
+    { img: 'wagon', x: 22.5, y: 17.3, kind: 'prop', shop: 'marco', when: 'marco', text: ['旅行商人馬可的篷車。貨物堆得滿滿的。'] },
+    { img: 'signpost', x: 2.2, y: 12.9, kind: 'thin', text: ['路標：', '← 西　草原、古代遺跡', '東 →　王都', '↑ 東北　山丘'] },
+    // 路燈
+    ...[[8.0, 15.6], [16.4, 15.6], [24.6, 15.6], [36.6, 15.6], [43.0, 12.9], [19.0, 9.9], [21.0, 9.9]].map(([x, y]) => ({ img: 'lamp', x, y, kind: 'lamp' })),
+    { img: 'stone-lantern', x: 34.3, y: 12.6, kind: 'prop' },
+    // 生活感
+    { img: 'planter', x: 2.8, y: 13.0, kind: 'prop' },
+    { img: 'barrel', x: 13.4, y: 13.05, kind: 'prop' },
+    { img: 'campfire', x: 8.4, y: 17.6, kind: 'prop', light: true, text: ['營火劈啪作響，暖洋洋的。'] },
+    { img: 'bench', x: 6.2, y: 17.6, kind: 'prop', text: ['一張舊長椅。坐上去會嘎吱作響。'] },
+    { img: 'firewood', x: 7.6, y: 19.6, kind: 'prop' },
+    { img: 'laundry', x: 12.4, y: 19.6, kind: 'prop', text: ['晾著的衣服在風裡飄。'] },
+    { img: 'mailbox', x: 17.0, y: 19.9, kind: 'thin' },
+    { img: 'trough', x: 27.9, y: 19.8, kind: 'prop' },
+    { img: 'herb-rack', x: 42.0, y: 11.0, kind: 'prop', text: ['曬藥草的架子。'] },
+    { img: 'wheelbarrow', x: 39.8, y: 19.9, kind: 'prop' },
+    { img: 'haycart', x: 22.8, y: 24.6, kind: 'prop' },
+    { img: 'haybale', x: 18.0, y: 29.0, kind: 'prop' },
+    { img: 'hen', x: 14.6, y: 28.7, kind: 'small' },
+    { img: 'hen-chicks', x: 16.4, y: 29.6, kind: 'small' },
+    { img: 'hen', x: 12.6, y: 29.9, kind: 'small' },
+    { img: 'scarecrow', x: 6.3, y: 24.4, kind: 'thin', text: ['稻草人。笑得有點詭異。'] },
+    ...[[3.0, 23.6], [4.6, 23.6], [8.0, 23.6], [3.0, 25.4], [4.6, 25.4], [6.2, 25.4], [8.0, 25.4]].map(([x, y], i) => ({ img: ['field-cabbage', 'field-wheat', 'field-sprout'][i % 3], x, y, kind: 'prop' })),
+    ...[[3.6, 29.6], [5.2, 29.6], [6.8, 29.6], [27.6, 24.0], [29.2, 24.0], [27.6, 25.8], [29.2, 25.8]].map(([x, y], i) => ({ img: ['field-wheat', 'field-sprout', 'field-cabbage'][i % 3], x, y, kind: 'prop' })),
+    { img: 'flowerbed', x: 23.8, y: 9.8, kind: 'prop' },
+    { img: 'apple', x: 45.0, y: 18.0, kind: 'tree', text: ['蘋果樹。樹上結滿了紅色的果實。'] },
+    { img: 'berry-bush', x: 41.6, y: 22.0, kind: 'prop' },
+    { img: 'stump', x: 36.0, y: 9.2, kind: 'prop' },
+    { img: 'rock', x: 23.6, y: 6.2, kind: 'prop' },
+    { img: 'bush', x: 25.0, y: 8.4, kind: 'prop' },
+    // 山壁上的洞穴（之後的地點）
+    { img: 'rock', x: 8.5, y: 4.9, kind: 'prop', text: ['山壁上有一個黑漆漆的洞穴，吹出冷冷的風……', '（還進不去）'] },
+    // 樹
+    ...[[12.5, 6.5], [15.0, 5.6], [5.0, 6.2], [2.0, 8.0], [36.0, 5.6], [39.0, 7.2], [46.0, 10.0], [44.5, 24.5], [42.0, 28.0], [34.8, 27.0], [37.0, 29.5], [10.0, 6.0], [1.5, 22.0], [1.6, 28.0], [23.6, 22.0], [30.6, 21.5]].map(([x, y], i) => ({ img: ['oak', 'pine', 'cherry', 'pine', 'oak', 'apple'][i % 6], x, y, kind: 'tree' })),
+    // 山上的樹
+    ...[3, 11, 19, 36, 42].map((x, i) => ({ img: i % 2 ? 'pine' : 'oak', x, y: 1.9, kind: 'tree' })),
   ],
-  // 邊界的樹（留出出口）
-  border: { openings: { top: [], left: [8, 9, 10, 12], right: [4, 8, 9, 10], bottom: [10, 11, 12] } },
+  // 邊界的樹（留出出口）；上面是山，不種
+  border: { noTop: true, from: 5, openings: { top: [], left: [13, 14], right: [6, 13, 14], bottom: [19, 20] } },
 };
 
 const NPCS = [
@@ -72,10 +109,10 @@ const NPCS = [
     id: 'chief', name: '村長 巴特', sheet: 'chief', speed: 26,
     // 作息：幾點到幾點在哪裡做什麼（home = 回家，看不到人）
     schedule: [
-      { from: 6, to: 21, act: 'wander', area: [5.5, 8.6, 12, 10.6] },
-      { from: 21, to: 6, act: 'home', at: [4.6, 8.6] },
+      { from: 6, to: 21, act: 'wander', area: [17.6, 13.3, 22.6, 16.2] },        // 在廣場散步
+      { from: 21, to: 6, act: 'home', at: [26.0, 13.2] },
     ],
-    start: [7, 9.2],
+    start: [21.0, 15.0],
     recruit() { return { ok: false, lines: ['哈哈哈，我這把老骨頭？', '年輕時我也跟過冒險隊……但現在，村子更需要我。'] }; },
     talk(ctx) {
       if (ctx.hour >= 19 || ctx.hour < 6) return ['這麼晚了還不睡？', '夜裡別往村外跑，最近野狼多了起來。'];
@@ -94,12 +131,12 @@ const NPCS = [
   {
     id: 'smith', name: '鐵匠 葛倫', sheet: 'smith', speed: 34,
     schedule: [
-      { from: 6, to: 8, act: 'stand', at: [12.4, 8.75], face: 'down' },
-      { from: 8, to: 18, act: 'stand', at: [13.6, 8.75], face: 'down' },
-      { from: 18, to: 22, act: 'stand', at: [9.6, 8.85], face: 'left' },
-      { from: 22, to: 6, act: 'home', at: [13.6, 8.6] },
+      { from: 6, to: 8, act: 'stand', at: [26.6, 20.7], face: 'down' },
+      { from: 8, to: 18, act: 'stand', at: [25.0, 20.75], face: 'down' },
+      { from: 18, to: 22, act: 'stand', at: [12.4, 13.8], face: 'up' },          // 在酒館門口喝酒
+      { from: 22, to: 6, act: 'home', at: [25.0, 20.2] },
     ],
-    start: [13.6, 8.75],
+    start: [25.0, 20.75],
     talk(ctx) {
       if (ctx.hour >= 18) return pick([['收工了！', '今天的酒……你請？哈哈，開玩笑的。'], ['打了一整天的鐵，肩膀痠死了。']]);
       if (!ctx.flags.metSmith) {
@@ -116,12 +153,12 @@ const NPCS = [
   },  {
     id: 'martha', name: '酒館老闆娘 瑪莎', sheet: 'tavernkeeper', speed: 32,
     schedule: [
-      { from: 7, to: 11, act: 'stand', at: [8.1, 8.8], face: 'down' },
-      { from: 11, to: 17, act: 'wander', area: [7, 8.6, 10.5, 9.8] },
-      { from: 17, to: 23, act: 'stand', at: [7.7, 8.75], face: 'down' },
-      { from: 23, to: 7, act: 'home', at: [8.2, 8.6] },
+      { from: 7, to: 11, act: 'stand', at: [10.2, 13.75], face: 'down' },
+      { from: 11, to: 17, act: 'wander', area: [9.4, 13.4, 12.6, 14.6] },
+      { from: 17, to: 23, act: 'stand', at: [10.2, 13.75], face: 'down' },
+      { from: 23, to: 7, act: 'home', at: [10.0, 20.2] },                         // 回西南邊的家
     ],
-    start: [8.1, 8.8],
+    start: [10.2, 13.75],
     recruit() { return { ok: false, lines: ['我走了，誰來顧醉月亭？', '想找夥伴的話，晚上來酒館看看吧，常有冒險者在。'] }; },
     talk(ctx) {
       if (!ctx.flags.metMartha) {
@@ -135,12 +172,12 @@ const NPCS = [
   {
     id: 'elvin', name: '神父 艾爾文', sheet: 'priest', speed: 24,
     schedule: [
-      { from: 6, to: 12, act: 'stand', at: [19.0, 8.75], face: 'down' },
-      { from: 12, to: 17, act: 'wander', area: [16.5, 9.2, 21.5, 10.5] },
-      { from: 17, to: 21, act: 'stand', at: [19.6, 8.8], face: 'down' },
-      { from: 21, to: 6, act: 'home', at: [19.0, 8.6] },
+      { from: 6, to: 12, act: 'stand', at: [20.0, 10.8], face: 'down' },
+      { from: 12, to: 17, act: 'wander', area: [17.6, 10.6, 22.6, 12.8] },
+      { from: 17, to: 21, act: 'stand', at: [20.8, 10.8], face: 'down' },
+      { from: 21, to: 6, act: 'home', at: [20.0, 10.2] },
     ],
-    start: [19.0, 8.75],
+    start: [20.0, 10.8],
     recruit() { return { ok: false, lines: ['我必須守著這座教會。', '受了傷、或是同伴倒下了，就回來吧。我會在這裡等你們。'] }; },
     talk(ctx) {
       if (!ctx.flags.metElvin) {
@@ -153,10 +190,10 @@ const NPCS = [
   },  {
     id: 'guard', name: '衛兵 洛克', sheet: 'guard', speed: 40,
     schedule: [
-      { from: 6, to: 20, act: 'patrol', points: [[2.5, 9.9], [11.2, 9.9], [11.2, 13.5], [11.2, 9.9], [21.8, 9.9], [11.2, 9.3]] },
-      { from: 20, to: 6, act: 'stand', at: [22.2, 9.0], face: 'left' },
+      { from: 6, to: 20, act: 'patrol', points: [[2.0, 14.0], [11.0, 14.0], [20.0, 14.0], [20.0, 22.0], [20.0, 14.0], [30.0, 14.0], [38.0, 14.0], [45.5, 14.0], [20.0, 14.0]] },
+      { from: 20, to: 6, act: 'stand', at: [1.8, 13.5], face: 'right' },            // 晚上守西邊的村口
     ],
-    start: [15, 9.9],
+    start: [20, 14.0],
     talk(ctx) {
       if (!ctx.flags.metGuard) {
         ctx.flags.metGuard = true;
@@ -174,12 +211,12 @@ const NPCS = [
   {
     id: 'lia', name: '精靈法師 莉雅', sheet: 'lia', speed: 34,
     schedule: [
-      { from: 7, to: 12, act: 'stand', at: [17.2, 7.6], face: 'left' },         // 在井邊看書
-      { from: 12, to: 18, act: 'wander', area: [15.0, 9.2, 17.5, 10.4] },
-      { from: 18, to: 23, act: 'stand', at: [9.5, 9.05], face: 'up' },           // 在酒館門口
-      { from: 23, to: 7, act: 'home', at: [8.6, 8.6] },                           // 住在酒館二樓
+      { from: 7, to: 12, act: 'stand', at: [23.6, 12.2], face: 'left' },         // 在井邊看書
+      { from: 12, to: 18, act: 'wander', area: [26.0, 5.6, 28.4, 8.6] },        // 在瀑布邊
+      { from: 18, to: 23, act: 'stand', at: [11.8, 13.8], face: 'up' },           // 在酒館門口
+      { from: 23, to: 7, act: 'home', at: [5.5, 13.2] },                          // 住在旅館
     ],
-    start: [16.9, 7.6],
+    start: [23.6, 12.2],
     talk(ctx) {
       if (!ctx.flags.metLia) {
         ctx.flags.metLia = true;
@@ -197,12 +234,12 @@ const NPCS = [
   {
     id: 'bro', name: '矮人神官 布羅', sheet: 'bro', speed: 26,
     schedule: [
-      { from: 7, to: 12, act: 'stand', at: [20.4, 9.0], face: 'left' },          // 在教會幫忙
-      { from: 12, to: 17, act: 'wander', area: [15.5, 10.3, 19.5, 10.7] },
-      { from: 17, to: 23, act: 'stand', at: [10.5, 9.1], face: 'up' },           // 在酒館喝酒
-      { from: 23, to: 7, act: 'home', at: [8.6, 8.6] },
+      { from: 7, to: 12, act: 'stand', at: [21.4, 10.9], face: 'left' },          // 在教會幫忙
+      { from: 12, to: 17, act: 'wander', area: [17.6, 15.2, 22.6, 16.4] },
+      { from: 17, to: 23, act: 'stand', at: [13.0, 13.9], face: 'up' },           // 在酒館喝酒
+      { from: 23, to: 7, act: 'home', at: [5.5, 13.2] },                          // 住在旅館
     ],
-    start: [20.4, 9.0],
+    start: [21.4, 10.9],
     talk(ctx) {
       if (!ctx.flags.metBro) {
         ctx.flags.metBro = true;
@@ -221,8 +258,8 @@ const NPCS = [
     id: 'fei', name: '貓族盜賊 菲', sheet: 'fei', speed: 52,
     schedule: [
       { from: 8, to: 17, act: 'wander', map: 'field', area: [2.6, 6.3, 8.0, 7.3] },   // 躲在村外草原
-      { from: 17, to: 21, act: 'stand', at: [7.0, 12.5], face: 'right' },              // 在篷車旁邊晃
-      { from: 21, to: 8, act: 'home', at: [0.4, 12.4] },
+      { from: 17, to: 21, act: 'stand', at: [24.0, 16.6], face: 'left' },              // 在篷車旁邊晃
+      { from: 21, to: 8, act: 'home', at: [0.4, 13.5] },
     ],
     start: [5, 6.8], map: 'field',
     talk(ctx) {
@@ -241,10 +278,10 @@ const NPCS = [
   {
     id: 'marco', name: '旅行商人 馬可', sheet: 'merchant', speed: 30,
     schedule: [
-      { from: 7, to: 19, act: 'stand', at: [9.85, 11.75], face: 'left' },
-      { from: 19, to: 7, act: 'home', at: [9.85, 11.75] },   // 睡在篷車裡
+      { from: 7, to: 19, act: 'stand', at: [20.9, 17.6], face: 'right' },
+      { from: 19, to: 7, act: 'home', at: [22.5, 17.4] },   // 睡在篷車裡
     ],
-    start: [9.85, 11.75],
+    start: [20.9, 17.6],
     away: () => !marcoHere(),   // 不在村裡的日子（去王都進貨）
     recruit() { return { ok: false, lines: ['我是商人，不是戰士啊！', '不過……要是哪天你們去王都，搭個順風車倒是可以。'] }; },
     talk(ctx) {
@@ -259,12 +296,12 @@ const NPCS = [
   {
     id: 'rosa', name: '羅莎婆婆', sheet: 'granny', speed: 20,
     schedule: [
-      { from: 6, to: 10, act: 'wander', area: [2.4, 10.7, 5.6, 11.3] },          // 在西邊的田裡
-      { from: 10, to: 16, act: 'stand', at: [14.0, 13.95], face: 'down' },     // 在蔬果攤賣菜
-      { from: 16, to: 20, act: 'stand', at: [3.0, 14.1], face: 'left' },       // 營火旁
-      { from: 20, to: 6, act: 'home', at: [0.4, 12.4] },                         // 回村子西邊的農舍
+      { from: 6, to: 10, act: 'wander', area: [13.2, 11.4, 15.8, 12.6] },         // 照顧門口的菜圃
+      { from: 10, to: 16, act: 'stand', at: [17.9, 17.65], face: 'down' },        // 在蔬果攤賣菜
+      { from: 16, to: 20, act: 'stand', at: [9.4, 17.7], face: 'left' },          // 營火旁
+      { from: 20, to: 6, act: 'home', at: [14.6, 11.2] },
     ],
-    start: [14.0, 13.95],
+    start: [17.9, 17.65],
     recruit() { return { ok: false, lines: ['我這把老骨頭，就不跟你們年輕人跑了。', '田裡的紅蘿蔔可不會自己長大。'] }; },
     talk(ctx) {
       if (ctx.flags.metRosa && ctx.book.slime && !ctx.book.slime.lore) {
@@ -282,11 +319,11 @@ const NPCS = [
   {
     id: 'aoi', name: '狐族少女 小葵', sheet: 'foxgirl', speed: 46,
     schedule: [
-      { from: 8, to: 17, act: 'wander', area: [12.8, 14.1, 20.2, 14.9] },     // 在池塘邊玩
-      { from: 17, to: 20, act: 'stand', at: [2.6, 13.6], face: 'down' },      // 跟婆婆一起烤火
-      { from: 20, to: 8, act: 'home', at: [0.4, 12.4] },
+      { from: 8, to: 17, act: 'wander', area: [12.4, 28.2, 18.6, 30.2] },        // 在穀倉旁邊追雞
+      { from: 17, to: 20, act: 'stand', at: [8.4, 18.4], face: 'up' },           // 跟婆婆一起烤火
+      { from: 20, to: 8, act: 'home', at: [15.0, 20.2] },
     ],
-    start: [16, 14.4],
+    start: [15.4, 29.0],
     recruit() { return { ok: false, lines: ['我、我想去！', '……可是婆婆說，我還太小了，不可以出村子。'] }; },
     talk(ctx) {
       if (!ctx.flags.metAoi) {
@@ -317,7 +354,7 @@ const FIELD = {
     { x: 0, y: 5, w: 1, h: 1, text: '往西的小路通往迷霧森林（還沒開放）' },
     { x: 22, y: 17, w: 1, h: 1, text: '往南是古代遺跡，聽說裡面是地下城（還沒開放）' },
   ],
-  links: [{ x: 27, y: 8, w: 1, h: 3, to: 'village', at: [1.4, 9.6] }],
+  links: [{ x: 27, y: 8, w: 1, h: 3, to: 'village', at: [1.4, 14.0] }],
   objects: [
     { img: 'signpost', x: 20.6, y: 11.6, kind: 'thin', text: ['路標：', '東 →　艾爾菲村', '↓ 南　古代遺跡'] },
     { img: 'oak', x: 9.5, y: 9.5, kind: 'tree' },

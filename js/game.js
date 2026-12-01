@@ -12,7 +12,7 @@ const DIR_ROW = { down: 0, left: 1, right: 2, up: 3 };
 
 // ---------- 載入素材 ----------
 const FILES = {
-  grassDirt: 'assets/tiles/grass-dirt.png', dirtPath: 'assets/tiles/dirt-path.png', pond: 'assets/tiles/pond.png',
+  grassDirt: 'assets/tiles/grass-dirt.png', dirtPath: 'assets/tiles/dirt-path.png', pond: 'assets/tiles/pond.png', river: 'assets/tiles/river.png', cliff: 'assets/tiles/cliff.png',
   allen: 'assets/chars/allen-walk.png', chief: 'assets/chars/chief-walk.png', smith: 'assets/chars/smith-walk.png',
   tavernkeeper: 'assets/chars/tavernkeeper-walk.png', priest: 'assets/chars/priest-walk.png', guard: 'assets/chars/guard-walk.png',
   merchant: 'assets/chars/merchant-walk.png', foxgirl: 'assets/chars/foxgirl-walk.png', granny: 'assets/chars/granny-walk.png',
@@ -29,6 +29,8 @@ for (const o of ['chest', 'chest-open', 'pillar', 'pillar-broken', 'stairs-down'
 FILES.status = 'assets/icons/status.png';
 for (const b in BATTLE_BGS) FILES['bg_' + b] = `assets/battle/${b}.png`;
 for (const b of ['cottage', 'tavern', 'smith', 'church']) FILES[b] = `assets/buildings/${b}.png`;
+for (const b of ['inn', 'herb', 'mill', 'barn', 'house1', 'house2', 'house3', 'allen1', 'allen2', 'allen3']) FILES['bld_' + b] = `assets/buildings/${b}.png`;
+for (const o of ['bridge', 'field-sprout', 'field-cabbage', 'field-wheat', 'scarecrow', 'hen', 'hen-chicks', 'trough', 'laundry', 'firewood', 'wheelbarrow', 'haycart', 'planter', 'mailbox', 'stone-lantern', 'herb-rack']) FILES[o] = `assets/objects/${o}.png`;
 for (const o of ['well', 'lamp', 'barrel', 'crates', 'signpost', 'haybale', 'rock', 'bench', 'market-stall', 'wagon', 'noticeboard',
   'flowerbed', 'fence', 'campfire', 'oak', 'pine', 'cherry', 'apple', 'bush', 'berry-bush', 'stump', 'dead-tree']) FILES[o] = `assets/objects/${o}.png`;
 FILES.smith_building = FILES.smith; FILES.smith = 'assets/chars/smith-walk.png';
@@ -73,7 +75,7 @@ const S = {
   map: VILLAGE, mapId: 'village', ground: null, blocked: null, objects: [], npcs: [], mapCache: {},
   party: [], bag: [], bagCap: BAG_START, storage: [], shops: {}, buyback: {}, marco: null,
   gold: 20, encounter: 600, fade: 0, busy: false,
-  player: { x: 9.6 * T, y: 9.6 * T, dir: 'down', moving: false, anim: 0 },
+  player: { x: 21.5 * T, y: 14.2 * T, dir: 'down', moving: false, anim: 0 },
   minutes: 8 * 60,           // 從第 1 天 08:00 開始
   day: 0, flags: {},
   dialog: null, toast: 0, cam: { x: 0, y: 0 }, scale: 2,
@@ -103,15 +105,19 @@ function buildMap(map) {
   const tr = ['oak', 'pine', 'cherry', 'pine', 'oak', 'apple', 'pine'];
   let n = 0; const op = map.border.openings, W = map.w, H = map.h;
   const near = (list, v) => list.some(o => Math.abs(o - v) <= 1);
-  for (let x = 0.6; x < W; x += 1.7) if (!near(op.top, x)) objs.push({ img: tr[n++ % tr.length], x, y: 1.6 + (n % 2) * 0.6, kind: 'tree' });
+  if (!map.border.noTop) for (let x = 0.6; x < W; x += 1.7) if (!near(op.top, x)) objs.push({ img: tr[n++ % tr.length], x, y: 1.6 + (n % 2) * 0.6, kind: 'tree' });
   for (let x = 0.8; x < W; x += 1.9) if (!near(op.bottom, x)) objs.push({ img: tr[n++ % tr.length], x, y: H + 0.4, kind: 'tree' });
-  for (let y = 3; y < H; y += 1.6) { if (!near(op.left, y)) objs.push({ img: tr[n++ % tr.length], x: 0.2, y, kind: 'tree' });
+  for (let y = map.border.from || 3; y < H; y += 1.6) { if (!near(op.left, y)) objs.push({ img: tr[n++ % tr.length], x: 0.2, y, kind: 'tree' });
     if (!near(op.right, y)) objs.push({ img: tr[n++ % tr.length], x: W - 0.2, y, kind: 'tree' }); }
   out.objects = objs.map(o => {
     const key = o.img === 'smith' ? 'smith_building' : o.img, im = IMG[key];
-    const w = im.width, h = im.height, fx = o.x * T, fy = o.y * T;
+    const w = im.width, h = im.height;
+    if (o.doorAt != null) o.x = o.doorAt - w / T * (o.door - 0.5);   // 讓門對準小路
+    const fx = o.x * T, fy = o.y * T;
     let box;
-    if (o.kind === 'building') box = [fx - w / 2 + 4, fy - h * 0.62, w - 8, h * 0.62 - 2];
+    if (o.kind === 'flat') box = [0, 0, 0, 0];   // 橋、地毯：可以走在上面
+    else if (o.kind === 'small') box = [fx - 6, fy - 6, 12, 5];   // 雞：很小，不太擋路
+    else if (o.kind === 'building') box = [fx - w / 2 + 4, fy - h * 0.62, w - 8, h * 0.62 - 2];
     else if (o.kind === 'tree') box = [fx - 10, fy - 12, 20, 10];
     else if (o.kind === 'lamp' || o.kind === 'thin') box = [fx - 6, fy - 8, 12, 7];
     else if (o.kind === 'fence') box = [fx - w / 2, fy - 12, w, 10];
@@ -122,7 +128,9 @@ function buildMap(map) {
   return out;
 }
 // 有些物件只在某些時候出現（例如馬可的篷車）
-const WHEN = { marco: () => marcoHere() };
+const WHEN = { marco: () => marcoHere(),
+  // 艾倫的家：0 破的、1 清理過（外觀一樣）、2 修好、3 溫馨
+  home01: () => (S.flags.home || 0) < 2, home2: () => S.flags.home === 2, home3: () => (S.flags.home || 0) >= 3 };
 const objOn = o => !o.when || WHEN[o.when]();
 // 每個 NPC 在哪張地圖（作息裡可以寫 map，預設在村子）
 const npcsHere = () => S.npcs.filter(n => !n.inParty && !(S.fallen && S.fallen[n.id]) && (n.map || 'village') === S.mapId);
@@ -276,8 +284,9 @@ function updateNPC(n, dt) {
     if (who && who !== S.player && n.stuck > 0.4) { n.ghost = 1.2; n.stuck = 0; return; }
     // 被主角擋住：等主角讓開；太久就換個目標
     // 最後一小段被物件擋住（目標點剛好在物件邊）：當作到了
-    if (!who && n.path.length === 1 && n.stuck > 0.6 && plan.act !== 'home') {
+    if (!who && n.path.length === 1 && n.stuck > (plan.act === 'home' ? 0.25 : 0.6)) {
       n.stuck = 0; n.path = null;
+      if (plan.act === 'home' && dist < T * 1.5) { n.x = gx; n.y = gy; n.visible = false; return; }   // 到門口就進去了
       if (plan.act === 'wander') { n.target = null; n.wait = 2 + Math.random() * 4; }
       if (plan.act === 'patrol') { n.pi++; n.wait = 1.5 + Math.random() * 2; }
       if (plan.act === 'stand') { n.x = gx; n.y = gy; }
@@ -319,6 +328,8 @@ function interact() {
   else if (t.obj.heal) churchMenu(t.obj);
   else if (t.obj.shop) shopDoor(t.obj.shop, text);
   else if (t.obj.storage) say(null, text).then(storageMenu);
+  else if (t.obj.inn) innMenu();
+  else if (t.obj.home) homeMenu();
   else if (t.obj.act) { S.keys.clear(); t.obj.act(t.obj); }
   else openDialog(null, text);
 }
@@ -584,7 +595,7 @@ async function battleFinished(result) {
     for (const m of S.party) delete m.poison;
     const lostIn = S.map; dungeonTransit(S.map, VILLAGE);
     S.lastMob = null; if (S.mobs) S.mobs.field = null;
-    useMap('village'); S.player.x = 19 * T; S.player.y = 9.3 * T; S.player.dir = 'down'; resetTrail();
+    useMap('village'); S.player.x = 20 * T; S.player.y = 11.0 * T; S.player.dir = 'down'; resetTrail();
     startMusic(S.map.music, 0.5, 4.0);
     await fadeTo(0, 400); S.busy = false;
     const elvin = S.npcs.find(n => n.id === 'elvin');

@@ -47,7 +47,7 @@ function readSave(i) {
 function hasAnySave() { for (let i = 1; i <= SAVE_SLOTS; i++) if (readSave(i)) return true; return false; }
 function makeSave() {
   return {
-    v: 2, savedAt: Date.now(), mapId: S.mapId,
+    v: 3, savedAt: Date.now(), mapId: S.mapId,
     player: { x: S.player.x, y: S.player.y, dir: S.player.dir },
     minutes: S.minutes, day: S.day, flags: S.flags,
     party: S.party, left: S.left || {}, bag: S.bag, gold: S.gold, encounter: S.encounter,
@@ -70,9 +70,11 @@ function applySave(d) {
   S.dun = d.dun || {}; S.mapCache = {};
   for (const m of S.party) migrateEq(m);
   for (const n of S.npcs) n.inParty = S.party.some(m => m.id === n.id);
-  for (const sn of d.npcs || []) { const n = S.npcs.find(x => x.id === sn.id); if (n) Object.assign(n, sn, { target: null, wait: 0 }); }
+  // v3 之前的村子是舊地圖（24×16）：村子裡的 NPC 位置不要讀，讓他們從新地圖的起點開始
+  for (const sn of d.npcs || []) { const n = S.npcs.find(x => x.id === sn.id); if (!n || ((d.v || 0) < 3 && sn.map === 'village')) continue; Object.assign(n, sn, { target: null, wait: 0, path: null }); }
   useMap(d.mapId);
   Object.assign(S.player, d.player, { moving: false });
+  if ((d.v || 0) < 3 && d.mapId === 'village') { S.player.x = 20 * T; S.player.y = 15.2 * T; }   // 舊村子的位置在新地圖上沒有意義：放到廣場
   resetTrail();
 }
 // 存檔位的說明文字：艾倫 Lv3　春 第2日 14:20　邊境村 艾爾菲
