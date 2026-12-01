@@ -5,6 +5,7 @@
 const MOB_SPEED = { slime: 34, goblin: 50, hornwolf: 70, goldslime: 60, skeleton: 40, bat: 62, ruinslime: 34, gargoyle: 0, ghost: 44 };
 const MOB_CHASE = { slime: 70, goblin: 92, hornwolf: 112, goldslime: 0, skeleton: 80, bat: 108, ruinslime: 70, gargoyle: 100, ghost: 88 };   // 都比主角（132）慢一點，跑得掉
 const MOB_SIGHT = 4.5 * T, MOB_LOSE = 7.5 * T, MOB_RESPAWN = 120;            // 重生：遊戲時間 120 分鐘
+const MOB_LEASH = 5 * T, MOB_GAP = 4 * T, MOB_SAFE = 3;   // 地盤：離出生點最多 5 格；出生點彼此隔 4 格；打完 3 秒安全
 const period = () => S.map.dungeon ? 'all' : inSpan(hourNow(), 19, 6) ? 'night' : 'day';
 
 function mobState(mapId) {
@@ -12,11 +13,12 @@ function mobState(mapId) {
   return S.mobs[mapId] = S.mobs[mapId] || { list: [], dead: [] };
 }
 // 找一個可以站的空位（離主角遠一點）
-function mobSpot() {
+function mobSpot(others = []) {
   for (let k = 0; k < 60; k++) {
     const x = (1.5 + Math.random() * (S.map.w - 3)) * T, y = (2.5 + Math.random() * (S.map.h - 4)) * T;
     if (Math.hypot(x - S.player.x, y - S.player.y) < 7 * T) continue;
     if (mobBlocked(x, y)) continue;
+    if (others.some(m => Math.hypot(m.home[0] - x, m.home[1] - y) < MOB_GAP)) continue;
     if ((S.map.noSpawn || []).some(([x0, y0, x1, y1]) => x / T >= x0 && x / T < x1 + 1 && y / T >= y0 && y / T < y1 + 1)) continue;
     if ((S.map.links || []).some(l => x / T >= l.x - 2 && x / T <= l.x + l.w + 2 && y / T >= l.y - 2 && y / T <= l.y + l.h + 2)) continue;
     return [x, y];
@@ -31,12 +33,12 @@ function mobBlocked(x, y) {
   for (const o of S.objects) { if (!objOn(o)) continue; const [bx, by, bw, bh] = o.box; if (R > bx && L < bx + bw && Bt > by && Tp < by + bh) return true; }
   return false;
 }
-function spawnMob() {
+function spawnMob(others) {
   const sp = SPAWNS[S.mapId], per = period(), pool = sp[per];
   const sum = pool.reduce((s, x) => s + x[1], 0);
   let r = Math.random() * sum, form = pool[0][0];
   for (const [f, w] of pool) if ((r -= w) <= 0) { form = f; break; }
-  const at = mobSpot(); if (!at) return null;
+  const at = mobSpot(others); if (!at) return null;
   return { x: at[0], y: at[1], home: at, form, leader: form[0], per, awake: form[0] !== 'gargoyle', dir: Math.random() < 0.5 ? 'left' : 'right', wait: Math.random() * 2, target: null, chase: false, stun: 0, phase: Math.random() * 3 };
 }
 // 每一格更新
@@ -51,7 +53,7 @@ function updateMobs(dt) {
   st.list = st.list.filter(m => m.per === per || !offscreen(m));
   // 被打倒的過一段時間重生
   st.dead = st.dead.filter(t => t > S.minutes + S.day * 1440);
-  while (st.list.length + st.dead.length < sp.count) { const m = spawnMob(); if (!m) break; st.list.push(m); }
+  while (st.list.length + st.dead.length < sp.count) { const m = spawnMob(st.list); if (!m) break; st.list.push(m); }
   S.safeT = Math.max(0, (S.safeT || 0) - dt);
   for (const m of st.list) {
     m.phase += dt;
@@ -59,6 +61,13 @@ function updateMobs(dt) {
     const d = Math.hypot(p.x - m.x, p.y - m.y), chaseSpd = MOB_CHASE[m.leader] || 0;
     // 石像鬼：裝成雕像不動，走近才醒過來
     if (!m.awake) { if (d < 2.3 * T && S.safeT <= 0) { m.awake = true; m.alert = 0.9; m.chase = true; sfx('alert'); S.quake = 0.2; } else continue; }
+    // 離開地盤太遠：放棄追，走回出生點
+    const fromHome = Math.hypot(m.x - m.home[0], m.y - m.home[1]);
+    if (m.chase && fromHome > MOB_LEASH) { m.chase = false; m.back = true; m.target = null; }
+    if (m.back) {
+      if (fromHome < T) m.back = false;
+      else { mobStep(m, m.home[0] - m.x, m.home[1] - m.y, (MOB_SPEED[m.leader] || 40) * 1.3 * dt); if (m.alert > 0) m.alert -= dt; continue; }
+    }
     if (!ignore && chaseSpd && S.safeT <= 0 && (d < MOB_SIGHT || (m.chase && d < MOB_LOSE))) {
       if (!m.chase) { m.chase = true; m.alert = 0.6; }
       mobStep(m, p.x - m.x, p.y - m.y, chaseSpd * dt);
@@ -100,7 +109,15 @@ function mobAfterBattle(result) {
   if (!m) return;
   const st = mobState(S.mapId);
   if (result === 'win') { st.list = st.list.filter(x => x !== m); st.dead.push(S.map.dungeon ? Infinity : S.minutes + S.day * 1440 + MOB_RESPAWN); }
-  else { m.stun = 3; m.chase = false; S.safeT = 2.5; }
+  else { m.stun = 3; m.chase = false; }
+  // 不管輸贏逃跑：3 秒不會被追；太近的怪物被嚇退
+  S.safeT = MOB_SAFE;
+  const p = S.player;
+  for (const o of st.list) {
+    const dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy) || 1;
+    o.chase = false; o.target = null;
+    if (d < 3 * T) for (let i = 0; i < 24; i++) mobStep(o, dx / d, dy / d, T / 8);
+  }
 }
 // 畫地圖上的怪物（用戰鬥圖的待機格縮小，加一點彈跳）
 function mobDrawList() {
