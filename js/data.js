@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.11.0';
-const VERSION_NOTE = '劍士技能盤（星座）、新技能：斷鋼斬、鐵壁反擊、疾風連斬、背水一戰、看破';
+const VERSION = 'v0.11.1';
+const VERSION_NOTE = '修正：選「不理牠」時求饒的怪物馬上逃走；鐵壁反擊的反擊改成物攻 ×1.2';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -444,7 +444,7 @@ const SKILLS = {
   pierce: { name: '突刺', mp: 3, type: 'phys', power: 1.6, target: 'enemy', desc: '用長槍刺穿，物攻 ×1.6' },
   guardAll: { name: '堅守', mp: 3, type: 'taunt', target: 'self', desc: '三回合內嘲諷值 ×3，替隊友擋攻擊' },
   steelBreak: { name: '斷鋼斬', mp: 8, type: 'phys', power: 3.0, target: 'enemy', exhaust: true, desc: '全力一擊，物攻 ×3.0；用完下回合不能行動' },
-  ironWall: { name: '鐵壁反擊', mp: 6, type: 'ironwall', target: 'self', desc: '2 回合內物防 ×2，每次被打都會反擊（物攻 ×0.8）' },
+  ironWall: { name: '鐵壁反擊', mp: 6, type: 'ironwall', target: 'self', desc: '2 回合內物防 ×2，每次被打都會反擊（物攻 ×1.2）' },
   galeCombo: { name: '疾風連斬', mp: 7, type: 'phys', power: 0.7, hits: 3, shred: 0.1, target: 'enemy', desc: '連砍 3 刀，每刀物攻 ×0.7，每刀讓敵人物防 −10%（最多 −30%，3 回合）' },
   smash: { name: '重錘', mp: 4, type: 'phys', power: 2.0, target: 'enemy', desc: '用鍛造錘全力一擊，物攻 ×2.0' },
 };

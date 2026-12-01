@@ -148,7 +148,7 @@ async function battleLoop() {
     // 回合結束：中毒扣血、狀態倒數
     await tickStatuses();
     await reassemble();
-    if (enemiesGone()) return endBattle('win');
+    if (await onlyBeggars(true) || enemiesGone()) return endBattle('win');
     if (wiped()) return endBattle('lose');
   }
 }
@@ -469,7 +469,7 @@ async function strike(a, t, power, kind, label, status = null) {
   // 反擊：鐵壁反擊（必定）、看破（15%）
   if (!miss && a.side === 'enemy' && t.side === 'party' && t.alive && a.alive && !B.countering && (hasSt(t, 'ironwall') || (hasPassive(t, 'insight') && Math.random() < 0.15))) {
     B.countering = true; popup(t.x, t.y - 60, '反擊', '#ffd75a', 0.9);
-    try { await strike(t, a, 0.8, 'phys', null); } finally { B.countering = false; }
+    try { await strike(t, a, hasSt(t, 'ironwall') ? 1.2 : 0.8, 'phys', null); } finally { B.countering = false; }   // 鐵壁反擊 ×1.2、看破 ×0.8
   }
 }
 async function knockOut(t) {
@@ -784,11 +784,11 @@ async function enemyMerge(e) {
 }
 // 求饒：玩家選放過或不理
 async function enemyBeg(e) {
-  e.begged = true; e.begging = true; e.pose = 'hurt'; e.charging = null;
+  e.begged = true; e.begging = true; e.begTurn = B.turn; e.pose = 'hurt'; e.charging = null;
   msg(`${e.name}丟下武器，跪在地上求饒……`); sfx('back'); await wait(900);
   const choice = await new Promise(res => menu(`${e.name}在求饒`, [
     { label: '放過牠', hint: '經驗值只拿一半、沒有掉落。牠會記得你', pick: () => res(0) },
-    { label: '不理牠', hint: '繼續戰鬥。牠不會再攻擊', pick: () => res(1) },
+    { label: '不理牠', hint: '繼續戰鬥。牠不會再攻擊；下一回合不動手的話牠會逃走', pick: () => res(1) },
   ], null, { cols: 1 }));
   menu(null);
   if (choice === 0) await spareEnemy(e);
@@ -821,9 +821,11 @@ async function spareEnemy(e) {
   for (const p of B.party) if (p.alive && MERCY_REACT[p.m.id] && p !== B.party[0]) { msg(MERCY_REACT[p.m.id]); await wait(300); await waitConfirm(); }
 }
 // 剩下的都在求饒：牠們趁機逃走，戰鬥結束
-async function onlyBeggars() {
+async function onlyBeggars(roundEnd = false) {
   const left = B.enemies.filter(e => e.alive);
   if (!left.length || !left.every(e => e.begging)) return false;
+  // 選了「不理牠」：給玩家下一整個回合可以決定要不要動手，回合結束才逃走
+  if (!roundEnd || left.some(e => e.begTurn >= B.turn)) return false;
   for (const e of left) { e.alive = false; e.fled = true; e.begging = false; }
   msg('剩下的怪物趁機逃走了。'); await tween(400, k => { for (const e of left) { e.ox = -300 * k; e.alpha = 1 - k; } });
   await wait(400);
