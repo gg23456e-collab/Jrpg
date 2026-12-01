@@ -30,6 +30,14 @@
 - ✅ **美術由 GPT 畫**，風格參考 `concept/gpt-style-v2.png`
   - GPT 畫的圖是「看起來像像素」，由 Claude 清理成真正的像素格、統一調色盤
   - 主要角色、路人都由 GPT 畫，數量多沒關係
+- ✅ **GPT 提示詞書寫規範**（每次寫提示詞都要照做）
+  - **一定要限制像素**：寫明每個東西畫在多大的像素格上（例：「drawn on a 20x20 pixel grid」），並且「scaled up with nearest neighbor so every art pixel is a big 8x8 block」；再加上「Bold shapes, 1-pixel dark outline, no tiny 1-pixel noise」
+  - 結尾固定加：「Real pixel art: every art pixel is a crisp square, no anti-aliasing, no blur.」
+  - 背景一律純洋紅色（#FF00FF），寫「no grid lines, no text」（需要陰影的話寫 no shadows on the background）
+  - 寫清楚排版：幾欄 × 幾列、每一格放什麼、「evenly spaced, each centered in its own cell with plenty of empty space」
+  - 要附參考圖對齊風格，並在提示詞裡寫「same pixel art style ... as the attached ...」
+  - 大小要跟遊戲裡的東西比（角色約 40 像素高），小東西要寫「clearly smaller than ...」
+  - 給使用者時：**每一段提示詞都直接貼在對話裡**（可以直接複製的區塊），並說明要附哪張圖、把那張圖用檔案傳過去；提示詞檔案只是備份
 - ✅ **側面視角戰鬥**：隊伍在右、敵人在左，角色會做動作
 - ✅ **中間色調**：平常明亮；夜晚、地下城、通緝度高的地區會變暗
 - ✅ 程式寫成**圖片可以抽換**
