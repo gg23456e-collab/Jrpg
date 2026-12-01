@@ -566,8 +566,11 @@ function update(dt) {
 function resize() {
   const dpr = window.devicePixelRatio || 1;
   cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr);
-  const rows = document.body.classList.contains('touch') ? 7 : 9;  // 手機畫面小，拉近一點
-  S.scale = Math.max(1, Math.round(cv.height / (rows * T)));
+  const touch = document.body.classList.contains('touch'), rows = touch ? 7 : 9;  // 手機畫面小，拉近一點
+  // 只能放大整數倍（像素才清楚）。電腦：無條件捨去——不然 1080p 全螢幕剛好 2.5 倍會進位成 3 倍，畫面突然變大、看到的地方變少
+  //       但捨去後太小（一次看到超過 13 格高，例如小筆電變 1 倍）就用大一號
+  S.scale = Math.max(1, (touch ? Math.round : Math.floor)(cv.height / (rows * T)));
+  if (!touch && cv.height / (S.scale * T) > 13) S.scale++;
   if (cv.width / S.scale < 7 * T) S.scale = Math.max(1, Math.floor(cv.width / (7 * T)));
 }
 function lightLevel(h) {
