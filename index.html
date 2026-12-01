@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1d2340">
 <title>Jrpg（開發中）</title>
-<link rel="stylesheet" href="css/style.css?v=0.8.1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="css/style.css?v=0.8.2">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -57,6 +58,26 @@
   <div id="lm-foot"></div>
 </div>
 
+<!-- 店家視窗（羊皮紙，分頁） -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="pw-rough"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="9"/></filter></svg>
+<div id="pw" class="hidden">
+  <div class="pw-paper"></div><div class="pw-burn"></div>
+  <div class="pw-head">
+    <canvas id="pw-face" width="48" height="48"></canvas>
+    <div class="pw-who"><b id="pw-title"></b><span id="pw-line"></span></div>
+    <div id="pw-money"></div>
+    <button id="pw-close">離開 ✕</button>
+  </div>
+  <div id="pw-tabs"></div>
+  <div class="pw-main">
+    <div class="pw-left">
+      <div id="pw-chips"></div>
+      <div class="pw-lw"><div id="pw-list"></div><div class="pw-ar"><button id="pw-up" aria-label="往上">▲</button><button id="pw-down" aria-label="往下">▼</button></div></div>
+    </div>
+    <div class="pw-right"><div id="pw-det"></div><div id="pw-foot"></div></div>
+  </div>
+</div>
+
 <!-- 存檔碼 -->
 <div id="codebox" class="panel hidden">
   <div id="code-title"></div>
@@ -95,16 +116,17 @@
   </div>
 </div>
 
-<script src="js/data.js?v=0.8.1"></script>
-<script src="js/ruin.js?v=0.8.1"></script>
-<script src="js/items.js?v=0.8.1"></script>
-<script src="js/inventory.js?v=0.8.1"></script>
-<script src="js/status.js?v=0.8.1"></script>
-<script src="js/tiles.js?v=0.8.1"></script>
-<script src="js/battle.js?v=0.8.1"></script>
-<script src="js/save.js?v=0.8.1"></script>
-<script src="js/mobs.js?v=0.8.1"></script>
-<script src="js/dungeon.js?v=0.8.1"></script>
-<script src="js/game.js?v=0.8.1"></script>
+<script src="js/data.js?v=0.8.2"></script>
+<script src="js/ruin.js?v=0.8.2"></script>
+<script src="js/items.js?v=0.8.2"></script>
+<script src="js/inventory.js?v=0.8.2"></script>
+<script src="js/status.js?v=0.8.2"></script>
+<script src="js/tiles.js?v=0.8.2"></script>
+<script src="js/battle.js?v=0.8.2"></script>
+<script src="js/save.js?v=0.8.2"></script>
+<script src="js/shopwin.js?v=0.8.2"></script>
+<script src="js/mobs.js?v=0.8.2"></script>
+<script src="js/dungeon.js?v=0.8.2"></script>
+<script src="js/game.js?v=0.8.2"></script>
 </body>
 </html>

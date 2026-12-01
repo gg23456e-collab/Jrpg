@@ -411,86 +411,10 @@ async function shopDoor(id, extra) {
   if (why) return;
   if (await choose(SHOPS[id].name, ['交易', '離開']) === 0) await shopMenu(id);
 }
-async function shopMenu(id) {
-  const sh = SHOPS[id], n = shopNpc(id);
-  const why = shopClosed(id);
-  if (why) return say(null, [why]);
-  if (sh.marco) marcoVisit();
-  while (true) {
-    const opts = ['買東西'];
-    if (sh.buys || sh.marco) opts.push('賣東西', '買回');
-    if (sh.services) opts.push('修理', '分解');
-    if (sh.marco) opts.push('以物易物', '買情報（30 G）');
-    opts.push('離開');
-    const i = await choose(`${sh.name}　　${S.gold} G`, opts), o = opts[i];
-    if (i < 0 || o === '離開') return;
-    if (o === '買東西') await shopBuy(id);
-    if (o === '賣東西') await shopSell(id);
-    if (o === '買回') await shopBuyback(id);
-    if (o === '修理') await smithRepair(n);
-    if (o === '分解') await smithSalvage(n);
-    if (o === '以物易物') await marcoTrade(n);
-    if (o.startsWith('買情報')) await marcoInfo(n);
-  }
-}
 function shopGoods(id) {
   const sh = SHOPS[id];
   if (sh.marco) return marcoVisit().stock.map(x => ({ id: x.id, g: x.g, left: x.n, ref: x }));
   return sh.sells.map(k => ({ id: k, g: 1, left: Infinity }));
-}
-async function shopBuy(id) {
-  const sh = SHOPS[id]; let sel = 0;
-  while (true) {
-    const goods = shopGoods(id);
-    const r = await listMenu({
-      title: `${sh.name}・買東西`, info: bagInfo, sel,
-      items: () => goods.map(gd => {
-        const s = { id: gd.id, g: ITEMS[gd.id].type === 'mat' ? undefined : gd.g, q: ITEMS[gd.id].type === 'mat' ? 1 : undefined };
-        const own = countItem(gd.id);
-        return { label: itemLabel(s), right: `${buyPrice(gd.id, gd.g)} G`, disabled: gd.left <= 0,
-          desc: itemDesc(s) + (gd.left < Infinity ? `　（剩 ${gd.left}）` : '') + (own ? `　（已有 ${own}）` : ''), gd };
-      }),
-    });
-    if (!r) return; sel = r.i;
-    const gd = r.item.gd, price = buyPrice(gd.id, gd.g), d = ITEMS[gd.id];
-    const proto = d.type === 'mat' ? makeStack(gd.id, 1, { q: 1 }) : makeStack(gd.id, 1, { g: gd.g });
-    if (d.type === 'key' && countItem(gd.id)) { await say(null, ['這個已經有了。']); continue; }
-    const room = roomFor(proto), max = Math.min(Math.floor(S.gold / price), gd.left, room);
-    if (max <= 0) {
-      await say(null, [S.gold < price ? `錢不夠……（要 ${price} G）` : d.type === 'scroll' && countItem(gd.id) >= STACK.scroll ? `${d.name}最多只能帶 ${STACK.scroll} 張。` : '背包滿了。']);
-      continue;
-    }
-    const q = await chooseQty(`要買幾個${d.name}？（一個 ${price} G）`, max, price, '');
-    if (!q) continue;
-    S.gold -= price * q;
-    if (d.type === 'equip') for (let k = 0; k < q; k++) addItem(makeStack(gd.id, 1, { g: gd.g }));
-    else addItem({ ...proto, n: q });
-    if (gd.ref) gd.ref.n -= q;
-    sfx('coin');
-  }
-}
-async function shopSell(id) {
-  const sh = SHOPS[id]; let sel = 0;
-  while (true) {
-    const st = shopState(id), bl = buyList(id);
-    const list = sortBag(S.bag.filter(s => sellPrice(id, s) > 0));
-    const r = await listMenu({
-      title: `${sh.name}・賣東西`, sel,
-      info: () => `店裡的錢 ${st.funds} G　你有 ${S.gold} G<br><span class="dim">今天收購：${bl.cats.join('、')}${bl.hot ? `　高價：${ITEMS[bl.hot].name}` : ''}</span>`,
-      items: () => list.map(s => ({ label: itemLabel(s) + (bl.hot === s.id ? ' <span class="hot">高價</span>' : ''), right: `${sellPrice(id, s)} G ×${s.n}`, desc: itemDesc(s), disabled: s.lock, s })),
-      buttons: [{ label: '一鍵賣出普通 ★ 素材', key: 'bulk', hotkey: 'Q' }],
-    });
-    if (!r) return;
-    sel = r.i || 0;
-    if (r.extra === 'bulk') { await bulkSell(id); continue; }
-    const s = r.item.s, price = sellPrice(id, s);
-    if (st.funds < price) { await say(null, ['店裡的錢不夠了……', '（店家的錢每天會慢慢補回來）']); continue; }
-    const max = Math.min(s.n, Math.floor(st.funds / price));
-    const q = await chooseQty(`要賣幾個${itemName(s)}？（一個 ${price} G）`, max, price, '');
-    if (!q) continue;
-    sellStack(id, s, q, price);
-    sfx('coin');
-  }
 }
 function sellStack(id, s, q, price) {
   const st = shopState(id);
@@ -500,73 +424,8 @@ function sellStack(id, s, q, price) {
   bb.list.push({ s: { ...s, n: q, lock: false }, price });
   removeFrom(s, q);
 }
-async function bulkSell(id) {
-  const st = shopState(id);
-  const list = S.bag.filter(s => typeOf(s) === 'mat' && s.q === 1 && !s.lock && sellPrice(id, s) > 0);
-  if (!list.length) return say(null, ['沒有今天能賣的普通 ★ 素材。（上鎖的不會被賣掉）']);
-  let total = 0, count = 0;
-  const plan = [];
-  for (const s of list) { const p = sellPrice(id, s), q = Math.min(s.n, Math.floor((st.funds - total) / p)); if (q > 0) { plan.push([s, q, p]); total += q * p; count += q; } }
-  if (!count) return say(null, ['店裡的錢不夠了……']);
-  if (await choose(`賣出 ${count} 個普通 ★ 素材，共 ${total} G？`, ['賣出', '取消']) !== 0) return;
-  for (const [s, q, p] of plan) sellStack(id, s, q, p);
-  sfx('coin');
-  await say(null, [`賣了 ${total} G。${count < list.reduce((n, s) => n + s.n, 0) ? '（店裡的錢不夠，沒有全部賣完）' : ''}`]);
-}
-async function shopBuyback(id) {
-  S.buyback = S.buyback || {};
-  while (true) {
-    const bb = S.buyback[id];
-    const list = bb && bb.day === S.day ? bb.list : [];
-    const r = await listMenu({
-      title: `${SHOPS[id].name}・買回`, info: () => `${S.gold} G<br><span class="dim">今天賣掉的東西，可以用賣出的價格買回來</span>`,
-      items: () => list.map(x => ({ label: itemLabel(x.s), right: `${x.price * x.s.n} G（×${x.s.n}）`, desc: itemDesc(x.s), x })),
-    });
-    if (!r) return;
-    const x = r.item.x, cost = x.price * x.s.n;
-    if (S.gold < cost) { await say(null, ['錢不夠。']); continue; }
-    if (roomFor(x.s) < x.s.n) { await say(null, ['背包放不下。']); continue; }
-    S.gold -= cost; shopState(id).funds += cost; addItem(x.s); list.splice(list.indexOf(x), 1); sfx('coin');
-  }
-}
 // ---- 鐵匠：修理、分解 ----
 const repairCost = s => Math.max(5, Math.ceil(ITEMS[s.id].price * 0.3));
-async function smithRepair(n) {
-  while (true) {
-    const list = S.bag.filter(s => typeOf(s) === 'equip' && s.g === 0);
-    const r = await listMenu({
-      title: '修理破損的裝備', info: () => `${S.gold} G<br><span class="dim">大部分會修成「一般」，偶爾會有驚喜</span>`,
-      items: () => list.map(s => ({ label: itemLabel(s), right: `${repairCost(s)} G`, desc: itemDesc(s), s })),
-    });
-    if (!r) return;
-    const s = r.item.s, cost = repairCost(s);
-    if (S.gold < cost) { await say(n.name, ['錢不夠就別來找我修。'], n); continue; }
-    S.gold -= cost;
-    const x = Math.random(), g = ITEMS[s.id].repairRare && x < 0.02 ? 3 : x < 0.15 ? 2 : 1;
-    s.g = g; s.aff = rollAffixes(g);
-    sfx(g > 1 ? 'levelup' : 'anvil');
-    await say(n.name, g === 3 ? ['……喂，這是什麼？', `這把${ITEMS[s.id].name}的底子不得了。修好了，是「稀有」等級的好東西。`, `（${itemName(s)}）`]
-      : g === 2 ? ['喔？這東西底子不錯，以前應該是好貨。', `修好了，「精良」等級。`, `（${itemName(s)}　${itemDesc(s)}）`]
-      : ['修好了。普通的貨色，堪用。', `（${itemName(s)}）`], n);
-  }
-}
-async function smithSalvage(n) {
-  while (true) {
-    const list = sortBag(S.bag.filter(s => typeOf(s) === 'equip'));
-    const r = await listMenu({
-      title: '分解裝備', info: () => '<span class="dim">把用不到的裝備拆成素材（免費）</span>',
-      items: () => list.map(s => ({ label: itemLabel(s), right: ITEMS[s.id].salvage.map(([k, c]) => `${ITEMS[k].name}×${c}`).join(' '), desc: itemDesc(s), disabled: s.lock, s })),
-    });
-    if (!r) return;
-    const s = r.item.s;
-    if (await choose(`把${itemName(s)}拆掉？`, ['分解', '取消']) !== 0) continue;
-    removeFrom(s, 1);
-    const got = ITEMS[s.id].salvage.map(([k, c]) => makeStack(k, c, { q: s.g >= 2 ? 2 : 1 }));
-    for (const x of got) { const left = addItem(x); if (left) await say(null, [`背包滿了，${ITEMS[x.id].name}放不下，只好丟掉了。`]); }
-    sfx('anvil');
-    await say(n.name, ['拆好了。', `（得到 ${got.map(x => itemName(x) + ' ×' + x.n).join('、')}）`], n);
-  }
-}
 // ---- 旅行商人馬可 ----
 function marcoVisit() {
   const visit = Math.floor(S.day / MARCO_CYCLE);
@@ -579,45 +438,6 @@ function marcoVisit() {
   return S.marco;
 }
 const tradeText = list => list.map(([k, c]) => `${ITEMS[k].name}×${c}`).join('＋');
-async function marcoTrade(n) {
-  const mv = marcoVisit();
-  while (true) {
-    const r = await listMenu({
-      title: '以物易物', info: () => '<span class="dim">每一組這次來最多換 3 次。換到的素材品質，看你給的素材品質</span>',
-      items: () => mv.trades.map(ti => {
-        const t = MARCO_TRADES[ti], ok = t.give.every(([k, c]) => countFree(k) >= c), used = mv.used[ti] || 0;
-        return { label: `${tradeText(t.give)} → ${t.get ? tradeText(t.get) : '（自己選一樣）'}`, right: `${3 - used}/3`, disabled: !ok || used >= 3,
-          desc: (t.choose ? '可以選：' + tradeText(t.choose) + '　' : '') + '你有：' + t.give.map(([k]) => `${ITEMS[k].name} ${countFree(k)}`).join('、'), ti };
-      }),
-    });
-    if (!r) return;
-    const t = MARCO_TRADES[r.item.ti];
-    let get = t.get;
-    if (t.choose) {
-      const c = await choose('想換什麼？', t.choose.map(([k, c]) => ({ label: `${ITEMS[k].name} ×${c}`, sub: ITEMS[k].desc })));
-      if (c < 0) continue;
-      get = [t.choose[c]];
-    }
-    const protos = get.map(([k, c]) => makeStack(k, c, { q: 1 }));
-    if (protos.some(p => roomFor(p) < p.n)) { await say(null, ['背包放不下。']); continue; }
-    let qsum = 0, qn = 0;
-    for (const [k, c] of t.give) { qsum += takeById(k, c) * c; qn += c; }
-    const q = Math.max(1, Math.min(4, Math.floor(qsum / qn)));
-    for (const p of protos) { if (p.q) p.q = q; addItem(p); }
-    mv.used[r.item.ti] = (mv.used[r.item.ti] || 0) + 1;
-    sfx('coin');
-    await say(n.name, ['成交！', `（換到了 ${protos.map(p => itemName(p) + ' ×' + p.n).join('、')}）`], n);
-  }
-}
-async function marcoInfo(n) {
-  if (S.gold < 30) return say(n.name, ['情報可是要收錢的。30 G，一毛都不能少。'], n);
-  if (await choose('付 30 G 買情報？', ['付錢', '算了']) !== 0) return;
-  S.gold -= 30; sfx('coin');
-  const mv = marcoVisit(), info = MARCO_INFO[mv.info % MARCO_INFO.length]; mv.info++;
-  const lines = info.filter(x => typeof x === 'string'), extra = info.find(x => typeof x === 'object');
-  await say(n.name, ['嘿嘿，謝啦。告訴你喔……', ...lines], n);
-  if (extra && extra.lore) bookLore(extra.lore);
-}
 // 馬可的行程（告示板、他自己的台詞用）
 function marcoSchedule() {
   const d = S.day % MARCO_CYCLE;
