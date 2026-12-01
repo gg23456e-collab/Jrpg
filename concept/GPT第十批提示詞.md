@@ -53,3 +53,15 @@ Top two thirds: one continuous back wall seen from the front, two tiles tall, sp
 Bottom third: two floor panels side by side. Left panel: dark plank floor with a thin very dark wall top along its left edge. Right panel: dark plank floor with a thin very dark wall top along its bottom edge, and on its right half an open doorway in that bottom wall with a wooden door frame, warm light and a small doormat.
 No text, no grid lines. Warm evening light. Real pixel art: every art pixel is a crisp square, no anti-aliasing, no blur.
 ```
+
+## 4. 教會長椅（從後面看）＋從上面看的長凳
+現在的長椅是「正面」，看起來像面對玩家坐，但教會的長椅應該**面向祭壇**，從玩家的角度只看得到椅背。
+**附圖**：`concept/gpt-furniture-c.png`（第十批的家具，畫風和角度要一樣）
+```
+Pixel art indoor furniture sheet for a top-down fantasy JRPG, exactly the same pixel art style, colors, scale and viewing angle as the attached furniture sheet (mostly looking down from above).
+Solid flat magenta background (#FF00FF) everywhere, no grid lines, no text, no shadows on the background.
+Layout: exactly 4 columns x 2 rows = 8 objects, evenly spaced, each centered in its own cell with plenty of empty space around it.
+Row 1: a long wooden church pew seen from BEHIND and above (we see the top of the backrest closest to us and a bit of the seat beyond it, as if the pew faces away from us toward an altar at the top of the screen); the same pew but shorter; a long wooden bench without a backrest seen from above; a short wooden bench without a backrest seen from above.
+Row 2: a red church carpet runner piece seen flat from above (straight, it must tile seamlessly top to bottom); a small kneeling cushion seen from above; a wooden donation box with a coin slot; a tall brass candle stand with three candles.
+Real pixel art: every art pixel is a crisp square, no anti-aliasing, no blur, no painterly strokes.
+```

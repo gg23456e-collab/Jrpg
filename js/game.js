@@ -488,7 +488,7 @@ function drawChar(c, sheet) {
   ctx.drawImage(IMG[sheet], fr * 48, DIR_ROW[c.dir] * 48, 48, 48, Math.round(c.x - 24), Math.round(c.y - 46), 48, 48);
 }
 function shadowAt(x, y, rx) {
-  ctx.fillStyle = 'rgba(20,40,10,0.25)';
+  ctx.fillStyle = S.map.interior ? 'rgba(0,0,0,0.2)' : 'rgba(20,40,10,0.25)';   // 室內的影子是灰黑色，不是草地的綠
   ctx.beginPath(); ctx.ellipse(x, y - 1, rx, Math.max(3, rx * 0.25), 0, 0, Math.PI * 2); ctx.fill();
 }
 function render() {

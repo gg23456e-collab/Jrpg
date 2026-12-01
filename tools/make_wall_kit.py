@@ -14,6 +14,18 @@ out = Image.new('RGB', (4 * T, 3 * T))
 ins = S * 0.05   # 左右切掉一點：原圖的邊框線
 for c in range(4):
     for r in range(2): out.paste(im.crop((round(c * S + ins), round(r * S), round((c + 1) * S - ins), round((r + 1) * S))).resize((T, T), Image.BOX), (c * T, r * T))
+# 讓牆可以任意順序左右相接：素面牆先做成左右無縫，其他每一段的左右邊緣都慢慢混成素面牆的邊
+import numpy as np
+A = np.asarray(out).astype(float)
+for r in range(2):
+    p = A[r * T:(r + 1) * T, 0:T].copy()
+    sh = np.roll(p, T // 2, 1); xx = np.arange(T)
+    w = np.clip(np.minimum(xx, T - 1 - xx) / 8.0, 0, 1)[None, :, None]
+    p = w * p + (1 - w) * sh; A[r * T:(r + 1) * T, 0:T] = p
+    for c in range(1, 4):
+        q = A[r * T:(r + 1) * T, c * T:(c + 1) * T]
+        q[:] = w * q + (1 - w) * p
+out = Image.fromarray(np.clip(A, 0, 255).astype(np.uint8))
 out.paste(cut(0, 2 * S), (0, 2 * T))                 # 左牆邊
 out.paste(cut(S - 22, 2 * S), (T, 2 * T))            # 地板（避開中間的分隔線）
 out.paste(cut(2 * S, 2 * S), (2 * T, 2 * T))         # 下牆邊

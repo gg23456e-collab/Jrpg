@@ -6,9 +6,9 @@
 // ============================================================
 const INT_STYLE = {
   wood: { tiles: 'int_wood', kit: 'int_wood_kit', dark: '#24160c', edge: '#6b4322' },
-  stone: { tiles: 'int_stone', dark: '#1c1612', edge: '#5a4a3c' },
-  church: { tiles: 'int_church', dark: '#1a1e2a', edge: '#5f7ea8' },
-  tavern: { tiles: 'int_tavern', dark: '#1e0f0a', edge: '#5a2a18' },
+  stone: { tiles: 'int_stone', kit: 'int_stone_kit', dark: '#1c1612', edge: '#5a4a3c' },
+  church: { tiles: 'int_church', kit: 'int_church_kit', dark: '#1a1e2a', edge: '#5f7ea8' },
+  tavern: { tiles: 'int_tavern', kit: 'int_tavern_kit', dark: '#1e0f0a', edge: '#5a2a18' },
 };
 // 圖片清單（game.js 的 FILES 建好之後併進去）
 const INT_FILES = {};
@@ -38,7 +38,7 @@ interiorMap('in_inn', { name: '旅館「月眠亭」', style: 'wood', w: 11, h: 
     { img: 'table-round', x: 8.4, y: 6.6 }, { img: 'chair-r', x: 7.2, y: 6.4 }, { img: 'chair-l', x: 9.6, y: 6.4 },
     { img: 'woodbench', x: 2.6, y: 6.6 },
   ] });
-interiorMap('in_tavern', { name: '酒館「醉月亭」', style: 'tavern', w: 12, h: 8, exit: 6, out: [11.0, 13.8], wall: [0, 0, 2, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+interiorMap('in_tavern', { name: '酒館「醉月亭」', style: 'tavern', w: 12, h: 8, exit: 6, out: [11.0, 13.8], wall: [0, 0, 2, 0, 3, 1, 0, 2, 0, 3, 0, 0],   // 酒館：0 素面 1 柱子 2 油燈 3 鹿角
   objects: [
     { img: 'bar', x: 3.2, y: 3.4, shop: 'tavern', text: ['吧台。瑪莎擦著杯子。'] },
     { img: 'barrel2', x: 1.5, y: 2.6 }, { img: 'barrel2', x: 5.0, y: 2.6 },
@@ -48,7 +48,7 @@ interiorMap('in_tavern', { name: '酒館「醉月亭」', style: 'tavern', w: 12
     { img: 'table-round', x: 10.0, y: 6.6 }, { img: 'chair-r', x: 9.0, y: 6.4 }, { img: 'chair-l', x: 11.0, y: 6.4 },
     { img: 'table-long', x: 3.4, y: 6.6 }, { img: 'chair-d', x: 2.8, y: 5.5 }, { img: 'chair-d', x: 4.0, y: 5.5 },
   ] });
-interiorMap('in_smith', { name: '葛倫的鐵匠鋪', style: 'stone', w: 10, h: 8, exit: 5, out: [25.0, 20.8], wall: [0, 0, 1, 0, 0, 0, 2, 0, 0, 0],
+interiorMap('in_smith', { name: '葛倫的鐵匠鋪', style: 'stone', w: 10, h: 8, exit: 5, out: [25.0, 20.8], wall: [0, 0, 0, 2, 1, 3, 0, 0, 2, 0],   // 石造：0 素面 1 木柱 2 鐵窗 3 工具架
   objects: [
     { img: 'forge', x: 2.3, y: 2.6, light: true, text: ['熔爐燒得通紅，熱氣撲面而來。'] },
     { img: 'anvil', x: 3.8, y: 4.3 },
@@ -56,7 +56,7 @@ interiorMap('in_smith', { name: '葛倫的鐵匠鋪', style: 'stone', w: 10, h: 
     { img: 'counter', x: 6.8, y: 5.6, shop: 'smith', text: ['鐵匠鋪的櫃檯。'] },
     { img: 'barrel2', x: 8.6, y: 4.4 }, { img: 'woodpile', x: 1.8, y: 6.3 },
   ] });
-interiorMap('in_church', { name: '教會', style: 'church', w: 11, h: 10, exit: 5, out: [20.0, 10.8], wall: [0, 0, 1, 0, 2, 0, 2, 0, 1, 0, 0], carpet: [5],
+interiorMap('in_church', { name: '教會', style: 'church', w: 11, h: 10, exit: 5, out: [20.0, 10.8], wall: [0, 0, 3, 1, 2, 0, 2, 1, 3, 0, 0], carpet: [5],   // 教會：0 素面 1 石柱 2 彩繪玻璃 3 燭台
   objects: [
     { img: 'altar2', x: 5.5, y: 2.7, heal: true, text: ['祭壇。'] },
     { img: 'font', x: 9.0, y: 2.8, text: ['聖水盆。水面映著彩繪玻璃的光。'] },
