@@ -18,6 +18,8 @@ def cost(L, s, px, py):
     return -(gx[ix].mean() / gx.mean() + gy[iy].mean() / gy.mean())
 BOXES = {
   'concept/gpt-buildings.png': {'cottage': (200, 105, 570, 445), 'tavern': (820, 25, 1395, 450), 'smith': (180, 575, 620, 975), 'church': (885, 455, 1265, 980)},
+  'concept/gpt-houses.png': {'house1': (112, 140, 449, 440), 'house2': (601, 140, 936, 438), 'house3': (1055, 175, 1458, 442),
+                             'allen1': (93, 621, 460, 936), 'allen2': (589, 620, 949, 932), 'allen3': (1072, 621, 1446, 936)},
   'concept/gpt-buildings-2.png': {'inn': (153, 31, 747, 475), 'herb': (906, 64, 1333, 472), 'mill': (131, 557, 693, 964), 'barn': (866, 561, 1383, 964)},
 }
 boxes = BOXES[sys.argv[1] if len(sys.argv) > 1 else 'concept/gpt-buildings.png']
