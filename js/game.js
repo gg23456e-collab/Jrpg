@@ -713,6 +713,18 @@ function initAudio() {
   // 先把音樂都載好，換曲子時才不會卡
   for (const n of ['village', 'field', 'battle', 'victory']) loadMusic(n);
 }
+// 全螢幕（手機瀏覽器上面那條會不見）；不支援的瀏覽器（iPhone）就不顯示按鈕
+{
+  const de = document.documentElement, req = de.requestFullscreen || de.webkitRequestFullscreen;
+  const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  if (!req) $('btn-full').classList.add('hidden');
+  $('btn-full').onclick = () => {
+    if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else { const p = req.call(de, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); }
+  };
+  const upd = () => $('btn-full').textContent = isFull() ? '✕' : '⛶';
+  document.addEventListener('fullscreenchange', upd); document.addEventListener('webkitfullscreenchange', upd);
+}
 $('btn-sound').onclick = () => {
   AUDIO.on = !AUDIO.on; $('btn-sound').classList.toggle('off', !AUDIO.on);
   if (AUDIO.master) AUDIO.master.gain.value = AUDIO.on ? 1 : 0;
