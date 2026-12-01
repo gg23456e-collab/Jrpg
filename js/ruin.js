@@ -12,7 +12,7 @@ const RUIN_TEXT = {
 };
 const RUIN1 = {
   name: '古代遺跡・入口大廳', dungeon: 'ruin', floor: 1, shallow: true, dark: 0.42,
-  w: 24, h: 24, music: 'field', battleBgs: ['ruin1'],
+  w: 24, h: 24, music: 'ruin', battleBgs: ['ruin1'],
   rooms: [[4, 2, 6, 3], [3, 5, 20, 9], [11, 10, 12, 14], [11, 15, 12, 15], [4, 16, 19, 21], [11, 22, 12, 23], [5, 13, 7, 14]],
   torch: [[8, 4], [17, 4], [4, 15], [19, 15], [4, 1], [6, 1]],
   rune: [[13, 4], [9, 15], [14, 15]],
@@ -39,7 +39,7 @@ const RUIN1 = {
 };
 const RUIN2 = {
   name: '古代遺跡・迴廊', dungeon: 'ruin', floor: 2, shallow: true, dark: 0.5,
-  w: 30, h: 24, music: 'field', battleBgs: ['ruin1'],
+  w: 30, h: 24, music: 'ruin', battleBgs: ['ruin1'],
   rooms: [[2, 2, 9, 7], [10, 4, 20, 5], [21, 2, 27, 7], [5, 8, 6, 12], [2, 13, 14, 20], [15, 16, 21, 17], [22, 12, 27, 21], [23, 9, 25, 10]],
   torch: [[3, 1], [8, 1], [22, 1], [27, 1], [3, 12], [13, 12], [22, 11], [27, 11]],
   rune: [[6, 1], [25, 1], [8, 12], [26, 11]],
@@ -63,7 +63,7 @@ const RUIN2 = {
 };
 const RUIN3 = {
   name: '古代遺跡・符文大殿', dungeon: 'ruin', floor: 3, shallow: false, dark: 0.62,
-  w: 28, h: 26, music: 'field', battleBgs: ['ruin2'],
+  w: 28, h: 26, music: 'ruin', battleBgs: ['ruin2'],
   rooms: [[3, 3, 24, 14], [5, 15, 6, 16], [3, 17, 9, 22], [18, 15, 19, 19], [15, 20, 23, 23]],
   torch: [[5, 2], [11, 2], [16, 2], [22, 2], [4, 16], [8, 16], [16, 19], [22, 19]],
   rune: [[8, 2], [19, 2], [13, 2], [7, 16]],
@@ -89,7 +89,7 @@ const RUIN3 = {
 };
 const RUIN4 = {
   name: '古代遺跡・守衛之間', dungeon: 'ruin', floor: 4, shallow: false, dark: 0.55,
-  w: 20, h: 28, music: 'field', battleBgs: ['ruin2'],
+  w: 20, h: 28, music: 'ruin', battleBgs: ['ruin2'],
   rooms: [[3, 3, 16, 19], [8, 22, 11, 26]],
   torch: [[5, 2], [9, 2], [10, 2], [14, 2], [8, 21], [11, 21]],
   rune: [[7, 2], [12, 2]],
@@ -113,7 +113,7 @@ const DOBJ = {
   'stairs-down': { img: 'stairs-down', flat: true }, 'stairs-up': { img: 'stairs-up', flat: true },
   'rubble': { img: 'rubble' }, 'skeleton-sit': { img: 'skeleton-sit' }, 'pot': { img: 'pot' }, 'pots': { img: 'pots' },
   'spikes': { img: 'spikes-off', flat: true }, 'brazier': { img: 'brazier', light: true }, 'altar': { img: 'altar' },
-  'statue': { img: 'garg_statue' }, 'knight': { img: 'knight-statue' }, 'door': { img: 'big-door', wall: true },
+  'statue': { img: 'garg_statue' }, 'knight': { img: 'guardian_statue' }, 'door': { img: 'big-door', wall: true },
   'bigdoor': { img: 'big-door', wall: true, big: true }, 'save': { img: null, flat: true }, 'circle': { img: null, flat: true },
 };
 for (const m of [RUIN1, RUIN2, RUIN3, RUIN4]) { m.exits = []; m.objects = []; m.lv = m.floor < 3 ? [4, 6] : [7, 9]; }
@@ -196,3 +196,27 @@ Object.assign(TRAITS, {
 Object.assign(LORE, {
   skeleton: { how: '在遺跡裡找找看騎士的遺物', text: ['骷髏兵身上的破盾，刻著跟徽章一樣的銀鷹。', '牠們也許是騎士團的人。死了以後，還在守著這裡。'] },
 });
+
+// ---------- 頭目：遺跡守衛 ----------
+Object.assign(ENEMIES, {
+  guardian: {
+    name: '遺跡守衛', img: 'guardian', fw: 136, fh: 128, boss: true, noPrefix: true,
+    fmap: { attack: 3, hurt: 4, charge: 2 },
+    hp: 420, atk: 22, matk: 10, def: 16, mdef: 10, spd: 7, exp: 200, gold: 150,
+    elem: {}, resist: { poison: 1, paralyze: 1, sleep: 1, confuse: 1 }, phase2At: 0.5, summon: 'bluecrystal',
+    moves: [
+      { w: 45, name: null, power: 1 },
+      { w: 30, name: '橫掃', special: 'sweep', power: 0.7, desc: '大劍橫掃，打我方全體' },
+      { w: 25, name: '舉劍蓄力', special: 'charge', power: 2.2, chargeText: '把巨劍高高舉起，符文越來越亮……！', desc: '這回合舉劍，下一回合重擊一個人（傷害 ×2.2，防禦可以減半）' },
+    ],
+    bossLoot: () => [makeStack('guardheart', 1), makeStack('statuechip', 3 + Math.floor(Math.random() * 3)), makeStack('commanderbadge', 1),
+      makeStack(pick(['knightsword', 'knightshield', 'knighthelm']), 1, { g: 3 })],
+  },
+  bluecrystal: {
+    name: '藍水晶', img: 'crystal', fw: 32, fh: 56, noPrefix: true, shieldBoss: true, fly: true,
+    hp: 40, atk: 0, matk: 0, def: 20, mdef: 4, spd: 1, exp: 10, gold: 0, elem: {},
+    passive: '藍水晶發出藍色的光，守護著遺跡守衛。', moves: [],
+  },
+});
+Object.assign(TRAITS, { boss: '頭目：不能逃跑', shieldBoss: '守護：水晶在的時候，頭目受到的傷害大幅降低' });
+LORE.guardian = { how: '讀懂騎士團長留下的話', text: ['騎士團長的徽章背面刻著：「直到最後一人倒下，此門不開。」', '騎士團消失了，石頭做的守衛卻一直守著這道命令。', '它守著的門後面，到底有什麼？'] };

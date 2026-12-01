@@ -55,7 +55,8 @@ function dungeonObjects(map, mapId) {
     if (def.flat) fy = (o.y + 1) * T - Math.max(0, (T - h) / 2);
     if (def.wall) fy = (o.y + 1) * T + 2;
     let box = [fx - w * 0.38, fy - Math.min(h * 0.4, 22), w * 0.76, Math.min(h * 0.4, 22) - 2];
-    if (o.t === 'pillar' || o.t === 'pillar-broken' || o.t === 'statue' || o.t === 'knight' || o.t === 'brazier') box = [fx - 11, fy - 14, 22, 12];
+    if (o.t === 'pillar' || o.t === 'pillar-broken' || o.t === 'statue' || o.t === 'brazier') box = [fx - 11, fy - 14, 22, 12];
+    if (o.t === 'knight') box = [fx - 20, fy - 16, 40, 14];
     if (def.flat || def.wall) box = [0, 0, 0, 0];
     // 調查用的範圍：牆上的門、地上的魔法陣（碰撞另外算）
     const tw = def.big ? 2 : 1, ibox = def.wall || o.t === 'save' ? [Math.floor(o.x - (tw - 1) / 2) * T, Math.floor(o.y) * T, T * tw, T] : null;
@@ -70,7 +71,7 @@ function dungeonObjects(map, mapId) {
     if (o.t === 'bigdoor') { add(o, { act: bigDoorAct }); continue; }
     if (o.t === 'altar') { add(o, { act: altarAct }); continue; }
     if (o.t === 'save') { add(o, { act: dungeonSaveMenu }); continue; }
-    if (o.t === 'knight') { add(o, { act: knightAct }); continue; }
+    if (o.t === 'knight') { add(o, S.flags.ruin_boss ? { img: 'rubble', act: knightAct } : { act: knightAct, glowIm: IMG.guardian_statue_lit }); continue; }
     add(o);
   }
   // 隨機寶箱（跟著怪物一起重生）
@@ -153,7 +154,37 @@ async function bigDoorAct(o) {
 }
 async function knightAct() {
   if (S.flags.ruin_boss) return say(null, ['碎成一地的石頭。', '騎士最後的命令，終於結束了。']);
-  await say(null, ['一座裂開的騎士雕像。', '……好像在看著你。', '（頭目戰還在製作中，下一版開放）']);
+  startBossFight();
+}
+// ---------- 頭目：走近雕像，雕像醒過來 ----------
+async function startBossFight() {
+  if (S.bossStarting) return;
+  S.bossStarting = true; S.busy = true; S.keys.clear(); S.input.x = S.input.y = 0;
+  const seen = !!S.flags.ruin_boss_seen, fast = seen ? 0.5 : 1;
+  // 畫面震動、天花板掉灰塵
+  sfx('thud'); S.quake = 1.4 * fast; S.dust = 1;
+  await wait(900 * fast);
+  // 裂縫一條一條亮起藍光，眼睛亮起來
+  sfx('charge');
+  const t0 = performance.now(); while (performance.now() - t0 < 1300 * fast) { S.statueGlow = (performance.now() - t0) / (1300 * fast); await wait(16); }
+  S.statueGlow = 1; sfx('alert'); S.quake = 0.3;
+  await wait(400);
+  S.busy = false;
+  await say('遺跡守衛', ['……入侵者。', '直到最後一人倒下，此門不開。']);
+  S.busy = true;
+  // 藍光轉場（不閃白光）
+  sfx('encounter');
+  await fadeTo(1, 700, '#0b1a3a');
+  S.dust = 0; S.statueGlow = 0;
+  startBattle(['guardian'], { boss: { title: '遺跡守衛', sub: '銀鷹騎士團最後的守門人', seenFlag: 'ruin_boss_seen' }, music: 'boss' });
+  await fadeTo(0, 400, '#0b1a3a');
+  S.busy = false; S.bossStarting = false;
+}
+async function bossDefeated() {
+  S.flags.ruin_boss = true;
+  dungeonRefresh();
+  sfx('levelup'); S.flashMap = 1;
+  await say(null, ['守衛碎成了一地的石頭。', '……大廳深處，亮起了一個藍色的魔法陣。', '（站上魔法陣，可以直接回到遺跡入口；之後也能從入口傳送回來）']);
 }
 async function dungeonSaveMenu() {
   await say(null, ['地上的魔法陣發著溫暖的光。', '站在上面，覺得全身都輕鬆了。']);
@@ -175,6 +206,8 @@ const spikeUp = o => ((performance.now() / 1000 + o.ph * SPIKE_PERIOD) % SPIKE_P
 function dungeonStep() {
   if (!S.map.dungeon) return false;
   const p = S.player, tx = Math.floor(p.x / T), ty = Math.floor((p.y - 3) / T), here = tx + ',' + ty;
+  // 走近頭目的雕像：開打
+  if (!S.flags.ruin_boss) { const k = S.objects.find(o => o.dobj === 'knight'); if (k && Math.hypot(p.x - k.fx, p.y - k.fy) < 2.6 * T) { startBossFight(); return true; } }
   if (S.stepLock && S.stepLock !== here) S.stepLock = null;
   S.spikeInv = Math.max(0, (S.spikeInv || 0) - 1 / 60);
   for (const o of S.objects) {
@@ -269,8 +302,10 @@ function drawDungeonLight() {
   ctx.globalCompositeOperation = 'lighter';
   for (const [x, y, r, col, a] of lights) { const gr = ctx.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(1, `rgba(${col},0)`); ctx.fillStyle = gr; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
   ctx.globalCompositeOperation = 'source-over';
+  // 頭目醒來時：天花板掉灰塵
+  if (S.dust) { for (let i = 0; i < 3; i++) (S.sparks = S.sparks || []).push({ x: ox + Math.random() * vw, y: oy + Math.random() * vh * 0.6, t: 0, c: '#9a98a8', fall: true }); }
   // 魔法陣的光點
   S.sparks = (S.sparks || []).filter(s => (s.t += 1 / 60) < 1);
-  for (const s of S.sparks) { ctx.globalAlpha = 1 - s.t; ctx.fillStyle = s.c; ctx.fillRect(Math.round(s.x), Math.round(s.y - s.t * 18), 1, 2); }
+  for (const s of S.sparks) { ctx.globalAlpha = 1 - s.t; ctx.fillStyle = s.c; ctx.fillRect(Math.round(s.x), Math.round(s.fall ? s.y + s.t * 60 : s.y - s.t * 18), s.fall ? 2 : 1, 2); }
   ctx.globalAlpha = 1;
 }

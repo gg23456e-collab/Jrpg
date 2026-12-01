@@ -23,8 +23,9 @@ function newHero(id, lv = 1) {
 }
 
 // ---------- 開始戰鬥 ----------
-function startBattle(list) {
+function startBattle(list, opt = {}) {
   const B_ = B;
+  B_.boss = !!opt.boss; B_.dim = 0; B_.banner = null; B_.skip = false; B_.canSkip = false;
   B_.on = true; B_.over = false; B_.turn = 0; B_.popups = []; B_.parts = []; B_.projs = []; B_.bolts = []; B_.flashScreen = 0; B_.slashes = []; B_.quake = 0; B_.freeze = 0; B_.hurtFlash = 0; B_.msgText = ''; B_.target = null;
   // 偶爾史萊姆會換成金色史萊姆
   list = list.map(id => id === 'slime' && Math.random() < GOLDSLIME_RATE ? 'goldslime' : id);
@@ -45,9 +46,10 @@ function startBattle(list) {
   $('battle-ui').classList.remove('hidden');
   for (const id of ['hud-left', 'hud-right', 'btn-a', 'btn-menu']) $(id).classList.add('b-hide');
   renderParty();
-  startMusic('battle', 0.25, 0);   // 戰鬥曲直接從前奏開始
+  startMusic(opt.music || 'battle', 0.25, 0);   // 戰鬥曲直接從前奏開始
   const names = [...new Set(B_.enemies.map(e => e.def.name))].join('、');
   msg(`${names}出現了！`);
+  if (opt.boss) { bossIntro(opt.boss); return; }
   // 登場：怪物從左邊、隊伍從右邊滑進來
   (async () => {
     await tween(420, k => { for (const e of B_.enemies) e.ox = -260 * (1 - ease(k)); for (const p of B_.party) p.ox = 160 * (1 - ease(k)); });
@@ -141,7 +143,7 @@ function chooseCommand(p) {
         { label: '防禦', hint: '這回合受到的傷害減少 50%', pick: () => done({ actor: p, type: 'guard' }) },
         { label: '道具', pick: items },
         { label: '查看', hint: '看大家身上的狀態（不花回合）', pick: () => inspect(main) },
-        { label: '逃跑', pick: () => done({ actor: p, type: 'escape' }) },
+        { label: '逃跑', disabled: B.boss, hint: B.boss ? '頭目戰不能逃跑' : '', pick: () => done({ actor: p, type: 'escape' }) },
       ], () => done('back'));
     };
     const skills = () => {
@@ -279,6 +281,7 @@ function calcDamage(a, t, power, kind = 'phys', elem = null, matk = null) {
     if (hasSt(t, 'stone')) d *= 1 - stPow(t, 'stone');           // 石化
     if (hasSt(t, 'guardUp')) { d *= 1 - stPow(t, 'guardUp'); delete t.sts.guardUp; popup(t.x, t.y - (t.fh || 46) - 18, '擋住了', '#9fd0ff', 0.8); }
   } else if (hasSt(t, 'mbarrier')) d *= 1 - stPow(t, 'mbarrier');
+  if (t.def && t.def.boss && B.enemies.some(x => x.alive && x.def.shieldBoss)) d *= 0.3;   // 藍水晶在：守衛幾乎打不動
   if (t.def && t.def.hard && kind === 'phys' && !crit) d = 1;   // 很硬：只有爆擊、魔法打得動
   return { dmg: Math.max(1, Math.round(d)), crit, el };
 }
@@ -418,6 +421,8 @@ async function knockOut(t) {
     bookOf(t.id).kills++;
     if (t.begging) { S.rep = S.rep || {}; S.rep.ruthless = (S.rep.ruthless || 0) + 1; }
     msg(`打倒了${t.name}！`);
+    if (t.def.boss) for (const c of B.enemies) if (c.alive && c.def.shieldBoss) { c.alive = false; c.alpha = 0.4; tween(400, k => c.alpha = 0.4 * (1 - k)); }   // 頭目倒下，水晶跟著碎掉
+    if (t.def.shieldBoss && !B.enemies.some(x => x.alive && x.def.shieldBoss)) { await wait(500); msg('藍水晶全碎了！守衛的保護消失了！'); sfx('crit'); B.flashScreen = 0.5; await wait(700); }
     if (t.stolen) { S.gold += t.stolen; popup(t.x, t.y - 40, '+' + t.stolen + 'G', '#ffd75a', 0.9); }
     sfx('die');
     for (let i = 0; i < 6; i++) { t.flash = i % 2 ? 0 : 1; await wait(50); }
@@ -561,6 +566,8 @@ function condOk(e, c) {
 async function enemyAct(e) {
   const d = e.def, P = e.prefix ? PREFIXES[e.prefix] : {};
   if (e.begging) { msg(`${e.name}縮成一團，發著抖……`); await wait(600); return; }
+  if (d.passive) { msg(d.passive); e.flash = 0.5; await wait(600); return; }
+  if (d.phase2At && !e.phase2 && e.hp <= e.maxhp * d.phase2At) return bossPhase2(e);
   // 隱身的幽靈現身
   if (e.hidden) { e.hidden = false; msg(`${e.name}突然出現了！`); sfx('alert'); await wait(500); }
   // 石像鬼：每隔一回合變成石頭
@@ -596,13 +603,14 @@ async function enemyAct(e) {
   }
   if (mv.special === 'charge') {
     e.charging = mv; e.glow = 1; sfx('charge');
-    msg(`${e.name}高高舉起棍子……！`); popup(e.x, e.y - e.fh - 6, '蓄力', '#ff9a6a', 0.9);
+    msg(mv.chargeText ? `${e.name}${mv.chargeText}` : `${e.name}高高舉起棍子……！`); popup(e.x, e.y - e.fh - 6, '蓄力', '#ff9a6a', 0.9);
     await wait(900); return;
   }
   if (mv.special === 'steal') return enemySteal(e);
   if (mv.special === 'call') return enemyCall(e);
   if (mv.special === 'howl') return enemyHowl(e, mv);
   if (mv.special === 'merge') return enemyMerge(e);
+  if (mv.special === 'sweep') return enemySweep(e, mv);
   if (d.stone) e.stoneNext = true;
   if (mv.mp) e.mp -= mv.mp;
   if (mv.special === 'shield') { applyStatus(e, { type: 'guardUp', pow: 0.5, turns: 3 }, mv.name); sfx('guard'); msg(`${e.name}舉起了盾牌。`); await wait(800); return; }
@@ -761,6 +769,57 @@ async function sparedEvent() {
     await wait(400); await waitConfirm();
   }
 }
+// ---------- 頭目 ----------
+// 可以跳過的等待（輸了重打時，入場動畫可以按一下跳過）
+async function skippable(ms) { const t0 = performance.now(); while (performance.now() - t0 < ms && !B.skip) await wait(16); }
+async function bossIntro(info) {
+  const e = B.enemies[0];
+  B.canSkip = !!S.flags[info.seenFlag]; B.dim = 1; e.oy = -340; e.ox = 0;
+  for (const p of B.party) p.ox = 0;
+  msg('');
+  await skippable(700);
+  // 從上方重重落地
+  if (!B.skip) { sfx('swing'); await tween(380, k => e.oy = -340 * (1 - k * k)); }
+  e.oy = 0; sfx('thud'); B.quake = 9; B.freeze = 0.12;
+  for (let i = 0; i < 40; i++) B.parts.push({ x: e.x + (Math.random() - 0.5) * 120, y: e.y - Math.random() * 8, vx: (Math.random() - 0.5) * 160, vy: -40 - Math.random() * 90, t: 0, life: 0.6 + Math.random() * 0.6, c: ['#a8a6b8', '#8a8898', '#cfcde0'][i % 3], s: Math.random() < 0.4 ? 2 : 1 });
+  await skippable(600);
+  B.banner = { title: info.title, sub: info.sub, t: 0 };
+  msg(`${e.name}出現了！`);
+  await skippable(1800);
+  B.banner = null;
+  await tween(B.skip ? 100 : 400, k => B.dim = 1 - k); B.dim = 0;
+  S.flags[info.seenFlag] = true; B.canSkip = false;
+  battleLoop();
+}
+async function bossPhase2(e) {
+  e.phase2 = true; e.charging = null; e.glow = 0;
+  msg(`${e.name}單膝跪了下來……`); e.pose = 'hurt'; sfx('thud'); B.quake = 4; await wait(1000);
+  msg('「……此門……不開……」'); await wait(600); await waitConfirm();
+  sfx('charge'); e.glow = 1; B.dim = 0.6;
+  for (let i = 0; i < 30; i++) B.parts.push({ x: e.x + (Math.random() - 0.5) * 60, y: e.y - Math.random() * 90, vx: 0, vy: -30 - Math.random() * 40, t: 0, life: 0.9, c: ['#7ab8ff', '#bfe0ff', '#fff'][i % 3], s: 1, g: -20 });
+  msg('全身的符文亮了起來！'); await wait(900);
+  for (let i = 0; i < 2; i++) {
+    const n = addEnemy(e.def.summon); n.ox = 0; n.oy = 30; n.alpha = 0;
+    tween(500, k => { n.oy = 30 * (1 - k); n.alpha = k; });
+    await wait(300);
+  }
+  sfx('levelup'); await wait(500);
+  B.dim = 0; e.glow = 0; e.pose = 'idle';
+  msg('藍水晶浮了起來，守護著守衛！（水晶在的時候，守衛幾乎打不動）'); await wait(600); await waitConfirm();
+}
+async function enemySweep(e, mv) {
+  msg(`${e.name}的${mv.name}！`);
+  e.glow = 1; sfx('charge'); await wait(350);
+  e.pose = 'attack'; sfx('swing');
+  await tween(160, k => e.ox = 50 * ease(k));
+  const hit = B.party.filter(p => p.alive);
+  for (const t of hit) { const r = calcDamage(e, t, mv.power, 'phys'); t.hp = Math.max(0, t.hp - r.dmg); hitFx(e, t, r, 'slash'); onHit(t); }
+  B.quake = 6; renderParty(); await wait(450);
+  await tween(220, k => e.ox = 50 * (1 - ease(k)));
+  e.ox = 0; e.pose = 'idle'; e.glow = 0;
+  for (const t of hit) if (t.hp <= 0 && t.alive) await knockOut(t); else if (t.alive) t.pose = 'idle';
+  await wait(200);
+}
 // 解除狀態（道具、技能）：types 是陣列，或 'all'（全部負面狀態）
 function cureUnit(u, types) {
   for (const t of Object.keys(u.sts || {})) if (types === 'all' ? STATUS[t].bad : types.includes(t)) { delete u.sts[t]; popup(u.x, u.y - 60, STATUS[t].name + '解除', '#7fe07a', 0.8); }
@@ -795,7 +854,7 @@ async function endBattle(result) {
     }
     // 掉落物
     const got = [];
-    for (const e of killed) { const ds = rollDrops(e.id, e.prefix === 'strong' ? 1 : 0); for (const d of ds) bookOf(e.id).drops[d.id] = true; got.push(...ds); }
+    for (const e of killed) { const ds = [...rollDrops(e.id, e.prefix === 'strong' ? 1 : 0), ...(e.def.bossLoot ? e.def.bossLoot() : [])]; for (const d of ds) bookOf(e.id).drops[d.id] = true; got.push(...ds); }
     if (got.length) {
       const over = [];
       for (const s of got) { const left = addItem(s); if (left) over.push({ ...s, n: left }); }
@@ -810,6 +869,7 @@ async function endBattle(result) {
         S.flags['story_' + s.id] = true;
         msg(`📜 ${d.name}：${d.desc}`); await wait(300); await waitConfirm();
         if (s.id === 'fadedbadge') bookLore('skeleton');
+        if (s.id === 'commanderbadge') bookLore('guardian');
       }
     }
   }
@@ -870,6 +930,9 @@ function battleSprite(a) {
     let f = Math.floor((performance.now() / 1000 + a.phase) / 0.5) % 2;
     if (a.pose === 'attack') f = 2; if (a.pose === 'hurt') f = 3;
     if (a.def.frames5 && (a.pose === 'special' || a.hidden || hasSt(a, 'guardUp') || hasSt(a, 'stone'))) f = 4;
+    const fm = a.def.fmap;   // 頭目：自己的格子順序
+    if (fm) { f = a.pose === 'attack' ? fm.attack : a.pose === 'hurt' ? fm.hurt : a.charging ? fm.charge : f; }
+    if (a.def.shieldBoss) f = a.hp < a.maxhp / 2 ? 1 : 0;   // 水晶：只有兩格，血少了就裂開
     if (a.collapsed) f = 3;
     return [a.img, f * a.fw, 0, a.fw, a.fh];
   }
@@ -932,9 +995,10 @@ function renderBattle(dt) {
   }
   ctx.setTransform(sc, 0, 0, sc, qx * sc, qy * sc); ctx.imageSmoothingEnabled = false;
   if (!bgDraw) ctx.drawImage(B.bg, -8, -8);
+  if (B.dim > 0) { ctx.fillStyle = `rgba(4,8,22,${B.dim * 0.78})`; ctx.fillRect(-10, -10, w + 20, h + 20); }
   // 站位
   const gT = horizon + 30, gB = Math.max(gT + 40, uiTop - 6), mid = w / 2;
-  const slots = [[0.36, 0.3], [0.16, 0.6], [0.4, 0.95], [-0.02, 0.2]];
+  const slots = B.boss ? [[0.3, 0.42], [0.0, 0.9], [0.6, 0.95], [-0.02, 0.2]] : [[0.36, 0.3], [0.16, 0.6], [0.4, 0.95], [-0.02, 0.2]];   // 頭目戰：水晶在頭目的左前、右前
   B.enemies.forEach((e, i) => { const [sx, sy] = slots[i]; e.x = Math.round(mid - 70 - (0.34 - sx) * 260 - Math.max(0, w - 520) * 0.12); e.y = Math.round(gT + (gB - gT) * sy); });
   // 隊伍斜斜排成一列：前面的人靠上、靠左，每人往右下錯開
   const pn = B.party.length, pgap = Math.min(30, (gB - gT - 10) / Math.max(1, pn - 1));
@@ -965,7 +1029,7 @@ function renderBattle(dt) {
     a.flash = Math.max(0, a.flash - dt * 5);
     // 敵人腳下的血條（會魔法的怪多一條 MP 條）
     if (a.side === 'enemy' && a.alive && a.alpha > 0.5 && !a.hidden) {
-      const bw = Math.max(22, Math.min(40, sw * (a.scale || 1) * 0.6)), bx = Math.round(fx - bw / 2), by = Math.round(fy + 4), k = Math.max(0, a.hp / a.maxhp);
+      const bw = a.def.boss ? 80 : Math.max(22, Math.min(40, sw * (a.scale || 1) * 0.6)), bx = Math.round(fx - bw / 2), by = Math.round(fy + 4), k = Math.max(0, a.hp / a.maxhp);
       ctx.fillStyle = '#11152b'; ctx.fillRect(bx - 1, by - 1, bw + 2, a.def.mp ? 7 : 5);
       ctx.fillStyle = k < 0.3 ? '#ff6a4a' : k < 0.6 ? '#ffd75a' : '#7fe07a'; ctx.fillRect(bx, by, Math.round(bw * k), 3);
       if (a.def.mp) { ctx.fillStyle = '#7ab8ff'; ctx.fillRect(bx, by + 4, Math.round(bw * (a.mp ?? a.def.mp) / a.def.mp), 1); }
@@ -1034,7 +1098,7 @@ function renderBattle(dt) {
   ctx.globalAlpha = 1;
   B.parts = B.parts.filter(p => p.t < p.life);
   // 晚上變暗
-  const [night] = lightLevel(hourNow());
+  const [night] = S.map.dungeon ? [0] : lightLevel(hourNow());
   if (night > 0) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgb(${255 - night * 150},${255 - night * 135},${255 - night * 80})`; ctx.fillRect(-10, -10, w + 20, h + 20); ctx.globalCompositeOperation = 'source-over'; }
   // 選目標的游標
   const tg = B.target;
@@ -1056,6 +1120,18 @@ function renderBattle(dt) {
   }
   ctx.globalAlpha = 1;
   B.popups = B.popups.filter(p => p.t < 1.3);
+  // 頭目的名牌
+  if (B.banner) {
+    const bn = B.banner; bn.t += real;
+    const k = Math.min(1, bn.t / 0.35), x = w / 2 + (1 - ease(k)) * w * 0.6, y = h * 0.3;
+    ctx.globalAlpha = k; ctx.fillStyle = 'rgba(8,12,30,0.85)'; ctx.fillRect(x - 170, y - 34, 340, 66);
+    ctx.fillStyle = '#7ab8ff'; ctx.fillRect(x - 170, y - 34, 340, 2); ctx.fillRect(x - 170, y + 30, 340, 2);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '900 24px "Arial Black", sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = '#0a0f24'; ctx.strokeText(bn.title, x, y - 9); ctx.fillStyle = '#eaf4ff'; ctx.fillText(bn.title, x, y - 9);
+    ctx.font = '600 12px sans-serif'; ctx.fillStyle = '#9fc8ff'; ctx.fillText(bn.sub, x, y + 16);
+    if (B.canSkip) { ctx.font = '11px sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillText('（按一下跳過）', x, y + 46); }
+    ctx.globalAlpha = 1;
+  }
   if (B.flashScreen > 0) { ctx.fillStyle = `rgba(255,255,230,${B.flashScreen * 0.6})`; ctx.fillRect(-10, -10, w + 20, h + 20); B.flashScreen = Math.max(0, B.flashScreen - real * 3); }
   // 自己人被打：畫面邊緣閃紅
   if (B.hurtFlash > 0) {

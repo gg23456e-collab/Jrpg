@@ -156,6 +156,7 @@ const DROPS = {
     loot: [[['rustycoin', 'oldcoin', 'fadedbadge'], 0.10]],
     common: [['oldbone', 0.45], ['ironscrap', 0.35], ['rag', 0.3]],
   },
+  bluecrystal: { rare: [['crystalshard', 0.3]] },
   bat: { rare: [['bloodcrystal', 0.05]], common: [['batwing', 0.5], ['batfang', 0.35]] },
   ruinslime: { rare: [['manacore', 0.05]], loot: [[['glassbead', 'runechip'], 0.10]], common: [['gel', 0.45], ['managel', 0.4], ['water', 0.3]] },
   gargoyle: { rare: [['stoneeye', 0.04]], loot: [[['crackedgem', 'namelessring'], 0.08]], common: [['statuechip', 0.5], ['stonedust', 0.35]] },

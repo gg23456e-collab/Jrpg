@@ -20,7 +20,7 @@ const FILES = {
   bro: 'assets/chars/bro-walk.png', bro_b: 'assets/chars/bro-battle.png', fei: 'assets/chars/fei-walk.png', fei_b: 'assets/chars/fei-battle.png',
   guard_b: 'assets/chars/guard-battle.png', smith_b: 'assets/chars/smith-battle.png',
 };
-for (const m of ['slime', 'goblin', 'hornwolf', 'skeleton', 'bat', 'gargoyle', 'ghost']) FILES['mon_' + m] = `assets/monsters/${m}.png`;
+for (const m of ['slime', 'goblin', 'hornwolf', 'skeleton', 'bat', 'gargoyle', 'ghost', 'guardian', 'crystal']) FILES['mon_' + m] = `assets/monsters/${m}.png`;
 FILES.ruinTiles = 'assets/tiles/ruin.png';
 for (const o of ['chest', 'chest-open', 'pillar', 'pillar-broken', 'stairs-down', 'stairs-up', 'rubble', 'skeleton-sit', 'pot', 'pots', 'spikes-off', 'spikes-on', 'brazier', 'big-door', 'altar', 'knight-statue']) FILES[o] = `assets/objects/${o}.png`;
 FILES.status = 'assets/icons/status.png';
@@ -49,6 +49,15 @@ function recolorMonsters() {
   }
   // 石像鬼縮成一團的那一格：當成地圖上的雕像
   { const im = IMG.mon_gargoyle, fw = im.width / 5, w = Math.round(fw * 0.62), h = Math.round(im.height * 0.62), [c3, g3] = makeCanvas(w, h); g3.drawImage(im, fw * 4, 0, fw, im.height, 0, 0, w, h); IMG.garg_statue = c3; }   // 跟地圖上的石像鬼一樣大
+  // 頭目房的騎士雕像：遺跡守衛的待機格，平常是灰色（符文不亮），醒來時疊上原本的顏色
+  {
+    const im = IMG.mon_guardian, fw = im.width / 5, w = Math.round(fw * 0.62), h = Math.round(im.height * 0.62);
+    const [c4, g4] = makeCanvas(w, h); g4.drawImage(im, 0, 0, fw, im.height, 0, 0, w, h); IMG.guardian_statue_lit = c4;
+    const [c5, g5] = makeCanvas(w, h); g5.drawImage(c4, 0, 0);
+    const d5 = g5.getImageData(0, 0, w, h), b5 = d5.data;
+    for (let i = 0; i < b5.length; i += 4) { const l = (b5[i] * 0.3 + b5[i + 1] * 0.5 + b5[i + 2] * 0.2) * 0.85; b5[i] = b5[i + 1] = l; b5[i + 2] = l * 1.05; }
+    g5.putImageData(d5, 0, 0); IMG.guardian_statue = c5;
+  }
 }
 function loadAll() {
   return Promise.all(Object.entries(FILES).map(([k, src]) => new Promise((ok, err) => {
@@ -391,6 +400,7 @@ function render() {
     const behind = o.h > 60 && p.y < o.fy && p.x > x && p.x < x + o.w && p.y > y + 10;
     ctx.globalAlpha = behind ? 0.5 : 1;
     ctx.drawImage(o.im, x, y);
+    if (o.glowIm && S.statueGlow) { ctx.globalAlpha = Math.min(1, S.statueGlow); ctx.drawImage(o.glowIm, x, y); }
     ctx.globalAlpha = 1;
   }
   // 晝夜（地下城沒有白天晚上，改畫黑暗和火光）
@@ -479,11 +489,13 @@ async function battleFinished(result) {
     openDialog('神父 艾爾文', [lostIn.dungeon ? '……你醒了。路過的冒險者在遺跡裡發現你，把你背了回來。' : '……你醒了。獵人在草原上發現你倒在那裡，把你抬了回來。', '傷我已經治好了。不過……你身上的錢袋好像輕了不少。', `（失去了 ${lost} 金幣）`, '夜裡的草原很危險，別太勉強自己。'], elvin);
     return;
   }
+  const wasBoss = B.boss && result === 'win'; B.boss = false;
   mobAfterBattle(result);
   stopJingle(2.5);
   startMusic(S.map.music, 0.6, 3.0);   // 野外音樂慢慢回來
   await fadeTo(0, 300); S.busy = false;
   if (S.overflow) await handleOverflow();
+  if (wasBoss) await bossDefeated();
 }
 function bubble(x, y) {
   const b = Math.sin(performance.now() / 200) * 1.5;
@@ -505,9 +517,9 @@ function hud() {
 // ---------- 音樂 ----------
 const AUDIO = { ctx: null, gain: null, src: null, on: true, buffers: {}, name: null };
 // 戰鬥曲有前奏：播完前奏後在 loopStart～loopEnd 之間循環
-const LOOPS = { battle: [12.72, 63.2459], field: [22.66, 62.64857] };
+const LOOPS = { battle: [12.72, 63.2459], field: [22.66, 62.64857], ruin: [15.23, 90.2301], boss: [3.5, 89.2141] };
 // 每首曲子的音量和高音（shelf：削掉刺耳的高音，單位 dB）
-const MIX = { village: { vol: 1 }, field: { vol: 1.1 }, battle: { vol: 0.8, shelf: -3 }, victory: { vol: 0.7 } };
+const MIX = { village: { vol: 1 }, field: { vol: 1.1 }, battle: { vol: 0.8, shelf: -3 }, victory: { vol: 0.7 }, ruin: { vol: 0.95 }, boss: { vol: 0.8, shelf: -2 } };
 const MUSIC_VOL = 0.42, SFX_VOL = 0.55;
 async function loadMusic(name) {
   if (name in AUDIO.buffers) return AUDIO.buffers[name];
@@ -636,7 +648,7 @@ function sfx(name) {
 // ---------- 輸入 ----------
 addEventListener('keydown', e => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (B.on) { e.preventDefault(); if (!e.repeat || k.startsWith('Arrow')) battleKey(k); return; }
+  if (B.on) { e.preventDefault(); if (B.canSkip) { B.skip = true; return; } if (!e.repeat || k.startsWith('Arrow')) battleKey(k); return; }
   if (S.choice && S.choice.codebox) return;   // 存檔碼的文字框：讓鍵盤正常打字、貼上
   if (S.choice) { e.preventDefault(); if (!e.repeat || k.startsWith('Arrow')) (S.choice.key || choiceKey)(k); return; }
   if (S.busy) return;
@@ -648,6 +660,7 @@ addEventListener('keyup', e => S.keys.delete(e.key.length === 1 ? e.key.toLowerC
 addEventListener('blur', () => S.keys.clear());
 // 手機：左半邊拖曳＝搖桿；對話中點畫面任一處＝下一頁
 let stickId = null, stickO = [0, 0];
+cv.addEventListener('pointerdown', () => { if (B.on && B.canSkip) B.skip = true; });
 cv.addEventListener('touchstart', e => {
   if (!document.body.classList.contains('touch')) { document.body.classList.add('touch'); resize(); }
   if (B.on) { battleTap(e.changedTouches[0].clientX, e.changedTouches[0].clientY); e.preventDefault(); return; }
