@@ -205,7 +205,8 @@ function chooseCommand(p) {
     };
     const skills = () => {
       msg('選擇技能');
-      menu('技能', sk.map(s => ({ label: s.name, sub: hasSt(p, 'silence') && s.mp > 0 ? '沉默' : `MP ${skillMp(p.m, s)}`, hint: s.desc, disabled: p.m.mp < skillMp(p.m, s) || hasSt(p, 'silence') && s.mp > 0,
+      const cdLeft = s => Math.max(0, ((p.cdAt || {})[s.id] || 0) - B.turn);   // 還要等幾次輪到自己
+      menu('技能', sk.map(s => ({ label: s.name, sub: hasSt(p, 'silence') && s.mp > 0 ? '沉默' : cdLeft(s) ? `冷卻 ${cdLeft(s)}` : `MP ${skillMp(p.m, s)}`, hint: s.desc + (s.cd ? `（冷卻 ${s.cd} 回合）` : ''), disabled: p.m.mp < skillMp(p.m, s) || hasSt(p, 'silence') && s.mp > 0 || cdLeft(s) > 0,
         pick: () => s.target === 'enemy' ? pickEnemy(t => done({ actor: p, type: 'skill', skill: s, target: t }), skills)
           : s.target === 'ally' ? pickAlly(t => done({ actor: p, type: 'skill', skill: s, target: t }), skills)
           : done({ actor: p, type: 'skill', skill: s, target: s.target === 'self' ? p : null }) })), main);
@@ -550,6 +551,8 @@ async function doAction(a) {
   if (a.type === 'enemy') return enemyAct(p);
   if (a.type === 'sleep') return;
   if (a.type === 'rest') { msg(`${p.name}還在喘氣，動不了。`); await wait(600); return; }
+  // 冷卻：cd 1＝下一次輪到自己不能用，再下一次就可以（記「第幾回合起可以再用」）
+  if (a.type === 'skill' && a.skill.cd) { p.cdAt = p.cdAt || {}; p.cdAt[a.skill.id] = B.turn + a.skill.cd + 1; }
   // 混亂：可能打到隨機的人（包括自己人）
   if (hasSt(p, 'confuse') && (a.type === 'attack' || a.type === 'skill' && a.skill.target === 'enemy') && Math.random() < stPow(p, 'confuse')) {
     a.target = pick([...B.party, ...B.enemies].filter(u => u.alive && u !== p));

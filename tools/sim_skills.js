@@ -49,7 +49,7 @@ const PF = process.argv[3];   // 熟練度：不寫＝沒練；a＝全部練滿�
       const m = p.m, es0 = alive();
       if (!es0.length) return Promise.resolve({ actor: p, type: 'guard' });
       const es = es0, top = es.reduce((a, e) => e.hp > a.hp ? e : a, es[0]), low = es.reduce((a, e) => e.hp < a.hp ? e : a, es[0]);
-      const has = id => slotsOf(m).active.includes(id) && m.mp >= skillMp(m, S_(id));
+      const has = id => slotsOf(m).active.includes(id) && m.mp >= skillMp(m, S_(id)) && !(((p.cdAt || {})[id] || 0) > B.turn);   // 冷卻中不能用
       if (m.id === 'allen') {
         if (has('ironWall') && es.length >= 2 && !hasSt(p, 'ironwall')) return Promise.resolve({ actor: p, type: 'skill', skill: S_('ironWall'), target: p });
         if (has('steelBreak') && top.hp > p.st.atk * 1.5) return Promise.resolve({ actor: p, type: 'skill', skill: S_('steelBreak'), target: top });
