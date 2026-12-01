@@ -5,28 +5,30 @@
 // 左右兩邊各一格牆
 // ============================================================
 const INT_STYLE = {
-  wood: { tiles: 'int_wood', dark: '#24160c', edge: '#6b4322' },
+  wood: { tiles: 'int_wood', kit: 'int_wood_kit', dark: '#24160c', edge: '#6b4322' },
   stone: { tiles: 'int_stone', dark: '#1c1612', edge: '#5a4a3c' },
   church: { tiles: 'int_church', dark: '#1a1e2a', edge: '#5f7ea8' },
   tavern: { tiles: 'int_tavern', dark: '#1e0f0a', edge: '#5a2a18' },
 };
 // 圖片清單（game.js 的 FILES 建好之後併進去）
 const INT_FILES = {};
-for (const k in INT_STYLE) INT_FILES['int_' + k] = `assets/tiles/int-${k}.png`;
+for (const k in INT_STYLE) { INT_FILES['int_' + k] = `assets/tiles/int-${k}.png`; if (INT_STYLE[k].kit) INT_FILES[INT_STYLE[k].kit] = `assets/tiles/int-${k}-kit.png`; }
 for (const o of ['bed', 'nightstand', 'wardrobe', 'bigchest', 'roundtable', 'chair', 'longtable', 'woodbench', 'fireplace', 'kitchen', 'bookshelf', 'desk', 'plant', 'woodpile', 'barrel2', 'weaponrack',
   'counter', 'bar', 'forge', 'anvil', 'pew', 'altar2', 'lectern', 'font', 'cauldron', 'potionshelf', 'dryrack', 'mortar', 'millstone', 'grainsacks', 'haystack', 'armorstand']) INT_FILES[o] = `assets/objects/${o}.png`;
 
 // 室內地圖：style、大小、出口的 x、回村子的位置（out），後牆的樣式（wall：每格用第幾種牆面）
 // 家具座標跟村子一樣是「腳底中心」（格）。靠牆的家具 y 約 2.4～2.7
 function interiorMap(id, d) {
-  const m = { name: d.name, interior: d.style, w: d.w, h: d.h, music: 'village', exitX: d.exit, out: d.out, spawn: [d.exit + 0.5, d.h - 1.3],
+  // 有「牆零件」的風格（第十批）：後牆 2 格高、出口是倒數第 2 列的門口那格
+  const kit = !!INT_STYLE[d.style].kit, ey = kit ? d.h - 2 : d.h - 1;
+  const m = { name: d.name, interior: d.style, w: d.w, h: d.h, music: 'village', exitX: d.exit, out: d.out, spawn: [d.exit + 0.5, ey - 0.15],
     wall: d.wall || [], carpet: d.carpet || [], wide: [], path: [], border: { noTop: true, openings: {} },
-    exits: [], links: [{ x: d.exit, y: d.h - 1, w: 1, h: 1, to: 'village', at: d.out }],
+    exits: [], links: [{ x: d.exit, y: ey, w: 1, h: 1, to: 'village', at: d.out }],
     objects: d.objects.map(o => ({ kind: 'prop', ...o })) };
   MAPS[id] = m;
   return m;
 }
-interiorMap('in_inn', { name: '旅館「月眠亭」', style: 'wood', w: 11, h: 8, exit: 5, out: [5.5, 13.8], wall: [0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0],
+interiorMap('in_inn', { name: '旅館「月眠亭」', style: 'wood', w: 11, h: 9, exit: 5, out: [5.5, 13.8], wall: [0, 0, 2, 1, 0, 3, 0, 1, 2, 0, 0],   // 木造：0 素面 1 柱子 2 窗戶 3 架子
   objects: [
     { img: 'counter', x: 3.0, y: 3.5, inn: true, text: ['旅館的櫃檯。桌上放著一本住宿登記簿。'] },
     { img: 'plant', x: 1.5, y: 2.6 },
@@ -55,15 +57,15 @@ interiorMap('in_church', { name: '教會', style: 'church', w: 11, h: 10, exit: 
     { img: 'lectern', x: 2.2, y: 2.8, text: ['講台上攤著一本很舊的聖典。'] },
     { img: 'pew', x: 3.0, y: 5.2 }, { img: 'pew', x: 8.0, y: 5.2 }, { img: 'pew', x: 3.0, y: 7.0 }, { img: 'pew', x: 8.0, y: 7.0 },
   ] });
-interiorMap('in_chief', { name: '村長的家', style: 'wood', w: 9, h: 7, exit: 4, out: [26.0, 13.8], wall: [0, 0, 2, 0, 0, 1, 0, 0, 0],
+interiorMap('in_chief', { name: '村長的家', style: 'wood', w: 9, h: 8, exit: 4, out: [26.0, 13.8], wall: [0, 0, 0, 2, 0, 1, 0, 2, 0],
   objects: [
     { img: 'bookshelf', x: 1.8, y: 2.5, text: ['書架上擺滿了村子的紀錄和舊地圖。'] },
     { img: 'desk', x: 3.5, y: 2.7 },
     { img: 'bed', x: 7.2, y: 3.0 },
-    { img: 'bigchest', x: 6.6, y: 5.6, storage: true, text: ['村長的儲藏箱。村長說可以借你放東西。'] },
-    { img: 'roundtable', x: 4.0, y: 4.8 }, { img: 'plant', x: 1.4, y: 5.8 },
+    { img: 'bigchest', x: 6.6, y: 6.2, storage: true, text: ['村長的儲藏箱。村長說可以借你放東西。'] },
+    { img: 'roundtable', x: 4.2, y: 4.6 }, { img: 'plant', x: 1.5, y: 6.5 },
   ] });
-interiorMap('in_home', { name: '艾倫的家', style: 'wood', w: 8, h: 7, exit: 4, out: [38.0, 20.8], wall: [0, 0, 0, 1, 0, 0, 0, 0],
+interiorMap('in_home', { name: '艾倫的家', style: 'wood', w: 8, h: 8, exit: 4, out: [38.0, 20.8], wall: [0, 0, 2, 0, 1, 0, 3, 0],
   objects: [
     { img: 'bed', x: 1.7, y: 3.0, bed: true, text: ['你的床。'] },
     { img: 'bigchest', x: 6.3, y: 2.7, text: ['空空的箱子。（修好房子之後可以當倉庫）'] },
@@ -71,8 +73,31 @@ interiorMap('in_home', { name: '艾倫的家', style: 'wood', w: 8, h: 7, exit: 
   ] });
 
 // 畫出室內的地面
+function bakeInteriorKit(map) {
+  const st = INT_STYLE[map.interior], src = IMG[st.tiles], kit = IMG[st.kit], W = map.w, H = map.h;
+  const [c, g] = makeCanvas(W * T, H * T), blocked = new Set();
+  const k = (cx, cy, x, y) => g.drawImage(kit, cx * T, cy * T, T, T, x * T, y * T, T, T);
+  g.fillStyle = st.dark; g.fillRect(0, 0, W * T, H * T);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const inX = x > 0 && x < W - 1;
+    if (inX && y < 2) { k(map.wall[x] || 0, y, x, y); blocked.add(x + ',' + y); continue; }   // 後牆 2 格高
+    if (!inX || y >= H - 1) { blocked.add(x + ',' + y); continue; }
+    const bottom = y === H - 2;
+    if (bottom && x === map.exitX) { k(3, 2, x, y); continue; }   // 門口
+    k(bottom ? 2 : 1, 2, x, y);
+    if (map.carpet.includes(x)) g.drawImage(src, 4 * T, 1 * T, T, T, x * T, y * T, T, T);
+    if (x === 1) k(0, 2, x, y);   // 左牆邊
+    if (x === W - 2) { g.save(); g.translate((x + 1) * T, y * T); g.scale(-1, 1); g.drawImage(kit, 0, 2 * T, T, T, 0, 0, T, T); g.restore(); }   // 右牆邊（左右翻）
+    if (bottom && (x === 1 || x === W - 2)) g.drawImage(kit, 2 * T, 2 * T + T - 10, T, 10, x * T, y * T + T - 10, T, 10);   // 角落補上下牆邊
+  }
+  // 後牆下面一點陰影
+  const gr = g.createLinearGradient(0, 2 * T, 0, 2 * T + 12); gr.addColorStop(0, 'rgba(0,0,0,0.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(T, 2 * T, (W - 2) * T, 12);
+  return { canvas: c, blocked };
+}
 function bakeInterior(map) {
   const st = INT_STYLE[map.interior], src = IMG[st.tiles], W = map.w, H = map.h;
+  if (st.kit) return bakeInteriorKit(map);
   const [c, g] = makeCanvas(W * T, H * T), blocked = new Set();
   const put = (cx, cy, x, y) => g.drawImage(src, cx * T, cy * T, T, T, x * T, y * T, T, T);
   g.fillStyle = st.dark; g.fillRect(0, 0, W * T, H * T);
