@@ -7,7 +7,7 @@ const KN = { box: null, el: null, sig: null, on: false, ring: null };
 const knSig = e => e.tagName + '|' + [...e.attributes].filter(a => a.name.startsWith('data-')).map(a => a.name + '=' + a.value).join(',');
 function knList(box) {
   return [...box.querySelectorAll('button:not([disabled]), [data-node]')].filter(e => {
-    if (e.closest('.hidden')) return false;
+    if (e.closest('.hidden') || e.matches('[data-tab], #pw-close, #pw-up, #pw-down')) return false;   // 分頁用 Q／E、離開用 Esc
     const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0;
   });
 }
@@ -23,7 +23,7 @@ function knFocus(box, e) {
   if (e) {
     if (e.scrollIntoView) e.scrollIntoView({ block: 'nearest' });
     e.dispatchEvent(new Event('mouseenter'));   // 換裝備：預覽數值
-    e.dispatchEvent(new Event('kfocus'));       // 技能盤：顯示那一格的說明
+    e.dispatchEvent(new Event('kfocus', { bubbles: true }));   // 技能盤：顯示那一格的說明；清單：選那一列
   }
   knRing();
 }
@@ -33,14 +33,20 @@ function knMove(box, dx, dy, pref) {
   const cur = knCur(box);
   if (!cur || !KN.on) { const s = cur || knStart(box, pref || KN_PREF); if (s) { sfx('cursor'); knFocus(box, s); } return; }
   const r = cur.getBoundingClientRect(), cx = r.x + r.width / 2, cy = r.y + r.height / 2;
-  let best = null, bs = 1e9;
+  // 先找「大致在那個方向」的（偏離不超過前進距離，約 ±50°）；技能盤上有連線的格子優先；都沒有才放寬到整個半邊
+  const nb = (cur.dataset.nb || '').split(',');
+  let best = null, bs = 1e9, wide = null, ws = 1e9;
   for (const e of knList(box)) {
     if (e === cur) continue;
     const q = e.getBoundingClientRect(), vx = q.x + q.width / 2 - cx, vy = q.y + q.height / 2 - cy;
     const pr = vx * dx + vy * dy; if (pr <= 3) continue;
-    const s = pr + Math.abs(vx * dy - vy * dx) * 2.5;
-    if (s < bs) { bs = s; best = e; }
+    const off = Math.abs(vx * dy - vy * dx);
+    let s = pr + off * 2.5;
+    if (e.dataset.node && nb.includes(e.dataset.node)) s *= 0.4;
+    if (off <= pr * 1.2) { if (s < bs) { bs = s; best = e; } }
+    else if (s < ws) { ws = s; wide = e; }
   }
+  best = best || wide;
   if (best) { sfx('cursor'); knFocus(box, best); }
 }
 // Enter：點下去（游標還沒出現就回傳 false）
@@ -66,3 +72,14 @@ function knRing() {
 }
 (function knLoop() { if (KN.on) knRing(); requestAnimationFrame(knLoop); })();
 addEventListener('pointermove', () => { if (KN.on) { KN.on = false; knRing(); } }, { passive: true });
+
+// 畫面下方的按鍵提示（只有電腦；手機用點的）
+function knHint(t, act) {
+  let el = $('pw-keys');
+  if (!el) { el = document.createElement('div'); el.id = 'pw-keys'; $('pw-money').before(el); }   // 放在標題列（錢的左邊）
+  const k = (a, b) => `<span><kbd>${a}</kbd>${b}</span>`;
+  const h = [k('↑↓←→', '移動'), k('Enter', '確定'), k('Esc', '返回'), k('Q／E', '換分頁')];
+  if (act && act.qty) h.push(k('－／＋', '數量'));
+  if (t && t.hotkeyHint && t.hotkeyHint()) h.push(t.hotkeyHint());
+  el.innerHTML = h.join('');
+}

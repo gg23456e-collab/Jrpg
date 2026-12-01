@@ -2,6 +2,8 @@
 // 冒險手記（地圖上的主選單）：背包／裝備／隊伍／筆記／系統，都在同一個羊皮紙視窗
 // ============================================================
 const EQ_SLOTS = ['weapon', 'offhand', 'head', 'body', 'legs', 'ring1', 'ring2', 'neck', 'charm'];
+// 角色卡上裝備格的排法：照小鍵盤 7 8 9／4 5 6／1 2 3
+const EQ_GRID = ['weapon', 'head', 'offhand', 'ring1', 'body', 'ring2', 'neck', 'legs', 'charm'];
 // 空格子的淡色剪影（assets/ui/slots.png 的第幾格；還沒畫好之前不顯示）
 const SLOT_GHOST = { weapon: 0, offhand: 1, head: 2, body: 3, legs: 4, ring1: 5, ring2: 5, neck: 6, charm: 7 };
 const twoHanded = m => m.eq && m.eq.weapon && ITEMS[m.eq.weapon.id].twoHand;
@@ -81,6 +83,9 @@ function jTabParty() {
     get chips() { return S.party.map(m => heroName(m) + (needDot(m) ? '<i class="pw-dot"></i>' : '')); },
     dot: () => S.party.some(needDot),
     leave: async W => PUI.mode === 'skill' ? skillLeave(W) : true,
+    // 快捷鍵：技能盤上按 C ＝確定學習
+    hotkey: (key, W) => { if (key !== 'c' || PUI.mode !== 'skill') return; const b = $('pw-sheet').querySelector('[data-skok]'); if (b && !b.disabled) b.click(); else { sfx('back'); W.say('還沒有預定的格子。先選格子按 Enter 預定，再按 C 確定學習。'); } },
+    hotkeyHint: () => PUI.mode === 'skill' ? '<span><kbd>C</kbd>確定學習</span>' : '',
     // Esc：技能盤／換裝 → 回到角色卡
     back: async W => {
       if (!PUI.mode) return false;
@@ -103,10 +108,10 @@ function jTabParty() {
       if (m.poison) tags.push(`<span class="cs-tag bad">中毒　約 ${Math.ceil(m.poison.min)} 分</span>`);
       if (!tags.length) tags.push('<span class="cs-tag ok">健康</span>');
       const scars = `<span class="cs-scars" title="傷痕">${[0, 1, 2].map(i => `<i class="${i < (m.scars || 0) ? 'on' : ''}"></i>`).join('')}</span>`;
-      const eq = EQ_SLOTS.map((k, i) => { const e = m.eq[k];
+      const eq = EQ_GRID.map((k, i) => { const e = m.eq[k];
         const nm = e ? pwLabel(e).replace(/<i class="ico[^>]*><\/i>/, '') : k === 'offhand' && twoHanded(m) ? '雙手武器' : '';
         return `<button class="cs-slot${e ? '' : ' empty'}${PUI.mode === 'eq' && PUI.slot === k ? ' on' : ''}" data-eqslot="${k}" title="${SLOTS[k]}${e ? '：' + itemName(e) : ''}"><small>${SLOTS[k]}</small>${e ? iconHtml(e) : `<i class="cs-ghost" style="--i:${SLOT_GHOST[k]}"></i>`}<span>${nm}</span></button>`; }).join('');
-      const sk = slotsOf(m).active.filter(id => SKILLS[id]).map(id => { const k = { id, ...SKILLS[id] }; return `<div class="cs-skill"><b>${k.name}</b><small>MP ${skillMp(m, k)}${PROF[id] ? `　熟練 Lv${profLv(m, id)}${profPending(m, id) ? '<i class="pw-dot"></i>' : ''}` : ''}</small><span>${k.desc}</span></div>`; }).join('');
+      const sk = slotsOf(m).active.filter(id => SKILLS[id]).map(id => { const k = { id, ...SKILLS[id] }; return `<div class="cs-skill"><b>${k.name}</b><small>MP ${skillMp(m, k)}　${skillCdText(k)}${PROF[id] ? `　熟練 Lv${profLv(m, id)}${profPending(m, id) ? '<i class="pw-dot"></i>' : ''}` : ''}</small><span>${k.desc}</span></div>`; }).join('');
       const rep = m.id === 'allen' && S.rep && (S.rep.mercy || S.rep.ruthless) ? `<div class="cs-box"><h4>名聲</h4><div class="cs-kv"><span>放過求饒的怪物</span><b>${S.rep.mercy || 0} 次</b><span>打倒求饒的怪物</span><b>${S.rep.ruthless || 0} 次</b></div></div>` : '';
       return `<div class="cs">
         <div class="cs-id">

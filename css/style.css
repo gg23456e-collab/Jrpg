@@ -611,3 +611,9 @@ html, body {
 /* 鍵盤游標框（js/keynav.js） */
 #kn-ring { position: fixed; z-index: 9999; pointer-events: none; display: none; border: 2px solid #ffd75a; box-shadow: 0 0 0 1px rgba(60,30,10,.8), 0 0 10px rgba(255,215,90,.75); animation: kn-pulse 1.2s ease-in-out infinite; }
 @keyframes kn-pulse { 50% { box-shadow: 0 0 0 1px rgba(60,30,10,.8), 0 0 16px rgba(255,215,90,1); } }
+/* 按鍵提示（電腦）：視窗最下面一排；手機不顯示 */
+#pw-keys { margin-left: auto; margin-right: 14px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px 12px; max-width: 360px; font-size: 11px; color: var(--ink); white-space: nowrap; pointer-events: none; align-self: center; }
+#pw-keys span { display: inline-flex; align-items: center; }
+#pw-keys kbd, #pw kbd.kb-only { font: inherit; font-size: 10px; padding: 0 4px; margin-right: 3px; border: 1px solid var(--ink2); border-bottom-width: 2px; border-radius: 3px; background: rgba(255,250,235,.6); color: var(--ink); }
+#pw kbd.kb-only { margin: 0 0 0 6px; background: rgba(255,255,255,.25); color: inherit; border-color: currentColor; }
+.touch #pw-keys, .touch #pw kbd.kb-only { display: none; }

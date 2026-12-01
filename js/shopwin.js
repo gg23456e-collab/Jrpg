@@ -69,7 +69,7 @@ function npcWindow(cfg) {
       $('pw-chips').innerHTML = chipsHtml; $('pw-chips').classList.toggle('hidden', !chipsHtml);
       // 整頁模式（角色卡）：不用左右兩欄
       const main = root.querySelector('.pw-main'); main.classList.toggle('sheet', !!t.sheet);
-      if (t.sheet) { $('pw-sheet').classList.remove('hidden'); $('pw-sheet').innerHTML = (t.chips ? `<div class="pw-sheet-chips">${chipsHtml}</div>` : '') + t.sheet(chip, W); items = []; act = null; if (t.after) t.after(chip, W); return; }
+      if (t.sheet) { $('pw-sheet').classList.remove('hidden'); $('pw-sheet').innerHTML = (t.chips ? `<div class="pw-sheet-chips">${chipsHtml}</div>` : '') + t.sheet(chip, W); items = []; act = null; if (t.after) t.after(chip, W); knHint(t, null); return; }
       $('pw-sheet').classList.add('hidden');
       items = t.items(chip);
       sel = Math.max(0, Math.min(sel, items.length - 1));
@@ -90,6 +90,7 @@ function npcWindow(cfg) {
       drawFoot();
     }
     function drawFoot() {
+      knHint(T(), act);
       const it = items[sel];
       act = it && T().action ? T().action(it, W) : null;
       if (act && act.qty) qty = Math.max(1, Math.min(qty, act.qty));
@@ -127,25 +128,30 @@ function npcWindow(cfg) {
       }
     };
     pwHold($('pw-up'), () => move(-1)); pwHold($('pw-down'), () => move(1));
+    // 鍵盤（每一頁都一樣）：方向鍵照畫面位置移動金色游標、Enter 按下去、Q／E 換分頁、－／＋ 數量、Esc 返回
+    // 游標移到清單的某一列 = 選那一列（右邊顯示說明）；在已選的那列按 Enter = 執行下面的主要按鈕
+    root.addEventListener('kfocus', e => { const b = e.target.closest && e.target.closest('[data-i]'); if (b && +b.dataset.i !== sel) { sel = +b.dataset.i; qty = 1; armed = null; W.pick = null; W.info = null; draw(); } });
     const keys = { list: true, key: k => {
       if (busy) return;
-      // 整頁（角色卡、換裝備、技能盤）：方向鍵移動游標、Enter 按下去、Q／E 換分頁、Esc 先回上一層
-      if (T().sheet) {
-        const box = $('pw-sheet'), dir = KN_DIR[k];
-        if (dir) return knMove(box, dir[0], dir[1], KN_PREF);
-        if (['q', '[', 'PageUp'].includes(k)) { sfx('cursor'); return guard(() => setTab(tab - 1)); }
-        if (['e', ']', 'PageDown'].includes(k)) { sfx('cursor'); return guard(() => setTab(tab + 1)); }
-        if ([' ', 'Enter', 'z'].includes(k)) { if (!knPress(box)) knMove(box, 0, 0, KN_PREF); return; }
-        if (['Escape', 'x', 'Backspace'].includes(k)) { const b = box.querySelector('[data-psback], [data-eqback]'); if (b) { b.click(); return; } }
+      const dir = KN_DIR[k], cur = KN.on && knCur(root);
+      if (dir) {
+        if (dir[0] && cur && cur.dataset.i != null && slide(dir[0])) return;   // 音量拉桿：←→ 調整
+        return knMove(root, dir[0], dir[1], '.pw-row.on, ' + KN_PREF);
       }
-      if (['ArrowUp', 'w'].includes(k)) move(-1);
-      else if (['ArrowDown', 's'].includes(k)) move(1);
-      else if (['ArrowLeft', 'a'].includes(k)) { if (!slide(-1)) { sfx('cursor'); guard(() => setTab(tab - 1)); } }
-      else if (['ArrowRight', 'd'].includes(k)) { if (!slide(1)) { sfx('cursor'); guard(() => setTab(tab + 1)); } }
-      else if (['-', 'q'].includes(k)) { if (!slide(-1)) setQty(-1); }
-      else if (['=', '+', 'e'].includes(k)) { if (!slide(1)) setQty(1); }
-      else if ([' ', 'Enter', 'z'].includes(k)) doAct();
-      else if (['Escape', 'x', 'Backspace'].includes(k)) { if (armed != null) { armed = null; draw(); } else if (T().back) T().back(W).then(ok => { if (!ok) { sfx('back'); guard(finish); } }); else { sfx('back'); guard(finish); } }
+      if (['q', '[', 'PageUp'].includes(k)) { sfx('cursor'); return guard(() => setTab(tab - 1)); }
+      if (['e', ']', 'PageDown'].includes(k)) { sfx('cursor'); return guard(() => setTab(tab + 1)); }
+      if (['-', '_'].includes(k)) return setQty(-1);
+      if (['=', '+'].includes(k)) return setQty(1);
+      if ((k === 'c' || k === 'C') && T().hotkey) return T().hotkey('c', W);
+      if ([' ', 'Enter', 'z'].includes(k)) {
+        if (cur && cur.dataset.i == null) { knPress(root); return; }
+        if (T().sheet) { if (!cur) knMove(root, 0, 0, KN_PREF); return; }
+        return doAct();
+      }
+      if (['Escape', 'x', 'Backspace'].includes(k)) {
+        const b = T().sheet && $('pw-sheet').querySelector('[data-psback], [data-eqback]'); if (b) { b.click(); return; }
+        if (armed != null) { armed = null; draw(); } else if (T().back) T().back(W).then(ok => { if (!ok) { sfx('back'); guard(finish); } }); else { sfx('back'); guard(finish); }
+      }
     } };
     S.choice = keys; keys.t0 = performance.now();
     root.classList.remove('hidden');

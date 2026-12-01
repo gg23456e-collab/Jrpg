@@ -141,9 +141,11 @@ function icon(n, x, y, r, st) {
   const k = r * 2 * ICON_K[n.type];
   return `<image href="assets/ui/sk/${id}.png" x="${(x - k / 2).toFixed(1)}" y="${(y - k / 2).toFixed(1)}" width="${k.toFixed(1)}" height="${k.toFixed(1)}" class="sk-ic ${st}"/>`;
 }
+// 冷卻：技能可以有 cd（用完要等幾回合）；現在的招都沒有冷卻，斷鋼斬是用完下回合休息
+const skillCdText = k => k.cd ? `冷卻 ${k.cd} 回合` : k.exhaust ? '冷卻：用完下回合休息' : '冷卻：無';
 function nodeDesc(n) {
   if (n.id === 'attack') return '普通攻擊。一開始就會。';
-  if (n.skill) { const k = SKILLS[n.skill], m = SKUI.who, mp = m ? skillMp(m, { id: n.skill, ...k }) : k.mp; return `${k.desc}（MP ${mp}${mp < k.mp ? `，原本 ${k.mp}` : ''}）`; }
+  if (n.skill) { const k = SKILLS[n.skill], m = SKUI.who, mp = m ? skillMp(m, { id: n.skill, ...k }) : k.mp; return `${k.desc}（MP ${mp}${mp < k.mp ? `，原本 ${k.mp}` : ''}；${skillCdText(k)}）`; }
   if (n.passive) return PASSIVES[n.passive].desc;
   return Object.entries(n.stat).map(([k, v]) => treeStatText(k, v)).join('、');
 }
@@ -179,6 +181,10 @@ const skillBoard = {
       });
       for (const n of tr.nodes) if (n.prev === 'root' && n.id !== 'core') { const [x, y] = pos[n.id], st = nodeState(m, n); lines.push(`<line x1="0" y1="0" x2="${x}" y2="${y}" class="sk-ln ${st}"/>`); }
       lines.push(`<line x1="0" y1="0" x2="${pos.slash0[0]}" y2="${pos.slash0[1]}" class="sk-ln on"/>`, `<line x1="${pos.slash0[0]}" y1="${pos.slash0[1]}" x2="${pos.core[0]}" y2="${pos.core[1]}" class="sk-ln ${nodeState(m, nodeOf(tr, 'core'))}"/>`);
+      // 相連的格子（鍵盤移動時優先走連線）：中心 普攻—強力斬—中心小點，普攻—三條路的第 1 格
+      const nbs = {}, link = (a, b) => { (nbs[a] = nbs[a] || []).push(b); (nbs[b] = nbs[b] || []).push(a); };
+      for (const n of tr.nodes) if (n.prev && n.id !== 'core') link(n.prev === 'root' ? 'attack' : n.prev, n.id);
+      link('attack', 'slash0'); link('slash0', 'core');
       const nodes = tr.nodes.map(n => {
         const [x, y] = pos[n.id], st = nodeState(m, n), r = NODE_R[n.type], sel = SKUI.sel === n.id;
         // 名字放哪邊：圖案裡有指定就照指定，沒有的話中心的放右邊、其他放下面
@@ -188,7 +194,7 @@ const skillBoard = {
           : side === 'r' ? `<text x="${x + r + 7}" y="${y + 5}" class="sk-tx ${st}" style="text-anchor:start">${nm}</text>`
           : side === 'l' ? `<text x="${x - r - 7}" y="${y + 5}" class="sk-tx ${st}" style="text-anchor:end">${nm}</text>`
           : `<text x="${x}" y="${y + r + 14}" class="sk-tx ${st}">${nm}</text>`;
-        return `<g class="sk-n ${st} ${n.type}${sel ? ' sel' : ''}" data-node="${n.id}"><circle cx="${x}" cy="${y}" r="${Math.max(16, r + 6)}" class="sk-hit"/>${st === 'can' ? `<circle cx="${x}" cy="${y}" r="${r + 5}" class="sk-can"/>` : ''}${st === 'on' || st === 'pend' ? `<circle cx="${x}" cy="${y}" r="${r + 4}" class="sk-glow"/>` : ''}<image href="assets/ui/sk/${NODE_FRAME[n.type]}-${st === 'pend' ? 'can' : st}.png" x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}" class="sk-fr"/>${icon(n, x, y, r, st)}${sel ? `<circle cx="${x}" cy="${y}" r="${r + 5}" class="sk-sel"/>` : ''}${st === 'on' && profPending(m, NODE_ICON(n)) ? `<circle cx="${x + r * 0.75}" cy="${y - r * 0.75}" r="5" class="sk-pdot"/>` : ''}</g>${label}`;
+        return `<g class="sk-n ${st} ${n.type}${sel ? ' sel' : ''}" data-node="${n.id}" data-nb="${(nbs[n.id] || []).join(',')}"><circle cx="${x}" cy="${y}" r="${Math.max(16, r + 6)}" class="sk-hit"/>${st === 'can' ? `<circle cx="${x}" cy="${y}" r="${r + 5}" class="sk-can"/>` : ''}${st === 'on' || st === 'pend' ? `<circle cx="${x}" cy="${y}" r="${r + 4}" class="sk-glow"/>` : ''}<image href="assets/ui/sk/${NODE_FRAME[n.type]}-${st === 'pend' ? 'can' : st}.png" x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}" class="sk-fr"/>${icon(n, x, y, r, st)}${sel ? `<circle cx="${x}" cy="${y}" r="${r + 5}" class="sk-sel"/>` : ''}${st === 'on' && profPending(m, NODE_ICON(n)) ? `<circle cx="${x + r * 0.75}" cy="${y - r * 0.75}" r="5" class="sk-pdot"/>` : ''}</g>${label}`;
       });
       // 方向名稱、背後的線稿（這條路學越多格越亮）、裝飾星和裝飾線
       const learned = k => tr.nodes.filter(n => n.path === k && nodeState(m, n) === 'on').length;
@@ -215,7 +221,7 @@ const skillBoard = {
       return `<div class="sk-wrap"><div class="sk-board"><svg class="sk-sky" viewBox="-345 -268 690 518" preserveAspectRatio="xMidYMid meet">${SK_NEBULA}${stars}</svg><svg viewBox="-345 -268 690 518" preserveAspectRatio="xMidYMid meet">${art.join('')}${deco.join('')}${lines.join('')}${nodes.join('')}${dirs.join('')}</svg></div>
         <div class="sk-side">${back || ''}<div class="sk-pts">${tr.emblem ? `<img class="sk-emb" src="assets/ui/sk/${tr.emblem}.png" alt="">` : ''}<span class="sk-job">${tr.name}</span>技能點 <b>${pts}</b>${SKUI.pending.length ? `　<small>（預定 ${SKUI.pending.length}）</small>` : ''}</div>
           <div class="sk-info">${info}</div>
-          <div class="sk-btns"><button class="sk-ok" data-skok="1" ${SKUI.pending.length ? '' : 'disabled'}>確定學習</button><button class="sk-cancel" data-skcancel="1" ${SKUI.pending.length ? '' : 'disabled'}>全部取消</button></div>
+          <div class="sk-btns"><button class="sk-ok" data-skok="1" ${SKUI.pending.length ? '' : 'disabled'}>確定學習<kbd class="kb-only">C</kbd></button><button class="sk-cancel" data-skcancel="1" ${SKUI.pending.length ? '' : 'disabled'}>全部取消</button></div>
           <div class="sk-slots"><div>主動技能欄 ${sl.active.length}/${SLOT_MAX.active}</div>${act.map(id => chip(id, 'active')).join('') || '<small>還沒有</small>'}
             <div>被動技能欄 ${sl.passive.length}/${SLOT_MAX.passive}</div>${pas.map(id => chip(id, 'passive')).join('') || '<small>還沒有</small>'}</div></div></div>`;
     },
