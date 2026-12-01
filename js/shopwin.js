@@ -42,6 +42,9 @@ function npcWindow(cfg) {
 
     const setTab = i => { tab = (i + cfg.tabs.length) % cfg.tabs.length; sel = 0; qty = 1; chip = 0; armed = null; W.pick = null; W.info = null; W.say(T().line || cfg.line || ''); draw(); };
     const move = d => { if (T().sheet && T().chips) { const n = Math.max(0, Math.min(T().chips.length - 1, chip + d)); if (n !== chip) { chip = n; sfx('cursor'); draw(); } return; } if (!items.length) return; const n = Math.max(0, Math.min(items.length - 1, sel + d)); if (n !== sel) { sel = n; qty = 1; armed = null; W.pick = null; W.info = null; sfx('cursor'); draw(); } };
+    // 拉桿（音量）：←→ 或拖動
+    const slide = d => { const it = items[sel]; if (!it || !it.slider) return false; it.slider.set(it.slider.get() + d * 0.05); if (it.slider.test) it.slider.test(); updSliders(); return true; };
+    const updSliders = () => $('pw-list').querySelectorAll('[data-sl]').forEach(el => { const v = items[+el.dataset.sl].slider.get(); el.querySelector('i').style.width = v * 100 + '%'; el.nextElementSibling.textContent = Math.round(v * 100) + '%'; });
     const setQty = d => { if (!act || !act.qty) return; const n = Math.max(1, Math.min(act.qty, qty + d)); if (n !== qty) { qty = n; sfx('cursor'); drawFoot(); } };
     const doAct = async () => {
       if (busy || !act || act.why || !act.label) return;
@@ -69,11 +72,19 @@ function npcWindow(cfg) {
       items = t.items(chip);
       sel = Math.max(0, Math.min(sel, items.length - 1));
       $('pw-list').innerHTML = items.length ? items.map((it, i) =>
-        `<button class="pw-row${i === sel ? ' on' : ''}${it.off ? ' off' : ''}" data-i="${i}"><span class="pw-l">${it.label}</span><span class="pw-r">${it.right || ''}</span></button>`).join('')
+        `<button class="pw-row${i === sel ? ' on' : ''}${it.off ? ' off' : ''}" data-i="${i}"><span class="pw-l">${it.label}</span><span class="pw-r">${it.slider ? `<span class="pw-sl" data-sl="${i}"><i style="width:${it.slider.get() * 100}%"></i></span><span class="pw-slv">${Math.round(it.slider.get() * 100)}%</span>` : it.right || ''}</span></button>`).join('')
         : `<div class="pw-empty">${t.empty || '這裡沒有東西。'}</div>`;
       const it = items[sel];
       $('pw-det').innerHTML = it ? t.detail(it, W) : '';
       const cur = $('pw-list').querySelector('.pw-row.on'); if (cur) cur.scrollIntoView({ block: 'nearest' });
+      // 拉桿：按住拖動
+      $('pw-list').querySelectorAll('[data-sl]').forEach(el => {
+        const i = +el.dataset.sl, sl = items[i].slider;
+        const at = e => { const r = el.getBoundingClientRect(); sl.set((e.clientX - r.left) / r.width); updSliders(); };
+        el.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); if (sel !== i) { sel = i; $('pw-list').querySelectorAll('.pw-row').forEach((r, k) => r.classList.toggle('on', k === i)); $('pw-det').innerHTML = T().detail(items[i], W); drawFoot(); } try { el.setPointerCapture(e.pointerId); } catch (_) {} at(e);
+          el.onpointermove = at; el.onpointerup = () => { el.onpointermove = null; if (sl.test) sl.test(); }; };
+        el.onclick = e => e.stopPropagation();
+      });
       drawFoot();
     }
     function drawFoot() {
@@ -117,10 +128,10 @@ function npcWindow(cfg) {
       if (busy) return;
       if (['ArrowUp', 'w'].includes(k)) move(-1);
       else if (['ArrowDown', 's'].includes(k)) move(1);
-      else if (['ArrowLeft', 'a'].includes(k)) { sfx('cursor'); setTab(tab - 1); }
-      else if (['ArrowRight', 'd'].includes(k)) { sfx('cursor'); setTab(tab + 1); }
-      else if (['-', 'q'].includes(k)) setQty(-1);
-      else if (['=', '+', 'e'].includes(k)) setQty(1);
+      else if (['ArrowLeft', 'a'].includes(k)) { if (!slide(-1)) { sfx('cursor'); setTab(tab - 1); } }
+      else if (['ArrowRight', 'd'].includes(k)) { if (!slide(1)) { sfx('cursor'); setTab(tab + 1); } }
+      else if (['-', 'q'].includes(k)) { if (!slide(-1)) setQty(-1); }
+      else if (['=', '+', 'e'].includes(k)) { if (!slide(1)) setQty(1); }
       else if ([' ', 'Enter', 'z'].includes(k)) doAct();
       else if (['Escape', 'x', 'Backspace'].includes(k)) { if (armed != null) { armed = null; draw(); } else { sfx('back'); finish(); } }
     } };

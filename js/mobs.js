@@ -95,7 +95,7 @@ function mobStep(m, dx, dy, step) {
 // 碰到怪物：頭上跳「！」，畫面從四周暗下來，進入戰鬥
 async function mobEncounter(m) {
   S.busy = true; S.keys.clear(); S.input.x = S.input.y = 0;
-  S.lastMob = m; m.alert = 0.7; sfx('alert');
+  S.lastMob = m; m.alert = 0.7; if (!chainBattle()) sfx('alert');   // 連續戰鬥不再響驚嘆聲
   await wait(550);
   await irisTo(1, 520);
   startBattle([...m.form]);

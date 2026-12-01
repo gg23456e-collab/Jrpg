@@ -508,3 +508,9 @@ html, body {
 #rotate .rot-ico { font-size: 56px; margin-bottom: 10px; animation: rot 2s ease-in-out infinite; }
 #rotate small { display: block; font-size: 13px; font-weight: 500; margin-top: 10px; opacity: .8; }
 @keyframes rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(90deg); } }
+
+/* 音量拉桿 */
+#pw .pw-sl { display: inline-block; position: relative; width: 140px; height: 14px; vertical-align: middle; background: #e4d3a8; border: 2px solid #5a3a1c; border-radius: 8px; overflow: hidden; touch-action: none; cursor: pointer; }
+#pw .pw-sl i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#c46a2c, #8a3a14); }
+#pw .pw-slv { display: inline-block; width: 42px; text-align: right; }
+@media (max-height: 460px) { #pw .pw-sl { width: 110px; height: 16px; } }

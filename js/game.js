@@ -616,8 +616,9 @@ async function battleFinished(result) {
   }
   const wasBoss = B.boss && result === 'win'; B.boss = false;
   mobAfterBattle(result);
+  AUDIO.lastBattleEnd = performance.now();
   stopJingle(2.5);
-  startMusic(S.map.music, 0.6, 3.0);   // 野外音樂慢慢回來
+  startMusic(S.map.music, 0.6, 3.0, (AUDIO.pos || {})[S.map.music] || 0);   // 野外音樂從剛才停下的地方慢慢回來
   await fadeTo(0, 300); S.busy = false;
   if (S.overflow) await handleOverflow();
   if (wasBoss) await bossDefeated();
@@ -646,6 +647,16 @@ const LOOPS = { battle: [12.72, 63.2459], field: [22.66, 62.64857], ruin: [15.23
 // 每首曲子的音量和高音（shelf：削掉刺耳的高音，單位 dB）
 const MIX = { village: { vol: 1 }, field: { vol: 1.1 }, battle: { vol: 0.8, shelf: -3 }, victory: { vol: 0.7 }, ruin: { vol: 0.95 }, boss: { vol: 0.8, shelf: -2 } };
 const MUSIC_VOL = 0.42, SFX_VOL = 0.55;
+// 玩家調的音量（0～1，冒險手記「系統」頁）；存在瀏覽器裡
+const VOL = (() => { try { return { music: 1, sfx: 1, ...JSON.parse(localStorage.getItem('jrpg-vol') || '{}') }; } catch (e) { return { music: 1, sfx: 1 }; } })();
+function setVolume(kind, v) {
+  VOL[kind] = Math.max(0, Math.min(1, Math.round(v * 20) / 20));
+  try { localStorage.setItem('jrpg-vol', JSON.stringify(VOL)); } catch (e) {}
+  if (AUDIO.gain) AUDIO.gain.gain.value = MUSIC_VOL * VOL.music;
+  if (AUDIO.sfx) AUDIO.sfx.gain.value = SFX_VOL * VOL.sfx;
+}
+// 連續戰鬥：上一場結束 10 秒內又開打，就不重複播開場的聲音、戰鬥曲接著播
+const chainBattle = () => AUDIO.lastBattleEnd && performance.now() - AUDIO.lastBattleEnd < 10000;
 async function loadMusic(name) {
   if (name in AUDIO.buffers) return AUDIO.buffers[name];
   try {
@@ -656,7 +667,7 @@ async function loadMusic(name) {
 }
 // 換曲子：舊的慢慢淡出、新的慢慢淡入
 // fadeOut / fadeIn 單位是秒
-async function startMusic(name, fadeOut = 0.8, fadeIn = 1.5) {
+async function startMusic(name, fadeOut = 0.8, fadeIn = 1.5, offset = 0) {
   if (AUDIO.name === name && AUDIO.cur) return;
   AUDIO.name = name;
   initAudio();
@@ -670,14 +681,19 @@ async function startMusic(name, fadeOut = 0.8, fadeIn = 1.5) {
   const g = c.createGain();
   g.gain.setValueAtTime(fadeIn > 0 ? 0.0001 : mix.vol, t);
   if (fadeIn > 0) g.gain.exponentialRampToValueAtTime(mix.vol, t + fadeIn);
-  s.connect(sh); sh.connect(g); g.connect(AUDIO.gain); s.start();
-  AUDIO.cur = { s, g };
+  s.connect(sh); sh.connect(g); g.connect(AUDIO.gain); s.start(t, offset);
+  AUDIO.cur = { s, g, name, t0: t - offset };
 }
 function stopMusic(fadeOut = 0.8, keepName = false) {
   if (!keepName) AUDIO.name = null;
   const cur = AUDIO.cur; AUDIO.cur = null;
   if (!cur || !AUDIO.ctx) return;
   const t = AUDIO.ctx.currentTime;
+  // 記住停在哪裡（連續戰鬥時接著播）
+  let pos = t - cur.t0; const lp = LOOPS[cur.name];
+  if (lp && pos > lp[1]) pos = lp[0] + (pos - lp[0]) % (lp[1] - lp[0]);
+  else if (!lp && cur.s.buffer) pos %= cur.s.buffer.duration;
+  (AUDIO.pos = AUDIO.pos || {})[cur.name] = pos;
   cur.g.gain.cancelScheduledValues(t); cur.g.gain.setValueAtTime(Math.max(0.0001, cur.g.gain.value), t);
   cur.g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.05, fadeOut));
   cur.s.stop(t + Math.max(0.05, fadeOut) + 0.05);
@@ -685,6 +701,7 @@ function stopMusic(fadeOut = 0.8, keepName = false) {
 // 勝利的短曲：有 victory.mp3 就播它，沒有就用合成的音效代替；回傳長度（秒）
 async function playJingle(name) {
   initAudio();
+  if (AUDIO.chained) { sfx('win'); return 1; }   // 連續戰鬥：只響短短一聲
   const buf = await loadMusic(name);
   if (!buf) { sfx('win'); return 1.4; }
   const s = AUDIO.ctx.createBufferSource(), g = AUDIO.ctx.createGain();
@@ -704,8 +721,8 @@ function initAudio() {
   if (AUDIO.ctx) return;
   const c = AUDIO.ctx = new (window.AudioContext || window.webkitAudioContext)();
   AUDIO.master = c.createGain(); AUDIO.master.gain.value = AUDIO.on ? 1 : 0; AUDIO.master.connect(c.destination);
-  AUDIO.gain = c.createGain(); AUDIO.gain.gain.value = MUSIC_VOL; AUDIO.gain.connect(AUDIO.master);
-  AUDIO.sfx = c.createGain(); AUDIO.sfx.gain.value = SFX_VOL; AUDIO.sfx.connect(AUDIO.master);
+  AUDIO.gain = c.createGain(); AUDIO.gain.gain.value = MUSIC_VOL * VOL.music; AUDIO.gain.connect(AUDIO.master);
+  AUDIO.sfx = c.createGain(); AUDIO.sfx.gain.value = SFX_VOL * VOL.sfx; AUDIO.sfx.connect(AUDIO.master);
   // 白噪音（揮劍、打擊用）
   const nb = c.createBuffer(1, c.sampleRate, c.sampleRate), d = nb.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;

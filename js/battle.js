@@ -46,7 +46,10 @@ function startBattle(list, opt = {}) {
   $('battle-ui').classList.remove('hidden');
   for (const id of ['hud-left', 'hud-right', 'btn-a', 'btn-menu', 'ver-corner']) $(id).classList.add('b-hide');
   renderParty();
-  startMusic(opt.music || 'battle', 0.25, 0);   // 戰鬥曲直接從前奏開始
+  // 連續戰鬥（上一場結束 10 秒內）：戰鬥曲接著上次的地方播，不從前奏重來
+  AUDIO.chained = !opt.music && chainBattle();
+  if (AUDIO.chained) startMusic('battle', 0.25, 0.6, (AUDIO.pos || {}).battle || 0);
+  else startMusic(opt.music || 'battle', 0.25, 0);   // 戰鬥曲直接從前奏開始
   const names = [...new Set(B_.enemies.map(e => e.def.name))].join('、');
   msg(`${names}出現了！`);
   if (opt.boss) { bossIntro(opt.boss); return; }
