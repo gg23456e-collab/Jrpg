@@ -46,8 +46,49 @@ const PROF = {
     [PO('乘勝追擊', '看破後，下一次攻擊威力 +15%', { insNext: 0.15 }), PO('冷靜', '看破時回 2 MP', { insMp: 2 })],
     [PO('一擊必中', '看破的反擊必定爆擊', { insCrit: 1 }), PO('卸力', '看破時，那一下受到的傷害減半', { insHalf: 0.5 })],
   ],
+  // ---- 魔法師 ----
+  staffAttack: [
+    [PO('威力 +10%', '普攻的傷害 +10%', { pow: 0.1 }), PO('爆擊率 +8%', '普攻的爆擊率 +8%', { crit: 0.08 })],
+    [PO('回魔', '普攻打中時回 1 MP', { mpHit: 1 }), PO('無視魔防 15%', '計算傷害時，敵人的魔防只算 85%', { pierce: 0.15 })],
+    [PO('回收', '普攻打倒敵人時回 3 MP', { killMp: 3 }), PO('連發', '20% 機率多打一發（威力 50%）', { follow: 0.2 })],
+  ],
+  fireball: [
+    [PO('威力 +12%', '火焰彈的傷害 +12%', { pow: 0.12 }), PO('MP −1', '火焰彈少花 1 MP', { mpCut: 1 })],
+    [PO('爆擊率 +10%', '火焰彈的爆擊率 +10%', { crit: 0.1 }), PO('無視魔防 20%', '計算傷害時，敵人的魔防只算 80%', { pierce: 0.2 })],
+    [PO('灼燒', '30% 機率讓敵人灼燒（2 回合，每回合 −5% HP）', { burnCh: 0.3 }), PO('貫穿', '打中後，餘波打另一隻敵人（威力 40%）', { splash: 0.4 })],
+  ],
+  thunder: [
+    [PO('威力 +8%', '落雷的傷害 +8%', { pow: 0.08 }), PO('MP −2', '落雷少花 2 MP', { mpCut: 2 })],
+    [PO('爆擊率 +7%', '落雷的爆擊率 +7%', { crit: 0.07 }), PO('麻痺 10%', '打中的敵人 10% 機率麻痺', { para: 0.1 })],
+    [PO('雷暴', '打完後再隨機落一道雷（威力 50%）', { storm: 0.5 }), PO('集中', '敵人只剩 1 隻時，威力 ×1.6', { focus: 0.6 })],
+  ],
+  iceLance: [
+    [PO('威力 +12%', '冰槍的傷害 +12%', { pow: 0.12 }), PO('MP −2', '冰槍少花 2 MP', { mpCut: 2 })],
+    [PO('無視魔防 25%', '計算傷害時，敵人的魔防只算 75%', { pierce: 0.25 }), PO('爆擊傷害 +30%', '冰槍爆擊時傷害更高', { critDmg: 0.3 })],
+    [PO('凍傷', '打中的敵人緩速 2 回合', { frost: 1 }), PO('碎冰', '用冰槍打倒敵人時，碎片打另一隻（威力 100%）', { shatter: 1 })],
+  ],
+  meteor: [
+    [PO('威力 +8%', '隕石的傷害 +8%', { pow: 0.08 }), PO('MP −3', '隕石少花 3 MP', { mpCut: 3 })],
+    [PO('爆擊率 +7%', '隕石的爆擊率 +7%', { crit: 0.07 }), PO('灼燒 30%', '打中的敵人 30% 機率灼燒（2 回合）', { burnCh: 0.3 })],
+    [PO('冷卻 −1', '隕石的冷卻 3 變 2', { cdCut: 1 }), PO('餘震', '下一次輪到莉雅時，自動再打全體（威力 40%）', { quake: 0.4 })],
+  ],
+  poisonMist: [
+    [PO('成功率 +15%', '中毒機率 70% 變 85%', { chance: 0.15 }), PO('毒傷 +30%', '每回合 −6% 變 −7.8%', { psnPow: 0.3 })],
+    [PO('多 1 回合', '中毒持續 4 回合', { psnTurns: 1 }), PO('MP −2', '劇毒之霧少花 2 MP', { mpCut: 2 })],
+    [PO('衰弱', '中毒的敵人物攻 −15%', { weaken: 0.15 }), PO('擴散', '中毒的敵人倒下時，毒會傳給一隻還沒中毒的', { spread: 1 })],
+  ],
+  weakPoint: [
+    [PO('更痛', '打到弱點時 +20% 變 +25%', { wpPow: 0.05 }), PO('回魔', '打到弱點時回 1 MP', { wpMp: 1 })],
+    [PO('看穿', '戰鬥一開始就知道敵人的弱點（查看時顯示）', { wpSee: 1 }), PO('乘勝追擊', '打到弱點後，下一招威力 +10%', { wpNext: 0.1 })],
+    [PO('連鎖', '打到弱點時，冷卻中的技能冷卻 −1', { wpChain: 1 }), PO('破綻', '打到弱點時 25% 機率讓敵人暈眩 1 次', { wpStun: 0.25 })],
+  ],
+  exploit: [
+    [PO('更痛', '+20% 變 +26%', { exPow: 0.06 }), PO('回魔', '觸發時回 1 MP', { exMp: 1 })],
+    [PO('減益也算', '敵人身上有減益（例如物攻下降）也會觸發', { exDebuff: 1 }), PO('趁勢', '觸發時爆擊率 +10%', { exCrit: 0.1 })],
+    [PO('延長', '打中時，那個異常狀態多 1 回合（每隻每場一次）', { exExtend: 1 }), PO('收割', '打倒有異常狀態的敵人時回 4 MP', { exReap: 4 })],
+  ],
 };
-const profName = id => id === 'attack' ? '普攻' : SKILLS[id] ? SKILLS[id].name : PASSIVES[id] ? PASSIVES[id].name : id;
+const profName = id => id === 'attack' || id === 'staffAttack' ? '普攻' : SKILLS[id] ? SKILLS[id].name : PASSIVES[id] ? PASSIVES[id].name : id;
 const profOf = (m, id) => { m.prof = m.prof || {}; return m.prof[id] = m.prof[id] || { n: 0, pick: [] }; };
 const profLv = (m, id) => { const p = m.prof && m.prof[id]; return p ? PROF_NEED.filter(x => p.n >= x).length : 0; };
 const profPending = (m, id) => !!PROF[id] && profLv(m, id) > ((m.prof && m.prof[id] && m.prof[id].pick.length) || 0);

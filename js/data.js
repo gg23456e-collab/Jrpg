@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.14.0';
-const VERSION_NOTE = '效果回合改成看自己輪到幾次、狀態不重複疊、增減益上限 ±50%、劍士冷卻（鐵壁反擊 2、疾風連斬 1）';
+const VERSION = 'v0.15.0';
+const VERSION_NOTE = '莉雅的魔法師技能盤：冰槍、隕石、劇毒之霧、弱點專精、趁虛而入，和 8 招熟練度（圖示是暫代的）';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -405,7 +405,7 @@ const HEROES = {
     name: '莉雅', sheet: 'lia_b', walk: 'lia', job: '魔法師', race: '精靈', aff: 82, ranged: true, joinLv: 3,
     base: { hp: 52, mp: 28, atk: 6, matk: 17, def: 5, mdef: 11, spd: 11 },
     grow: { hp: 6, mp: 4, atk: 0.8, matk: 2.5, def: 1, mdef: 1.6, spd: 1 },
-    skills: ['fireball', 'thunder'], taunt: 70,
+    skills: ['fireball', 'thunder'], tree: 'mage', taunt: 70,
   },
   bro: {
     name: '布羅', sheet: 'bro_b', walk: 'bro', job: '神官', race: '矮人', aff: 38, joinLv: 2,
@@ -449,6 +449,9 @@ const SKILLS = {
   steelBreak: { name: '斷鋼斬', mp: 8, type: 'phys', power: 3.0, target: 'enemy', exhaust: true, desc: '全力一擊，物攻 ×3.0；用完下回合不能行動' },
   ironWall: { name: '鐵壁反擊', mp: 6, cd: 2, type: 'ironwall', target: 'self', desc: '2 回合內物防 ×2，每次被打都會反擊（物攻 ×1.2）' },
   galeCombo: { name: '疾風連斬', mp: 7, cd: 1, type: 'phys', power: 0.7, hits: 3, shred: 0.1, target: 'enemy', desc: '連砍 3 刀，每刀物攻 ×0.7，每刀讓敵人物防 −10%（最多 −30%，3 回合）' },
+  iceLance: { name: '冰槍', mp: 9, cd: 2, type: 'magic', elem: 'water', power: 3.0, target: 'enemy', desc: '水屬性的冰槍，魔攻 ×3.0' },
+  meteor: { name: '隕石', mp: 14, cd: 3, type: 'magic', elem: 'fire', power: 1.6, target: 'all', desc: '打全部敵人的火屬性大魔法，魔攻 ×1.6' },
+  poisonMist: { name: '劇毒之霧', mp: 8, cd: 2, type: 'mist', target: 'all', desc: '全部敵人 70% 機率中毒（每回合 −6% HP，3 回合）' },
   smash: { name: '重錘', mp: 4, type: 'phys', power: 2.0, target: 'enemy', desc: '用鍛造錘全力一擊，物攻 ×2.0' },
 };
 

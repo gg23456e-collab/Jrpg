@@ -11,6 +11,8 @@ const treeStatText = (k, v) => k === 'crit' || k === 'critDmg' ? `${TSTAT_NAME[k
 const PASSIVES = {
   lastStand: { name: '背水一戰', desc: 'HP 低於 30% 時，物攻 +30%' },
   insight: { name: '看破', desc: '被攻擊時，有 15% 機率自動反擊（物攻 ×0.8）' },
+  weakPoint: { name: '弱點專精', desc: '打到弱點時，傷害再 +20%' },
+  exploit: { name: '趁虛而入', desc: '敵人身上有異常狀態時，魔法打牠傷害 +20%' },
 };
 
 // 一條路：9 格的直線（第 4 格中段技能、第 7 格中型點、第 9 格大技）
@@ -33,6 +35,7 @@ const TREES = {
         { type: 'passive', passive: 'insight' }, { type: 'stat', stat: { spd: 1 } }, { type: 'stat', stat: { crit: 0.01 } },
         { type: 'mid', stat: { crit: 0.05 } }, { type: 'stat', stat: { spd: 1 } }, { type: 'big', skill: 'galeCombo' }]),
     ],
+    center: ['attack', 'slash0', 'core'],
     // 三個方向（角度，0 = 右）：攻擊往上、防守左下、技巧右下
     dirs: { a: { ang: -90, name: '攻擊' }, d: { ang: 150, name: '防守' }, t: { ang: 30, name: '技巧' } },
     // 星座版面：每條路排成一個圖案（u, v＝在線稿圖裡的位置 0～1）
@@ -49,6 +52,28 @@ const TREES = {
     },
   },
 };
+// 魔法師：破壞（單體、弱點）往上／殲滅（全體）左下／控制（異常狀態）右下
+// 星座線稿還沒來之前，先用直線放射的排法（沒有 shapes）
+TREES.mage = {
+  name: '魔法師', emblem: 'e1', center: ['attack', 'fire0', 'core'],
+  nodes: [
+    { id: 'attack', type: 'start', path: 'core', i: 0, name: '普攻', free: true, icon: 'staffAttack', prof: 'staffAttack' },
+    { id: 'fire0', type: 'start', path: 'core', i: 0, skill: 'fireball', free: true },
+    { id: 'core', type: 'stat', path: 'core', i: 0, prev: 'root', stat: { mp: 4 } },
+    ...treePath('p', [{ type: 'stat', stat: { matk: 1 } }, { type: 'stat', stat: { crit: 0.01 } }, { type: 'stat', stat: { matk: 1 } },
+      { type: 'passive', passive: 'weakPoint' }, { type: 'stat', stat: { matk: 1 } }, { type: 'stat', stat: { crit: 0.01 } },
+      { type: 'mid', stat: { critDmg: 0.15 } }, { type: 'stat', stat: { matk: 1 } }, { type: 'big', skill: 'iceLance' }]),
+    ...treePath('w', [{ type: 'stat', stat: { matk: 1 } }, { type: 'stat', stat: { mp: 4 } }, { type: 'stat', stat: { matk: 1 } },
+      { type: 'skill', skill: 'thunder' }, { type: 'stat', stat: { mp: 4 } }, { type: 'stat', stat: { matk: 1 } },
+      { type: 'mid', stat: { mp: 12 } }, { type: 'stat', stat: { matk: 1 } }, { type: 'big', skill: 'meteor' }]),
+    ...treePath('c', [{ type: 'stat', stat: { spd: 1 } }, { type: 'stat', stat: { mdef: 1 } }, { type: 'stat', stat: { hp: 4 } },
+      { type: 'passive', passive: 'exploit' }, { type: 'stat', stat: { spd: 1 } }, { type: 'stat', stat: { mdef: 1 } },
+      { type: 'mid', stat: { spd: 3 } }, { type: 'stat', stat: { hp: 4 } }, { type: 'big', skill: 'poisonMist' }]),
+  ],
+  dirs: { p: { ang: -90, name: '破壞' }, w: { ang: 150, name: '殲滅' }, c: { ang: 30, name: '控制' } },
+};
+// 普攻的熟練度：每個職業的普攻不一樣（魔法師＝法杖）
+const atkProf = m => { const tr = treeOf(m), n = tr && nodeOf(tr, 'attack'); return (n && n.prof) || 'attack'; };
 const treeOf = m => HEROES[m.id].tree && TREES[HEROES[m.id].tree];
 const nodeOf = (tr, id) => tr.nodes.find(n => n.id === id);
 const nodeName = n => n.name || (n.skill ? SKILLS[n.skill].name : n.passive ? PASSIVES[n.passive].name : Object.entries(n.stat).map(([k, v]) => treeStatText(k, v)).join('、'));
@@ -105,7 +130,7 @@ const hasPassive = (u, id) => !!(u.m && treeOf(u.m) && slotsOf(u.m).passive.incl
 // ============================================================
 const SKUI = { pending: [], sel: null, who: null };
 function treeLayout(tr) {
-  const pos = { attack: [0, 0], slash0: [0, 40], core: [0, 70] };
+  const [c0, c1, c2] = tr.center || ['attack', 'slash0', 'core'], pos = { [c0]: [0, 0], [c1]: [0, 40], [c2]: [0, 70] };
   const at = (sh, [u, v]) => [Math.round(sh.rect[0] + u * sh.rect[2]), Math.round(sh.rect[1] + v * sh.rect[3])];
   for (const n of tr.nodes) if (tr.dirs[n.path]) {
     const sh = tr.shapes && tr.shapes[n.path];
@@ -133,7 +158,7 @@ function nodeState(m, n) {
 const NODE_R = { start: 20, stat: 9, mid: 15, skill: 20, passive: 20, big: 25 };
 // GPT 畫的外框（小點／中型點／技能／大技 × 鎖住／可以點／學會）和圖示
 const NODE_FRAME = { stat: 'fs', mid: 'fm', skill: 'fk', passive: 'fk', start: 'fk', big: 'fb' };
-const NODE_ICON = n => n.id === 'attack' ? 'attack' : n.skill || n.passive || Object.keys(n.stat || {})[0];
+const NODE_ICON = n => n.icon || (n.id === 'attack' ? 'attack' : n.skill || n.passive || Object.keys(n.stat || {})[0]);
 const ICON_K = { stat: 0.52, mid: 0.5, skill: 0.62, passive: 0.62, start: 0.62, big: 0.6 };
 const NODE_KIND = { start: '起點', stat: '小點', mid: '中型點', skill: '主動技', passive: '被動技', big: '大技' };
 function icon(n, x, y, r, st) {
@@ -142,10 +167,12 @@ function icon(n, x, y, r, st) {
   return `<image href="assets/ui/sk/${id}.png" x="${(x - k / 2).toFixed(1)}" y="${(y - k / 2).toFixed(1)}" width="${k.toFixed(1)}" height="${k.toFixed(1)}" class="sk-ic ${st}"/>`;
 }
 // 冷卻：技能可以有 cd（用完要等幾回合）；現在的招都沒有冷卻，斷鋼斬是用完下回合休息
-const skillCdText = k => k.cd ? `冷卻 ${k.cd} 回合` : k.exhaust ? '冷卻：用完下回合休息' : '冷卻：無';
+// 實際的冷卻（熟練度可以減）
+const skillCd = (m, s) => Math.max(0, (s.cd || 0) - (m && s.id ? pm(m, s.id, 'cdCut') : 0));
+const skillCdText = (k, m) => { const c = m ? skillCd(m, k) : k.cd; return c ? `冷卻 ${c} 回合${c < k.cd ? `（原本 ${k.cd}）` : ''}` : k.exhaust ? '冷卻：用完下回合休息' : '冷卻：無'; };
 function nodeDesc(n) {
   if (n.id === 'attack') return '普通攻擊。一開始就會。';
-  if (n.skill) { const k = SKILLS[n.skill], m = SKUI.who, mp = m ? skillMp(m, { id: n.skill, ...k }) : k.mp; return `${k.desc}（MP ${mp}${mp < k.mp ? `，原本 ${k.mp}` : ''}；${skillCdText(k)}）`; }
+  if (n.skill) { const k = SKILLS[n.skill], m = SKUI.who, mp = m ? skillMp(m, { id: n.skill, ...k }) : k.mp; return `${k.desc}（MP ${mp}${mp < k.mp ? `，原本 ${k.mp}` : ''}；${skillCdText({ id: n.skill, ...k }, m)}）`; }
   if (n.passive) return PASSIVES[n.passive].desc;
   return Object.entries(n.stat).map(([k, v]) => treeStatText(k, v)).join('、');
 }
@@ -180,11 +207,12 @@ const skillBoard = {
         return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="sk-ln ${st}"/>`;
       });
       for (const n of tr.nodes) if (n.prev === 'root' && n.id !== 'core') { const [x, y] = pos[n.id], st = nodeState(m, n); lines.push(`<line x1="0" y1="0" x2="${x}" y2="${y}" class="sk-ln ${st}"/>`); }
-      lines.push(`<line x1="0" y1="0" x2="${pos.slash0[0]}" y2="${pos.slash0[1]}" class="sk-ln on"/>`, `<line x1="${pos.slash0[0]}" y1="${pos.slash0[1]}" x2="${pos.core[0]}" y2="${pos.core[1]}" class="sk-ln ${nodeState(m, nodeOf(tr, 'core'))}"/>`);
+      const [, c1, c2] = tr.center || ['attack', 'slash0', 'core'];
+      lines.push(`<line x1="0" y1="0" x2="${pos[c1][0]}" y2="${pos[c1][1]}" class="sk-ln on"/>`, `<line x1="${pos[c1][0]}" y1="${pos[c1][1]}" x2="${pos[c2][0]}" y2="${pos[c2][1]}" class="sk-ln ${nodeState(m, nodeOf(tr, c2))}"/>`);
       // 相連的格子（鍵盤移動時優先走連線）：中心 普攻—強力斬—中心小點，普攻—三條路的第 1 格
       const nbs = {}, link = (a, b) => { (nbs[a] = nbs[a] || []).push(b); (nbs[b] = nbs[b] || []).push(a); };
       for (const n of tr.nodes) if (n.prev && n.id !== 'core') link(n.prev === 'root' ? 'attack' : n.prev, n.id);
-      link('attack', 'slash0'); link('slash0', 'core');
+      { const [c0, c1, c2] = tr.center || ['attack', 'slash0', 'core']; link(c0, c1); link(c1, c2); }
       const nodes = tr.nodes.map(n => {
         const [x, y] = pos[n.id], st = nodeState(m, n), r = NODE_R[n.type], sel = SKUI.sel === n.id;
         // 名字放哪邊：圖案裡有指定就照指定，沒有的話中心的放右邊、其他放下面
