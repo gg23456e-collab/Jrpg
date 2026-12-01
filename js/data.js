@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.10.5';
-const VERSION_NOTE = '酒館、鐵匠鋪、教會換上 2 格高的新牆';
+const VERSION = 'v0.10.6';
+const VERSION_NOTE = '教會長椅改成背面（面向祭壇）、紅地毯、燭台、跪墊、奉獻箱';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -170,9 +170,9 @@ const NPCS = [
   {
     id: 'elvin', name: '神父 艾爾文', sheet: 'priest', speed: 24,
     schedule: [
-      { from: 6, to: 12, act: 'stand', map: 'in_church', at: [4.2, 3.4], face: 'down' },   // 在祭壇旁
+      { from: 6, to: 12, act: 'stand', map: 'in_church', at: [3.4, 3.3], face: 'down' },   // 在祭壇旁
       { from: 12, to: 17, act: 'wander', area: [17.6, 10.6, 22.6, 12.8] },
-      { from: 17, to: 21, act: 'stand', map: 'in_church', at: [4.2, 3.4], face: 'down' },
+      { from: 17, to: 21, act: 'stand', map: 'in_church', at: [3.4, 3.3], face: 'down' },
       { from: 21, to: 6, act: 'home', at: [20.0, 10.2] },
     ],
     start: [20.0, 10.8],

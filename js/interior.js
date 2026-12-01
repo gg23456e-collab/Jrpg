@@ -11,11 +11,12 @@ const INT_STYLE = {
   tavern: { tiles: 'int_tavern', kit: 'int_tavern_kit', dark: '#1e0f0a', edge: '#5a2a18' },
 };
 // 圖片清單（game.js 的 FILES 建好之後併進去）
-const INT_FILES = {};
+const INT_FILES = { int_carpet: 'assets/tiles/int-carpet.png' };
 for (const k in INT_STYLE) { INT_FILES['int_' + k] = `assets/tiles/int-${k}.png`; INT_FILES['int_' + k + '_floor'] = `assets/tiles/int-${k}-floor.png`; if (INT_STYLE[k].kit) INT_FILES[INT_STYLE[k].kit] = `assets/tiles/int-${k}-kit.png`; }
 for (const o of ['bed', 'nightstand', 'wardrobe', 'bigchest', 'roundtable', 'chair', 'longtable', 'woodbench', 'fireplace', 'kitchen', 'bookshelf', 'desk', 'plant', 'woodpile', 'barrel2', 'weaponrack',
   'counter', 'bar', 'forge', 'anvil', 'pew', 'altar2', 'lectern', 'font', 'cauldron', 'potionshelf', 'dryrack', 'mortar', 'millstone', 'grainsacks', 'haystack', 'armorstand',
-  'chair-d', 'chair-u', 'chair-l', 'chair-r', 'stool', 'table-round', 'table-long', 'table-sq', 'barstool', 'bed-top', 'rug', 'crate']) INT_FILES[o] = `assets/objects/${o}.png`;
+  'chair-d', 'chair-u', 'chair-l', 'chair-r', 'stool', 'table-round', 'table-long', 'table-sq', 'barstool', 'bed-top', 'rug', 'crate',
+  'pew-b', 'pew-bs', 'bench-l', 'bench-s', 'kneeler', 'donation', 'candlestand']) INT_FILES[o] = `assets/objects/${o}.png`;
 
 // 室內地圖：style、大小、出口的 x、回村子的位置（out），後牆的樣式（wall：每格用第幾種牆面）
 // 家具座標跟村子一樣是「腳底中心」（格）。靠牆的家具 y 約 2.4～2.7
@@ -36,7 +37,7 @@ interiorMap('in_inn', { name: '旅館「月眠亭」', style: 'wood', w: 11, h: 
     { img: 'bed-top', x: 7.2, y: 3.9, text: ['整理得很乾淨的床。'] }, { img: 'nightstand', x: 8.4, y: 2.7 }, { img: 'bed-top', x: 9.5, y: 3.9, text: ['整理得很乾淨的床。'] },
     { img: 'rug', x: 5.5, y: 6.4, kind: 'flat' },
     { img: 'table-round', x: 8.4, y: 6.6 }, { img: 'chair-r', x: 7.2, y: 6.4 }, { img: 'chair-l', x: 9.6, y: 6.4 },
-    { img: 'woodbench', x: 2.6, y: 6.6 },
+    { img: 'bench-l', x: 2.6, y: 6.6 },
   ] });
 interiorMap('in_tavern', { name: '酒館「醉月亭」', style: 'tavern', w: 12, h: 8, exit: 6, out: [11.0, 13.8], wall: [0, 0, 2, 0, 3, 1, 0, 2, 0, 3, 0, 0],   // 酒館：0 素面 1 柱子 2 油燈 3 鹿角
   objects: [
@@ -56,12 +57,18 @@ interiorMap('in_smith', { name: '葛倫的鐵匠鋪', style: 'stone', w: 10, h: 
     { img: 'counter', x: 6.8, y: 5.6, shop: 'smith', text: ['鐵匠鋪的櫃檯。'] },
     { img: 'barrel2', x: 8.6, y: 4.4 }, { img: 'woodpile', x: 1.8, y: 6.3 },
   ] });
-interiorMap('in_church', { name: '教會', style: 'church', w: 11, h: 10, exit: 5, out: [20.0, 10.8], wall: [0, 0, 3, 1, 2, 0, 2, 1, 3, 0, 0], carpet: [5],   // 教會：0 素面 1 石柱 2 彩繪玻璃 3 燭台
+interiorMap('in_church', { name: '教會', style: 'church', w: 11, h: 10, exit: 5, out: [20.0, 10.8], wall: [0, 1, 3, 2, 0, 0, 0, 2, 3, 1, 0], carpet: [5],   // 教會：0 素面 1 石柱 2 彩繪玻璃 3 燭台
   objects: [
     { img: 'altar2', x: 5.5, y: 2.7, heal: true, text: ['祭壇。'] },
+    { img: 'kneeler', x: 5.5, y: 3.5, kind: 'flat' },
+    { img: 'candlestand', x: 4.4, y: 2.8, kind: 'thin' }, { img: 'candlestand', x: 6.6, y: 2.8, kind: 'thin' },
     { img: 'font', x: 9.0, y: 2.8, text: ['聖水盆。水面映著彩繪玻璃的光。'] },
     { img: 'lectern', x: 2.2, y: 2.8, text: ['講台上攤著一本很舊的聖典。'] },
-    { img: 'pew', x: 3.0, y: 5.2 }, { img: 'pew', x: 8.0, y: 5.2 }, { img: 'pew', x: 3.0, y: 7.0 }, { img: 'pew', x: 8.0, y: 7.0 },
+    // 長椅從背面看（面向祭壇）
+    { img: 'pew-b', x: 3.0, y: 4.9 }, { img: 'pew-b', x: 8.0, y: 4.9 },
+    { img: 'pew-b', x: 3.0, y: 6.3 }, { img: 'pew-b', x: 8.0, y: 6.3 },
+    { img: 'pew-bs', x: 3.6, y: 7.7 }, { img: 'pew-bs', x: 7.4, y: 7.7 },
+    { img: 'donation', x: 9.3, y: 8.1, text: ['奉獻箱。投幣口被摸得發亮。'] },
   ] });
 interiorMap('in_chief', { name: '村長的家', style: 'wood', w: 9, h: 8, exit: 4, out: [26.0, 13.8], wall: [0, 0, 0, 2, 0, 1, 0, 2, 0],
   objects: [
@@ -83,7 +90,7 @@ interiorMap('in_home', { name: '艾倫的家', style: 'wood', w: 8, h: 8, exit: 
 function drawFloor(g, map, x, y) {
   const st = INT_STYLE[map.interior], f = IMG[st.tiles + '_floor'];
   g.drawImage(f, (x % 2) * T, (y % 2) * T, T, T, x * T, y * T, T, T);
-  if (map.carpet.includes(x)) g.drawImage(IMG[st.tiles], 4 * T + 11, T, 26, T, x * T + 11, y * T, 26, T);   // 地毯只取中間那條
+  if (map.carpet.includes(x)) g.drawImage(IMG.int_carpet, x * T, y * T);   // 紅地毯（上下無縫）
 }
 // 左右、下面的牆：從上面看只有一條細邊（自己畫，不用 GPT 的框）＋陰影
 function drawRoomEdges(g, map, top, bot) {
