@@ -138,7 +138,11 @@ function bakeInterior(map) {
 function interiorBuild(map) {
   const g = bakeInterior(map);
   const objs = map.objects.map(o => {
-    const im = IMG[o.img], w = im.width, h = im.height;
+    let im = IMG[o.img];
+    if (window.FURN_SCALE && FURN_SCALE !== 1) {   // 試看家具縮小（預覽用）
+      const c = document.createElement('canvas'); c.width = Math.round(im.width * FURN_SCALE); c.height = Math.round(im.height * FURN_SCALE);
+      const cg = c.getContext('2d'); cg.imageSmoothingEnabled = false; cg.drawImage(im, 0, 0, c.width, c.height); im = c; }
+    const w = im.width, h = im.height;
     // 不要超出房間：左右靠牆、上面最多蓋到後牆、下面不超過下牆
     const fx = Math.max(T + w / 2 + 2, Math.min((map.w - 1) * T - w / 2 - 2, o.x * T));
     const fy = Math.max(h + 6, Math.min((map.h - (INT_STYLE[map.interior].kit ? 1 : 1)) * T - 4, o.y * T));
