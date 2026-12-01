@@ -70,7 +70,20 @@ function startBattle(list, opt = {}) {
   })();
 }
 
-function msg(t) { B.msgText = t; $('b-msg').textContent = t; }
+function msg(t) { B.msgText = t; $('b-msg').textContent = t; layoutMsg(); }
+// 上方的訊息框不要蓋到（或被蓋到）左上角的行動順序：左右有空就置中變窄（太長會換行），沒空就排到行動順序下面
+function layoutMsg() {
+  const el = $('b-msg'), ob = $('b-order'); if (!el || !ob) return;
+  const o = ob.innerHTML ? ob.getBoundingClientRect() : null, W = innerWidth, side = 70;   // 右上角有音樂、全螢幕按鈕
+  const half = Math.min(W / 2 - (o ? o.right + 8 : 8), W / 2 - side);
+  if (half * 2 >= 300) { el.style.top = ''; el.style.maxWidth = Math.floor(half * 2) + 'px'; }
+  else { el.style.top = Math.ceil(o.bottom + 6) + 'px'; el.style.maxWidth = (W - side * 2) + 'px'; }
+  el.style.minWidth = Math.min(260, parseInt(el.style.maxWidth)) + 'px';
+  // 戰鬥中的小提示（例：筆記本記下了…）排在訊息框下面，不要蓋住台詞
+  const tb = $('toast'); if (!tb) return;
+  if (B.on && el.textContent) { const r = el.getBoundingClientRect(); tb.style.top = Math.ceil(r.bottom + 8) + 'px'; }
+  else tb.style.top = '';
+}
 // 建立一隻怪物（prefix：個體差異）
 // 怪物的基本等級（ENEMIES 的數值就是這個等級的數值）
 const MON_LV = { slime: 1, goldslime: 3, goblin: 2, hornwolf: 3, skeleton: 4, bat: 4, ruinslime: 5, gargoyle: 7, ghost: 7, guardian: 10, bluecrystal: 10 };
@@ -1180,7 +1193,7 @@ function predictOrder() {
   B.orderAt = null; renderOrder();
 }
 function renderOrder() {
-  const el = $('b-order'); if (!B.order) { el.innerHTML = ''; return; }
+  const el = $('b-order'); if (!B.order) { el.innerHTML = ''; layoutMsg(); return; }
   el.innerHTML = `<b>${B.orderAt == null ? '預測順序' : '行動順序'}</b>` + B.order.map((u, i) => {
     const now = B.orderAt == null ? u === B.active : i === B.orderAt, done = B.orderAt != null && i < B.orderAt;
     return `<span class="${u.side === 'party' ? 'p' : 'e'}${now ? ' now' : ''}${done || !u.alive ? ' done' : ''}">${u.side === 'party' ? u.name : u.name.replace(/^(強壯的|膽小的|兇暴的|狡猾的)/, '')}</span>`;
