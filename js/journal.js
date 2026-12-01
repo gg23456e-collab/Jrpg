@@ -149,7 +149,7 @@ function jTabSystem() {
       { label: '聲音', right: AUDIO.on ? '開' : '關', k: 'sound' }, { label: '操作說明', right: '', k: 'help' }],
     detail: it => it.slider ? `<span class="pw-d">拖動拉桿，或按 ←→ 調整（每次 5%）。</span>`
       : it.k === 'sound' ? '<span class="pw-d">一次關掉全部聲音。也可以用右上角的 ♪ 按鈕切換。</span>'
-      : '<div class="pw-cmp"><span>移動</span><span>方向鍵／WASD；手機拖曳左半邊</span><span>調查・對話</span><span>空白鍵／Enter；手機按 A</span><span>冒險手記</span><span>M／Esc；手機按「選單」</span><span>選單裡</span><span>←→ 換分頁、↑↓ 選擇（可以按住）、Enter 確定、Esc 返回</span></div>',
+      : '<div class="pw-cmp"><span>移動</span><span>方向鍵／WASD；滑鼠點地圖（點人或東西會走過去並調查）；手機拖曳左半邊</span><span>調查・對話</span><span>空白鍵／Enter；手機按 A</span><span>冒險手記</span><span>M／Esc；手機按「選單」</span><span>選單裡</span><span>←→ 換分頁、↑↓ 選擇（可以按住）、Enter 確定、Esc 返回</span></div>',
     action: it => it.k === 'sound' ? { label: AUDIO.on ? '關掉' : '打開', total: () => '', run: () => $('btn-sound').onclick() } : null,
   };
 }

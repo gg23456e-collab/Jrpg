@@ -344,6 +344,49 @@ function interact() {
   else if (t.obj.act) { S.keys.clear(); t.obj.act(t.obj); }
   else openDialog(null, text);
 }
+// ---------- 滑鼠點擊移動 ----------
+// 點地上：走到那裡；點 NPC、門、可以調查的東西：走過去並自動對話／調查
+function clickMove(cx, cy) {
+  const dpr = window.devicePixelRatio || 1, wx = S.cam.x + cx * dpr / S.scale, wy = S.cam.y + cy * dpr / S.scale, p = S.player;
+  let goal = [wx, wy], face = null, target = null, near = 4;
+  const npc = [...npcsHere(), ...followers()].find(n => n.visible && Math.abs(n.x - wx) < 16 && wy > n.y - 44 && wy < n.y + 6);
+  const isNpc = !!npc;
+  if (npc) { target = npc; goal = [npc.x, npc.y]; near = 30; }
+  else for (const o of S.objects) {
+    if (!objOn(o) || o.kind === 'tree') continue;
+    if (o.door && Math.abs(wx - o.door.x) < 18 && wy > o.door.y - 40 && wy < o.door.y + 6) { goal = [o.door.x, o.door.y + 14]; face = 'up'; target = o; near = 6; break; }
+    if ((!o.text && !o.act) || o.door || !o.im) continue;
+    if (wx > o.fx - o.w / 2 && wx < o.fx + o.w / 2 && wy > o.fy - o.h && wy < o.fy + 4) {
+      const [bx, by, bw, bh] = o.ibox || o.box; goal = [Math.max(bx + 6, Math.min(bx + bw - 6, p.x)), by + bh + 14]; face = 'up'; target = o; near = 8; break;
+    }
+  }
+  S.goto = { path: findPath(p.x, p.y, goal[0], goal[1]), goal, face, target, isNpc, near, t: 0, mark: npc ? null : [wx, wy] };
+}
+// 每一格：回傳要往哪個方向走（像搖桿一樣）；到了就面向目標並調查
+function gotoStep() {
+  const g = S.goto, p = S.player;
+  g.t += 1 / 60; if (g.t > 12) { S.goto = null; return null; }
+  const tg = g.isNpc ? [g.target.x, g.target.y] : null;   // NPC 會走動：靠近就停
+  if (tg && Math.hypot(tg[0] - p.x, tg[1] - p.y) < g.near) return gotoArrive();
+  while (g.path.length) {
+    const [px, py] = g.path[0];
+    if (Math.hypot(px - p.x, py - p.y) < (g.path.length === 1 ? g.near : 6)) g.path.shift(); else break;
+  }
+  if (!g.path.length) return gotoArrive();
+  // 卡住太久（被 NPC 擋住）：放棄
+  if (g.last && Math.hypot(g.last[0] - p.x, g.last[1] - p.y) < 0.3) { if ((g.stuck = (g.stuck || 0) + 1) > 40) return gotoArrive(); } else g.stuck = 0;
+  g.last = [p.x, p.y];
+  const [px, py] = g.path[0], dx = px - p.x, dy = py - p.y, d = Math.hypot(dx, dy) || 1;
+  return [dx / d, dy / d];
+}
+function gotoArrive() {
+  const g = S.goto, p = S.player; S.goto = null;
+  if (!g.target) return null;
+  if (g.face) p.dir = g.face;
+  else { const dx = g.target.x - p.x, dy = g.target.y - p.y; p.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down'); }
+  if (!g.isNpc || Math.hypot(g.target.x - p.x, g.target.y - p.y) < 60) setTimeout(() => interact(), 0);
+  return null;
+}
 // 臉：有半身頭像就用頭像，沒有就從走路圖裁頭
 function drawFace(g, who, size) {
   g.imageSmoothingEnabled = false;
@@ -450,6 +493,9 @@ function update(dt) {
   const k = S.keys;
   if (k.has('ArrowLeft') || k.has('a')) ix -= 1; if (k.has('ArrowRight') || k.has('d')) ix += 1;
   if (k.has('ArrowUp') || k.has('w')) iy -= 1; if (k.has('ArrowDown') || k.has('s')) iy += 1;
+  // 滑鼠點地圖：沿著路走過去（按方向鍵就取消）
+  if (Math.hypot(ix, iy) > 0.15) S.goto = null;
+  else if (S.goto && !S.dialog) { const v = gotoStep(); if (v) { ix = v[0]; iy = v[1]; } }
   const len = Math.hypot(ix, iy);
   p.moving = false;
   if (!S.dialog && len > 0.15) {
@@ -561,6 +607,9 @@ function render() {
     }
     ctx.globalCompositeOperation = 'source-over';
   }
+  // 滑鼠點的目的地：小圈圈
+  if (S.goto && S.goto.mark) { const [mx, my] = S.goto.mark, a = 0.5 + Math.sin(performance.now() / 150) * 0.3;
+    ctx.strokeStyle = `rgba(255,240,180,${a})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(mx, my, 9, 4, 0, 0, Math.PI * 2); ctx.stroke(); }
   // 可以調查的東西：頭上顯示提示
   const t = !S.dialog && findTarget();
   if (t && t.npc) bubble(t.npc.x, t.npc.y - 50);
@@ -860,7 +909,13 @@ $('btn-a').addEventListener('touchstart', e => { e.preventDefault(); interact();
 $('btn-a').addEventListener('click', interact);
 $('btn-menu').onclick = () => fieldMenu();
 $('dialog').addEventListener('click', () => advanceDialog());
-cv.addEventListener('click', e => { if (B.on) battleTap(e.clientX, e.clientY); });
+cv.addEventListener('click', e => {
+  if (B.on) return battleTap(e.clientX, e.clientY);
+  if (document.body.classList.contains('touch')) return;   // 手機用搖桿
+  if (S.dialog) return advanceDialog();
+  if (S.choice || S.busy) return;
+  clickMove(e.clientX, e.clientY);
+});
 
 // ---------- 開始 ----------
 let last = 0;
