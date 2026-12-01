@@ -874,6 +874,50 @@ function cureUnit(u, types) {
   for (const t of Object.keys(u.sts || {})) if (types === 'all' ? STATUS[t].bad : types.includes(t)) { delete u.sts[t]; popup(u.x, u.y - 60, STATUS[t].name + '解除', '#7fe07a', 0.8); }
 }
 
+// ---------- 戰鬥結算畫面 ----------
+// 經驗條慢慢漲；升級時跳 LEVEL UP 和數值變化；下面列出掉落物。按一下（或 Enter）關掉
+async function showResult(exp, gold, got) {
+  const box = $('b-result');
+  const rows = B.party.map((p, i) => `<div class="br-row${p.alive ? '' : ' dead'}"><canvas width="48" height="48" data-f="${i}"></canvas>
+    <div class="br-mid"><div><b>${p.name}</b> <span class="br-lv" id="br-lv${i}">Lv ${p.m.lv}</span> <span class="br-up" id="br-up${i}"></span></div>
+    <div class="br-bar"><i id="br-bar${i}"></i></div><div class="br-exp" id="br-exp${i}"></div></div></div>`).join('');
+  const names = {}; for (const s of got) { const k = iconHtml(s) + itemName(s); names[k] = (names[k] || 0) + s.n; }
+  box.innerHTML = `<div class="br-title">勝利！</div><div class="br-sum">獲得 <b>${exp}</b> 經驗值　<b>${gold}</b> G</div>${rows}
+    <div class="br-drops">${got.length ? '<div class="br-h">戰利品</div>' + Object.entries(names).map(([k, n]) => `<span class="br-item">${k}${n > 1 ? ` ×${n}` : ''}</span>`).join('') : '<div class="br-h dim">沒有掉落物</div>'}</div>
+    <div class="br-next">▼ 點一下繼續</div>`;
+  box.querySelectorAll('canvas[data-f]').forEach(c => drawFace(c.getContext('2d'), { id: B.party[+c.dataset.f].m.id, sheet: HEROES[B.party[+c.dataset.f].m.id].sheet }, 48));
+  box.classList.remove('hidden');
+  if (got.some(s => ITEMS[s.id].rare || (s.g ?? 1) >= 2 || s.q >= 3)) sfx('rare');
+  let skip = false; box.onclick = () => { if (B.waitKey) { const f = B.waitKey; B.waitKey = null; f(); } else skip = true; };
+  const setBar = (i, m) => { const need = expToNext(m.lv); $('br-bar' + i).style.width = Math.min(100, m.exp / need * 100) + '%'; $('br-exp' + i).textContent = `經驗 ${m.exp} / ${need}（還差 ${need - m.exp}）`; };
+  B.party.forEach((p, i) => { setBar(i, p.m); if (!p.alive) $('br-exp' + i).textContent = '倒下了，沒有得到經驗'; });
+  await wait(300);
+  // 每個人的經驗一起慢慢加上去
+  const left = B.party.map(p => p.alive ? exp : 0);
+  const step = Math.max(1, Math.ceil(exp / 40));
+  while (left.some(x => x > 0)) {
+    for (const [i, p] of B.party.entries()) {
+      if (left[i] <= 0) continue;
+      const m = p.m, add = skip ? left[i] : Math.min(step, left[i]);
+      left[i] -= add; m.exp += add;
+      while (m.exp >= expToNext(m.lv)) {
+        const old = heroStats(m); m.exp -= expToNext(m.lv); m.lv++;
+        const nw = heroStats(m);
+        m.hp += nw.hp - old.hp; m.mp += nw.mp - old.mp; p.st = nw; p.maxhp = nw.hp;
+        popup(p.x, p.y - 60, 'LEVEL UP!', '#ffd75a', 1); sfx('levelup');
+        $('br-lv' + i).textContent = 'Lv ' + m.lv;
+        $('br-up' + i).innerHTML = `<b>LEVEL UP!</b> HP+${nw.hp - old.hp} 物攻+${nw.atk - old.atk} 物防+${nw.def - old.def} 速度+${nw.spd - old.spd}`;
+        renderParty();
+      }
+      setBar(i, m);
+    }
+    if (!skip) await wait(30);
+  }
+  skip = false;
+  await waitConfirm();
+  box.classList.add('hidden'); box.onclick = null;
+}
+
 // ---------- 戰鬥結束 ----------
 async function endBattle(result) {
   menu(null); B.active = null; renderParty();
@@ -884,33 +928,17 @@ async function endBattle(result) {
     for (const p of B.party) if (p.alive) p.pose = 'win';
     S.gold += gold;
     stopMusic(0.5);
-    if (killed.length || exp) {
-      wait(350).then(() => playJingle('victory'));
-      msg(`勝利！獲得 ${exp} 經驗值、${gold} 金幣。`);
-    } else msg('敵人都離開了。');
-    await wait(500); await waitConfirm();
-    for (const p of B.party) {
-      if (!p.alive) continue;
-      const m = p.m; m.exp += exp;
-      while (m.exp >= expToNext(m.lv)) {
-        const old = heroStats(m); m.exp -= expToNext(m.lv); m.lv++;
-        const nw = heroStats(m);
-        m.hp += nw.hp - old.hp; m.mp += nw.mp - old.mp; p.st = nw; p.maxhp = nw.hp;
-        popup(p.x, p.y - 60, 'LEVEL UP!', '#ffd75a', 1); sfx('levelup');
-        msg(`${p.name}升到 ${m.lv} 級了！ HP+${nw.hp - old.hp} 物攻+${nw.atk - old.atk} 物防+${nw.def - old.def} 速度+${nw.spd - old.spd}`);
-        renderParty(); await wait(400); await waitConfirm();
-      }
-    }
-    // 掉落物
+    if (killed.length || exp) wait(350).then(() => playJingle('victory'));
+    msg(killed.length || exp ? '勝利！' : '敵人都離開了。');
+    await wait(500);
+    // 掉落物先算好，結算畫面一起列出來
     const got = [];
     for (const e of killed) { const ds = [...rollDrops(e.id, e.prefix === 'strong' ? 1 : 0), ...(e.def.bossLoot ? e.def.bossLoot() : [])]; for (const d of ds) bookOf(e.id).drops[d.id] = true; got.push(...ds); }
+    const over = [];
+    for (const s of got) { const left = addItem(s); if (left) over.push({ ...s, n: left }); }
+    if (killed.length || exp || got.length) await showResult(exp, gold, got);
+    else await waitConfirm();
     if (got.length) {
-      const over = [];
-      for (const s of got) { const left = addItem(s); if (left) over.push({ ...s, n: left }); }
-      const names = {}; for (const s of got) names[itemName(s)] = (names[itemName(s)] || 0) + s.n;
-      msg('獲得：' + Object.entries(names).map(([k, n]) => n > 1 ? `${k} ×${n}` : k).join('、'));
-      sfx(got.some(s => ITEMS[s.id].rare || (s.g ?? 1) >= 2 || s.q >= 3) ? 'rare' : 'ok');
-      await wait(300); await waitConfirm();
       if (over.length) { S.overflow = over; msg('背包滿了，有些東西放不下……'); await wait(300); await waitConfirm(); }
       // 第一次撿到有故事的戰利品：唸出它的小故事
       for (const s of got) {

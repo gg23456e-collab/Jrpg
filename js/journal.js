@@ -105,7 +105,7 @@ function jTabParty() {
           <b class="cs-name">${d.name}</b>
           <span class="cs-sub">${d.race || ''}<br>${d.job}</span>
           <span class="cs-lv">Lv ${m.lv}</span>
-          <span class="cs-exp">${bar(m.exp, expToNext(m.lv), 'exp')}<small>經驗 ${m.exp} / ${expToNext(m.lv)}</small></span>
+          <span class="cs-exp">${bar(m.exp, expToNext(m.lv), 'exp')}<small>經驗 ${m.exp} / ${expToNext(m.lv)}（還差 ${expToNext(m.lv) - m.exp} 升級）</small></span>
         </div>
         <div class="cs-mid">
           <div class="cs-box"><div class="cs-hp"><span>HP</span>${bar(m.hp, st.hp, 'hp')}<b>${m.hp} / ${st.hp}</b></div><div class="cs-hp"><span>MP</span>${bar(m.mp, st.mp, 'mp')}<b>${m.mp} / ${st.mp}</b></div>
