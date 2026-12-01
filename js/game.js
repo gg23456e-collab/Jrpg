@@ -716,8 +716,13 @@ function initAudio() {
 // 全螢幕（手機瀏覽器上面那條會不見）；不支援的瀏覽器（iPhone）就不顯示按鈕
 {
   const de = document.documentElement, req = de.requestFullscreen || de.webkitRequestFullscreen;
+  // 按「開始遊戲」時：手機自動全螢幕＋鎖橫向
+  window.goFullscreen = () => {
+    if (!document.body.classList.contains('touch') || !req) return;
+    try { const p = req.call(de, { navigationUI: 'hide' }); if (p && p.then) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch (e) {}
+  };
   const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
-  if (!req) $('btn-full').classList.add('hidden');
+  if (!req) { $('btn-full').classList.add('hidden'); $('rot-ios').textContent = '（建議用「加到主畫面」打開，畫面最大）'; }
   $('btn-full').onclick = () => {
     if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
     else { const p = req.call(de, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); }
@@ -833,7 +838,11 @@ cv.addEventListener('click', e => { if (B.on) battleTap(e.clientX, e.clientY); }
 // ---------- 開始 ----------
 let last = 0;
 function loop(t) {
-  const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t;
+  let dt = Math.min(0.05, (t - last) / 1000 || 0); last = t;
+  // 手機直拿：顯示「請轉橫」，遊戲暫停
+  const portrait = document.body.classList.contains('touch') && innerHeight > innerWidth;
+  $('rotate').classList.toggle('hidden', !portrait);
+  if (portrait) dt = 0;
   update(dt);
   if (S.toast > 0 && (S.toast -= dt) <= 0) $('toast').classList.add('hidden');
   if (B.on) renderBattle(dt); else render();

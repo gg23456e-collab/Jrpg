@@ -99,6 +99,7 @@ const scarCost = m => Math.ceil((m.scars || 0) * 30 * Math.max(1, m.lv / 5) * re
 
 // ---------- 標題畫面 ----------
 async function titleStart() {
+  if (window.goFullscreen) goFullscreen();
   initAudio();
   let load = null;
   $('btn-start').classList.add('hidden');

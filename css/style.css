@@ -117,6 +117,8 @@ html, body {
 .touch #b-menu .b-title { padding: 0 8px 2px; }
 .b-item span { white-space: nowrap; }
 .touch .b-item small { font-size: 11px; }
+/* 手機：「返回」放在選單右上角，不要擠到選單外面 */
+.touch #b-menu .b-back { position: absolute; top: 5px; right: 6px; width: auto; padding: 3px 10px; font-size: 13px; }
 
 /* 通用選單 */
 #choice { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 20; min-width: 260px; max-width: calc(100% - 24px); padding: 10px; }
@@ -499,3 +501,10 @@ html, body {
 .b-tag.sel { background: #8b2e16; color: #f6e7c4; }
 .touch #b-order { font-size: 11px; padding: 3px 6px; }
 .touch #b-menu { width: 230px; }
+
+/* 手機直拿：請轉橫 */
+#rotate { position: fixed; inset: 0; z-index: 999; background: rgba(20,14,8,.92); display: flex; align-items: center; justify-content: center; text-align: center; color: #f2e6c8; font: 700 20px "Noto Serif TC", serif; }
+#rotate.hidden { display: none; }
+#rotate .rot-ico { font-size: 56px; margin-bottom: 10px; animation: rot 2s ease-in-out infinite; }
+#rotate small { display: block; font-size: 13px; font-weight: 500; margin-top: 10px; opacity: .8; }
+@keyframes rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(90deg); } }

@@ -44,7 +44,7 @@ function startBattle(list, opt = {}) {
   const bgs = (S.map.battleBgs || []).filter(n => IMG['bg_' + n]);
   B_.bgName = B_.forceBg || (bgs.length ? pick(bgs) : null); B_.forceBg = null;   // forceBg：測試用
   $('battle-ui').classList.remove('hidden');
-  for (const id of ['hud-left', 'hud-right', 'btn-a', 'btn-menu']) $(id).classList.add('b-hide');
+  for (const id of ['hud-left', 'hud-right', 'btn-a', 'btn-menu', 'ver-corner']) $(id).classList.add('b-hide');
   renderParty();
   startMusic(opt.music || 'battle', 0.25, 0);   // 戰鬥曲直接從前奏開始
   const names = [...new Set(B_.enemies.map(e => e.def.name))].join('、');
@@ -251,7 +251,7 @@ function menu(title, items, back, opt = {}) {
   });
   if (!items.length) el.insertAdjacentHTML('beforeend', '<div class="b-hint">（什麼都沒有）</div>');
   if (back && document.body.classList.contains('touch')) {
-    const b = document.createElement('button'); b.className = 'b-item'; b.innerHTML = '<span class="dim">← 返回</span>'; b.onclick = () => { sfx('back'); back(); }; el.appendChild(b);
+    const b = document.createElement('button'); b.className = 'b-item b-back'; b.innerHTML = '<span class="dim">← 返回</span>'; b.onclick = () => { sfx('back'); back(); }; el.appendChild(b);
   }
   el.insertAdjacentHTML('beforeend', '<div class="b-hint" id="b-hint"></div>');
   menuSel();
@@ -933,7 +933,7 @@ async function endBattle(result) {
   for (const p of B.party) if (p.alive && hasSt(p, 'poison')) p.m.poison = { pow: p.sts.poison.pow, min: p.sts.poison.turns * 12, src: p.sts.poison.src };
   B.on = false; B.menu = null; B.pickFrom = null; hideInfo(); B.order = null; renderOrder(); $('b-tags').innerHTML = '';
   $('battle-ui').classList.add('hidden'); msg('');
-  for (const id of ['hud-left', 'hud-right', 'btn-a', 'btn-menu']) $(id).classList.remove('b-hide');
+  for (const id of ['hud-left', 'hud-right', 'btn-a', 'btn-menu', 'ver-corner']) $(id).classList.remove('b-hide');
   battleFinished(result);
 }
 
