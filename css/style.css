@@ -257,14 +257,14 @@ html, body {
 #pw .pw-tab small { display: block; font-weight: 400; font-size: 11px; opacity: .85; }
 #pw .pw-tab.on { color: var(--red); border-bottom-color: var(--red); background: rgba(255,248,225,.4); }
 #pw .pw-main { display: grid; grid-template-columns: 1.15fr 1fr; min-height: 0; }
-#pw .pw-left { display: grid; grid-template-rows: auto 1fr; min-height: 0; border-right: 1px dashed var(--line); padding: 0 0 10px 12px; }
+#pw .pw-left { display: flex; flex-direction: column; min-height: 0; border-right: 1px dashed var(--line); padding: 0 0 10px 12px; }
 #pw-chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; padding: 7px 4px 5px; font-size: 13px; }
 #pw .pw-chip { padding: 1px 10px; border-radius: 99px; border: 1px solid var(--line); background: transparent; color: var(--ink2); font-size: 13px; }
 #pw .pw-chip.on { background: var(--red); border-color: var(--red); color: #f6e7c4; }
 #pw .pw-note { color: var(--ink2); }
 #pw .pw-extra { margin-left: auto; padding: 1px 10px; border: 1px dashed var(--red); border-radius: 3px; background: transparent; color: var(--red); font-size: 13px; }
 #pw .pw-extra.armed { background: var(--red); color: #f6e7c4; }
-#pw .pw-lw { display: grid; grid-template-columns: 1fr auto; min-height: 0; }
+#pw .pw-lw { flex: 1; display: grid; grid-template-columns: 1fr auto; min-height: 0; }
 #pw-list { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 1px; padding: 2px 6px 2px 0; touch-action: pan-y; scrollbar-width: thin; }
 #pw .pw-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; padding: 3px 8px; background: transparent; border: 0; border-left: 3px solid transparent; }
 #pw .pw-row.on { background: var(--sel); border-left-color: var(--red); }
@@ -278,7 +278,7 @@ html, body {
 #pw .hot { color: #a3261b; border-color: #a3261b; }
 #pw .pw-ar { display: flex; flex-direction: column; gap: 5px; padding: 2px 6px 0 2px; }
 #pw .pw-ar button { flex: 1; width: 40px; min-height: 44px; font-size: 16px; background: rgba(120,80,35,.12); border: 1px solid var(--line); border-radius: 5px; touch-action: none; }
-#pw .pw-ar button.held, #pw .pw-step button.held { background: var(--sel); border-color: var(--red); }
+#pw .pw-step button.held { background-color: var(--sel); border-color: var(--red); }
 #pw .pw-right { display: grid; grid-template-rows: 1fr auto; min-height: 0; }
 #pw-det { padding: 10px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; min-height: 0; touch-action: pan-y; }
 #pw .pw-n { font-size: 17px; display: flex; align-items: center; flex-wrap: wrap; }
