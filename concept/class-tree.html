@@ -1,0 +1,222 @@
+<title>職業分支圖</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* 版面：上方職業等級刻度 → 基礎職篩選 → 每條轉職線一列（主線＋分岔），點節點看說明 */
+:root{
+  --bg:#eef0ee; --panel:#fbfcfb; --ink:#1d2523; --muted:#5d6966; --line:#c9d0cd;
+  --accent:#1f6f62; --accent-soft:#d6ebe6; --moral:#a8343a; --moral-soft:#f4dcdd;
+  --hidden:#5b46a8; --hidden-soft:#e3def5; --draft:#9a6a12; --draft-soft:#f5e8cc;
+  --t4:#7a5a10; --t4-soft:#f3ead2;
+  --display:"Noto Serif TC","Songti TC",serif; --body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141a19; --panel:#1c2422; --ink:#e3ebe8; --muted:#9aa9a4; --line:#34403d;
+  --accent:#5fc2ae; --accent-soft:#1d3a34; --moral:#e57c80; --moral-soft:#3d2023;
+  --hidden:#a895f0; --hidden-soft:#2b2445; --draft:#e2b55a; --draft-soft:#3a2f17;
+  --t4:#e6c56c; --t4-soft:#342c16; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141a19; --panel:#1c2422; --ink:#e3ebe8; --muted:#9aa9a4; --line:#34403d;
+  --accent:#5fc2ae; --accent-soft:#1d3a34; --moral:#e57c80; --moral-soft:#3d2023;
+  --hidden:#a895f0; --hidden-soft:#2b2445; --draft:#e2b55a; --draft-soft:#3a2f17;
+  --t4:#e6c56c; --t4-soft:#342c16; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.6}
+.wrap{max-width:1180px;margin:0 auto;padding-block:28px 60px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:28px}
+h1{font-family:var(--display);font-weight:900;font-size:clamp(28px,5vw,44px);margin:0;letter-spacing:.04em}
+h2{font-family:var(--display);font-size:22px;margin:0 0 12px;text-wrap:balance}
+.sub{color:var(--muted);margin:6px 0 0;max-width:62ch}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--muted);margin-top:12px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:12px;height:12px;border-radius:3px;border:2px solid}
+.ladder{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;font-size:13px}
+.ladder div{border-top:3px solid var(--accent);padding-top:6px}
+.ladder b{display:block;font-size:15px}
+.ladder small{color:var(--muted);font-variant-numeric:tabular-nums}
+.bases{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.base{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer;text-align:left;color:inherit;font:inherit;display:flex;flex-direction:column;gap:4px}
+.base:focus-visible,.node:focus-visible,.chip:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.base[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.base .nm{font-family:var(--display);font-size:18px;font-weight:600}
+.base .who{font-size:12px;color:var(--muted)}
+.base .role{font-size:13px}
+.stars{display:grid;grid-template-columns:auto 1fr;gap:0 8px;font-size:12px;color:var(--muted);margin-top:4px}
+.stars i{font-style:normal;color:var(--accent);letter-spacing:1px}
+.filterbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+.lines{display:flex;flex-direction:column;gap:14px}
+.line{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.line h3{margin:0 0 10px;font-size:15px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.from{font-size:12px;font-weight:500;color:var(--muted)}
+.tag{font-size:12px;padding:1px 8px;border-radius:999px;font-weight:500}
+.tag.m{background:var(--moral-soft);color:var(--moral)}
+.tag.h{background:var(--hidden-soft);color:var(--hidden)}
+.tag.d{background:var(--draft-soft);color:var(--draft)}
+.scroll{overflow-x:auto;padding-bottom:4px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:10px 26px;min-width:680px}
+.node{position:relative;background:var(--bg);border:2px solid var(--accent);border-radius:8px;padding:8px 10px;text-align:left;color:inherit;font:inherit;cursor:pointer}
+.node .t{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.node .n{font-weight:700;font-size:15px}
+.node .p{font-size:11px;color:var(--muted)}
+.node.t4{border-color:var(--t4);background:var(--t4-soft)}
+.node.br-m{border-color:var(--moral);background:var(--moral-soft)}
+.node.br-h{border-color:var(--hidden);background:var(--hidden-soft)}
+.node.draft{border-style:dashed}
+.node:not(.first)::before{content:"";position:absolute;left:-26px;top:50%;width:24px;border-top:2px solid var(--line)}
+.node.fork::before{left:-26px;top:-6px;height:calc(50% + 6px);width:24px;border-top:0;border-left:2px solid var(--line);border-bottom:2px solid var(--line);border-bottom-left-radius:8px}
+.node[aria-expanded="true"]{box-shadow:0 0 0 3px var(--accent-soft)}
+.detail{margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--accent-soft);font-size:14px}
+.detail b{font-family:var(--display)}
+.cond{margin-top:6px;font-size:13px;color:var(--muted)}
+.special{background:var(--panel);border:1px dashed var(--line);border-radius:12px;padding:14px;font-size:14px}
+.note{font-size:13px;color:var(--muted)}
+@media (max-width:520px){.ladder{grid-template-columns:repeat(5,minmax(0,1fr));font-size:11px}.ladder b{font-size:13px}}
+@media (prefers-reduced-motion:no-preference){.node{transition:transform .12s}.node:hover{transform:translateY(-1px)}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>職業分支圖</h1>
+    <p class="sub">10 個基礎職、22 條轉職線、8 個分岔。名字、方向、分岔和配對都已定案；倍率、回合數、機率是暫定，等做技能時再一招一招確認。</p>
+    <div class="legend">
+      <span><i class="dot" style="border-color:var(--accent)"></i>一般轉職</span>
+      <span><i class="dot" style="border-color:var(--t4);background:var(--t4-soft)"></i>四轉（匯合）</span>
+      <span><i class="dot" style="border-color:var(--moral);background:var(--moral-soft)"></i>道德分岔</span>
+      <span><i class="dot" style="border-color:var(--hidden);background:var(--hidden-soft)"></i>隱藏分岔</span>
+      <span><i class="dot" style="border-color:var(--draft);border-style:dashed"></i>暫定</span>
+    </div>
+  </header>
+
+  <div class="ladder" aria-label="轉職等級">
+    <div><b>基礎職</b><small>Lv 1</small></div>
+    <div><b>一轉</b><small>Lv 25</small></div>
+    <div><b>二轉</b><small>Lv 45</small></div>
+    <div><b>三轉</b><small>Lv 70</small></div>
+    <div><b>四轉</b><small>Lv 90（上限 99）</small></div>
+  </div>
+
+  <section>
+    <h2>基礎職</h2>
+    <div class="bases" id="bases"></div>
+  </section>
+
+  <section>
+    <h2>轉職線</h2>
+    <div class="filterbar" id="filter"></div>
+    <p class="note">點任何一個職業看說明。四轉＝三轉職業＋另一個職業的「傳承之證」。表格太寬時可以左右滑。</p>
+    <div class="lines" id="lines"></div>
+  </section>
+
+  <section class="special">
+    <h2>特殊職</h2>
+    <p style="margin:0"><b>鐵匠</b>（葛倫專屬）：不能轉職，有自己的小技能樹。戰鬥能力普通，但可以在野外修裝備、提升製作品質。特殊職只給少數重要隊友。</p>
+  </section>
+
+  <section class="special">
+    <h2>規則摘要</h2>
+    <ul style="margin:0;padding-left:20px">
+      <li>轉職＝等級到了＋完成轉職試煉；25 級時有 NPC 主動來引導。</li>
+      <li>學技能用技能點（每級 1 點），常用的招會提升熟練度（3 級）。</li>
+      <li>技能欄：基礎職 普攻1＋主動3＋被動1 → 一轉後主動4 → 二轉後被動2。戰鬥外隨時能換。</li>
+      <li>技能書只教通用技能，用過就消失。</li>
+      <li>換職業或換分岔要用稀有素材，那一轉的進度不保留。</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+const BASES=[
+ {n:'劍士',who:'艾倫',role:'物理輸出，也能擋一下',s:[4,2,5,1,3,2,3]},
+ {n:'槍兵',who:'洛克',role:'防守與反擊，保護後排',s:[5,1,4,1,5,2,2]},
+ {n:'魔法師',who:'莉雅',role:'魔法輸出，打弱點與全體',s:[2,5,1,5,1,4,3]},
+ {n:'神官',who:'布羅',role:'治療、解狀態、對付不死系',s:[3,4,2,4,3,5,2]},
+ {n:'盜賊',who:'菲',role:'速度、爆擊、偷竊、找陷阱',s:[3,2,4,1,2,2,5]},
+ {n:'弓手',who:'—',role:'遠距輸出、打飛行、標記弱點',s:[3,2,4,2,2,3,4]},
+ {n:'吟遊詩人',who:'—',role:'唱歌給全隊增益、敵人減益',s:[3,4,2,3,2,3,4]},
+ {n:'煉金術師',who:'—',role:'消耗素材的道具專家',s:[3,3,2,4,2,3,3]},
+ {n:'召喚師',who:'—',role:'召喚物佔第 5 格，替隊友擋',s:[2,5,1,4,2,4,3]},
+ {n:'學者',who:'—',role:'情報與弱點，解讀古代文字',s:[2,4,2,4,2,4,3]},
+];
+const STAT=['HP','MP','物攻','魔攻','防禦','魔防','速度'];
+// t:[一轉,二轉,三轉,四轉]，每個 [名字, 說明]；p＝四轉配對；b＝分岔
+const LINES=[
+ {from:['劍士','槍兵'],t:[['騎士','替一個隊友擋攻擊，防禦更高'],['聖盾騎士','全體掩護，擋下的傷害減半'],['守護神','倒下時撐住一次 1 HP；全隊受傷 -15%'],['聖域守護者','聖域：3 回合全隊受傷 -50%、每回合回血']],p:'治療師',
+  b:{at:1,k:'m',cond:'詛咒之劍的契約事件（好人也能選）；聲望低時劍會更早出現、對話不同',t:[['黑騎士','不再保護隊友，吸收敵人的傷害轉成攻擊力'],['深淵騎士','暗屬性攻擊，HP 越低越強，每回合詛咒反噬'],['末日騎士','倒下後變成亡靈再戰 3 回合']],p:'死靈法師'}},
+ {from:['劍士'],t:[['狂戰士','狂暴：物攻 +50%、防禦 -30%'],['血鬥士','背水：HP 越低越痛；攻擊吸血'],['戰神','狂暴中可選招式；打倒敵人再行動一次'],['修羅','每打倒一隻就再行動，沒有上限']],p:'刺客'},
+ {from:['劍士','魔法師'],t:[['魔劍士','附魔：劍帶火、水、風屬性'],['咒劍士','魔法劍（物攻＋魔攻）；附魔可給隊友'],['劍聖','攻擊後自動追加附魔屬性的小魔法'],['魔導劍帝','每刀帶兩種屬性，自動打較大的弱點']],p:'元素使',
+  b:{at:1,k:'h',cond:'有學者解讀過遺跡的古代文字＋收集完銀鷹騎士團的戰利品故事',t:[['古代劍士','遺跡失傳的劍術，打不死系和魔像特別痛'],['銀鷹劍士','繼承銀鷹騎士團的劍術'],['銀鷹團長','重建騎士團；銀鷹騎士的幻影協同攻擊']],p:'學者'}},
+ {from:['劍士','神官'],t:[['聖騎士','劍盾、小治療；打不死系 +30%'],['神殿騎士','光環：全隊每回合回血'],['聖者','犧牲：分一半 HP 讓倒下的隊友站起來'],['天使騎士','聖屬性攻擊；一場一次全隊免疫一次致命攻擊']],p:'審判者'},
+ {from:['槍兵'],t:[['龍騎兵','跳躍：躲一回合，落下物攻 ×2.2'],['龍槍士','跳躍帶一個隊友躲開；落下打全體'],['龍王騎士','龍血覺醒：龍息；HP < 30% 時全數值 +20%'],['龍神','完全化身成龍 3 回合']],p:'狂戰士',
+  b:{at:2,k:'h',cond:'打倒古龍後選擇放過牠（古龍是後期大頭目）',t:[['龍之友','改成叫那隻古龍飛來支援'],['天空龍騎','古龍成為夥伴，騎龍戰鬥；地圖上能騎龍快速移動']],p:'馴獸師'}},
+ {from:['魔法師'],t:[['元素使','屬性共鳴；屬性魔法 +15%'],['大魔導士','融合魔法；打弱點 MP 減半'],['元素之王','一回合施法兩次；無視屬性抗性'],['創世魔導','三屬性融合；一場一次「創世」']],p:'精靈使'},
+ {from:['魔法師'],t:[['死靈法師','暗屬性；亡者復甦（40% 數值，打完消失）'],['冥術師','亡靈 70% 數值；暗魔法吸 MP'],['冥王','頭目以外的敵人可直接倒下'],['死神','即死機率大增；對頭目留下 5 回合死亡倒數']],p:'刺客',
+  b:{at:1,k:'h',cond:'聽完幽靈的故事、讓牠們安息（遺跡幽靈之後會加對話選項）',t:[['安魂師','亡靈自願幫忙，數值較低但不會消失'],['引魂者','同時帶兩個亡靈夥伴，會越來越強'],['鎮魂歌者','鎮魂歌：幫過你的亡靈一起唱，全隊大量增益']],p:'戰歌手'}},
+ {from:['神官'],t:[['治療師','治療 +30%；持續回復'],['大祭司','治療溢出變護盾；淨化變全體'],['慈光使徒','每回合全隊自動回復；一場一次全隊全滿'],['鳳凰祭司','每個隊友每場一次自動復活（等死亡規則再調）',1]],p:'藥師'},
+ {from:['神官'],t:[['審判者','敵人攻擊隊友累積「罪」，用審判結算'],['異端審問官','罪上限提高；消除敵人增益'],['天罰者','審判打全體；罪滿的敵人定住 1 回合'],['雷霆裁決者','審判變聖雷，罪越多落雷越多']],p:'元素使',
+  b:{at:1,k:'m',cond:'聲望很低（一定要做壞事，壞人路線的專屬獎勵）',t:[['斷罪者','罪也算在自己人身上，隊友壞事越多越強'],['血之審判官','審判吸血；打倒敵人時罪轉移到下一隻'],['偽神','宣判：一隻敵人的攻擊反彈 3 回合']],p:'詐欺師'}},
+ {from:['盜賊'],t:[['刺客','隱身；爆擊傷害 +30%'],['暗殺者','即死；隱身攻擊無視防禦'],['影','打倒敵人後自動隱身；機率躲開所有攻擊'],['月影','每回合第一次被攻擊必留殘影；隱身攻擊打兩下']],p:'舞者'},
+ {from:['盜賊','弓手'],t:[['遊俠','短劍、弓都能拿；野外求生'],['森林守望者','野外戰鬥全數值 +15%；可先手'],['荒野之王','一回合射箭＋砍一刀；採集拿稀有素材'],['自然守護者','野外依地點出現地形效果；採集必定拿到素材']],p:'精靈使'},
+ {from:['盜賊'],t:[['詐欺師','讓敵人混亂；偷竊更容易。地圖能力：騙商人'],['幻術師','分身吸引攻擊；敵人增益變減益'],['千面者','變身，用敵人的招式'],['無貌者','這場看過的招式都能用（頭目大招除外）']],p:'賢者'},
+ {from:['弓手'],t:[['狙擊手','集中；爆擊率 +15%'],['鷹眼','弱點狙擊；打斷蓄力和詠唱'],['神射手','集中後貫穿全體；HP 低的非頭目一箭倒下'],['天穹之眼','每箭必爆擊、必打弱點；標記的敵人全隊必爆擊']],p:'戰術家'},
+ {from:['弓手'],t:[['獵人','放陷阱；打動物類 +30%。地圖能力：看足跡'],['大獵人','同時兩個陷阱；動物類多掉素材'],['狩獵之神','開場自動陷阱；動物類害怕逃走'],['群狼之王','開場叫 2 隻狼；狼越多全隊越強']],p:'馴獸師'},
+ {from:['吟遊詩人'],t:[['舞者','舞步：閃避 +30%；跳舞有雙重效果'],['劍舞者','躲開攻擊時自動反擊'],['天舞者','終幕之舞：全隊再行動一次'],['劍舞之神','舞步即攻擊、一回合多刀；終幕之舞兩次']],p:'魔劍士'},
+ {from:['吟遊詩人'],t:[['戰歌手','唱歌時也能攻擊；歌效果 +10%'],['吟遊騎士','同時兩首歌；被打不中斷'],['傳說歌者','合唱：效果疊加；唱歌不扣 MP'],['英雄頌者','英雄頌歌：全隊數值提高，HP 低的隊友更多']],p:'騎士',
+  b:{at:1,k:'h',cond:'收集世界各地的古老樂譜（寶箱、NPC 支線、遺跡）',t:[['史詩吟唱者','古代之歌：很強但每首一場一次'],['古謠守護者','古代之歌每場兩次；樂譜越多越強'],['神話詠者','每首古代之歌叫出傳說英雄的幻影；全收集有隱藏歌']],p:'學者'}},
+ {from:['煉金術師'],t:[['藥師','戰鬥中用素材做藥劑，不用 MP'],['藥學博士','一次兩瓶；藥劑可丟全體'],['萬能藥師','萬能藥：解狀態、回滿、救回瀕死'],['萬物煉成師','做道具有機率不消耗素材；一場一次把素材變成任何道具']],p:'賢者',
+  b:{at:1,k:'m',cond:'學毒藥學、把毒藥賣到地下市場（賣的時候降聲望；之後戰鬥使用不會降）',t:[['毒術師','專精中毒，毒傷很高'],['疫病術士','毒會傳染給旁邊的敵人'],['瘟疫之王','被毒死的敵人變成帶毒的亡靈幫忙']],p:'死靈法師'}},
+ {from:['煉金術師'],t:[['爆破師','炸彈 +30%；地圖上炸開有裂縫的牆'],['爆炎工匠','連鎖爆炸；定時炸彈'],['毀滅者','大爆破：全體高傷害，自己受一點傷'],['天災術士','大爆破不傷自己、帶屬性；炸開落石堵住的路']],p:'元素使'},
+ {from:['召喚師'],t:[['精靈使','召喚屬性精靈，屬性攻擊 +20%'],['精靈導師','與精靈合體，得到屬性和招式'],['元素靈王','一次兩隻精靈'],['精靈神','一場一次六大精靈同時出手']],p:'賢者'},
+ {from:['召喚師'],t:[['馴獸師','召喚物變寵物：有等級、會成長、地圖上跟著走'],['獸王','寵物進化；可下指令'],['萬獸之主','寵物得主人 30% 數值；被打倒撐住一次'],['百獸之王','寵物究極進化、一回合兩次']],p:'獵人'},
+ {from:['學者'],t:[['賢者','全屬性基本魔法＋小治療'],['大賢者','複製上一個隊友的魔法'],['全知者','開場顯示所有敵人資料；全屬性追上專精職'],['萬象賢者','全屬性專精級；每回合免費複製一次隊友魔法']],p:'元素使',
+  b:{at:2,k:'h',cond:'怪物筆記全部填滿',t:[['博物學家','對每種怪都有加成，打弱點更痛'],['世界記錄者','每種怪專屬加成；必多掉素材；筆記多一頁隱藏故事']],p:'獵人'}},
+ {from:['學者'],t:[['戰術家','下指令：讓隊友立刻再行動（一場 2 次）'],['軍師','陣型；下指令 3 次'],['戰略之神','全隊先手；被指揮的隊友傷害 +30%'],['元帥','下指令 4 次；戰鬥中免費換陣型；被指揮的隊友不會倒下']],p:'騎士'},
+];
+const TIER=['一轉 Lv25','二轉 Lv45','三轉 Lv70','四轉 Lv90'];
+let filter='全部', open=null;
+const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k==='class')e.className=a[k];else if(k.startsWith('on'))e.addEventListener(k.slice(2),a[k]);else e.setAttribute(k,a[k])}c.flat().forEach(x=>x!=null&&e.append(x));return e};
+
+function renderBases(){
+  const box=document.getElementById('bases');box.innerHTML='';
+  BASES.forEach(b=>{
+    const st=el('div',{class:'stars'});
+    b.s.forEach((v,i)=>{st.append(el('span',{},STAT[i]),el('i',{'aria-label':v+' 顆星'},'★'.repeat(v)+'☆'.repeat(5-v)))});
+    box.append(el('button',{class:'base','aria-pressed':String(filter===b.n),onclick:()=>{filter=filter===b.n?'全部':b.n;open=null;render()}},
+      el('span',{class:'nm'},b.n),el('span',{class:'who'},'隊友：'+b.who),el('span',{class:'role'},b.role),st));
+  });
+}
+function renderFilter(){
+  const f=document.getElementById('filter');f.innerHTML='';
+  ['全部',...BASES.map(b=>b.n)].forEach(n=>f.append(el('button',{class:'chip','aria-pressed':String(filter===n),onclick:()=>{filter=n;open=null;render()}},n)));
+}
+function node(id,name,desc,tier,cls,partner,extra){
+  const isOpen=open&&open.id===id;
+  return el('button',{class:'node '+cls,'aria-expanded':String(!!isOpen),onclick:()=>{open=isOpen?null:{id,name,desc,tier,partner,extra};render()}},
+    el('div',{class:'t'},tier),el('div',{class:'n'},name),partner?el('div',{class:'p'},'＋'+partner+'的傳承之證'):null);
+}
+function renderLines(){
+  const box=document.getElementById('lines');box.innerHTML='';
+  LINES.forEach((L,li)=>{
+    if(filter!=='全部'&&!L.from.includes(filter))return;
+    const h=el('h3',{},L.t[0][0]+'線',el('span',{class:'from'},'← '+L.from.join('、')));
+    if(L.b)h.append(el('span',{class:'tag '+L.b.k},(L.b.k==='m'?'道德分岔':'隱藏分岔')+'：'+L.b.t[0][0]));
+    if(L.t[3][2])h.append(el('span',{class:'tag d'},'四轉暫定'));
+    const g=el('div',{class:'grid'});
+    L.t.forEach((x,i)=>g.append(node(li+'-'+i,x[0],x[1],TIER[i],(i===0?'first ':'')+(i===3?'t4 ':'')+(x[2]?'draft':''),i===3?L.p:null)));
+    if(L.b){
+      for(let i=0;i<L.b.at;i++)g.append(el('div'));
+      L.b.t.forEach((x,j)=>{const i=L.b.at+j;
+        g.append(node(li+'-b'+j,x[0],x[1],TIER[i],'br-'+L.b.k+(j===0?' fork':'')+(i===3?' t4':''),i===3?L.b.p:null,j===0?L.b.cond:null))});
+    }
+    const card=el('div',{class:'line'},h,el('div',{class:'scroll'},g));
+    if(open&&String(open.id).split('-')[0]===String(li)){
+      card.append(el('div',{class:'detail'},el('b',{},open.name),'　'+open.tier,el('div',{},open.desc),
+        open.partner?el('div',{class:'cond'},'匯合：三轉職業＋'+open.partner+'的傳承之證'):null,
+        open.extra?el('div',{class:'cond'},'分岔條件：'+open.extra):null));
+    }
+    box.append(card);
+  });
+}
+function render(){renderBases();renderFilter();renderLines()}
+render();
+</script>
