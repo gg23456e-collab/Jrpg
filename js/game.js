@@ -129,20 +129,76 @@ const npcsHere = () => S.npcs.filter(n => !n.inParty && !(S.fallen && S.fallen[n
 
 // ---------- 碰撞 ----------
 const FOOT = { w: 18, h: 8 };
-function hits(x, y, self) {
+function hitsStatic(x, y) {
   const L = x - FOOT.w / 2, R = x + FOOT.w / 2, Tp = y - FOOT.h, B = y;
   if (L < 0 || Tp < 0 || R > S.map.w * T || B > S.map.h * T) return true;
   for (let ty = Math.floor(Tp / T); ty <= Math.floor((B - 1) / T); ty++)
     for (let tx = Math.floor(L / T); tx <= Math.floor((R - 1) / T); tx++) if (S.blocked.has(tx + ',' + ty)) return true;
   for (const o of S.objects) { if (!objOn(o)) continue; const [bx, by, bw, bh] = o.box; if (R > bx && L < bx + bw && B > by && Tp < by + bh) return true; }
+  return false;
+}
+// 擋路的角色（NPC 的 ghost 期間不跟其他 NPC 互撞，只會躲主角）
+function hitChar(x, y, self) {
+  const L = x - FOOT.w / 2, R = x + FOOT.w / 2, Tp = y - FOOT.h, B = y;
   for (const c of [S.player, ...npcsHere()]) {
     if (c === self || c.visible === false) continue;
-    if (R > c.x - 8 && L < c.x + 8 && B > c.y - 6 && Tp < c.y) return true;
+    if (self && self.ghost > 0 && c !== S.player) continue;
+    if (R > c.x - 8 && L < c.x + 8 && B > c.y - 6 && Tp < c.y) return c;
   }
-  return false;
+  return null;
+}
+const hits = (x, y, self) => hitsStatic(x, y) || !!hitChar(x, y, self);
+
+// ---------- NPC 尋路（格子上的 BFS，繞過牆和物件）----------
+function navGrid() {
+  const sig = S.mapId + '|' + S.objects.filter(objOn).length;
+  if (S.nav && S.nav.sig === sig && S.nav.blocked === S.blocked) return S.nav.ok;
+  const ok = [];
+  for (let ty = 0; ty < S.map.h; ty++) { ok[ty] = []; for (let tx = 0; tx < S.map.w; tx++) ok[ty][tx] = !hitsStatic((tx + 0.5) * T, (ty + 0.5) * T + FOOT.h / 2); }
+  S.nav = { sig, blocked: S.blocked, ok };
+  return ok;
+}
+function findPath(x, y, gx, gy) {
+  const ok = navGrid(), W = S.map.w, H = S.map.h;
+  const clear = (ax, ay, bx, by) => { const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 8); for (let i = 1; i <= n; i++) if (hitsStatic(ax + (bx - ax) * i / n, ay + (by - ay) * i / n)) return false; return true; };
+  const ctr = (a, b) => [(a + 0.5) * T, (b + 0.5) * T + FOOT.h / 2];
+  let st = [Math.floor(x / T), Math.floor((y - 1) / T)], lead = null;
+  const gt = [Math.floor(gx / T), Math.floor((gy - 1) / T)];
+  // 站的地方卡在物件旁邊（格子中心走不到）：先走到附近走得到的格子
+  if (!(ok[st[1]] || [])[st[0]]) {
+    let bd = 1e9;
+    for (let b = st[1] - 2; b <= st[1] + 2; b++) for (let a = st[0] - 2; a <= st[0] + 2; a++) {
+      if (!(ok[b] || [])[a]) continue; const [cx, cy] = ctr(a, b), d = Math.hypot(cx - x, cy - y);
+      if (d < bd && clear(x, y, cx, cy)) { bd = d; lead = [a, b]; }
+    }
+    if (lead) st = lead;
+  }
+  const key = (a, b) => b * W + a, prev = new Map([[key(...st), -1]]), q = [st];
+  let best = st, bd = Math.hypot(st[0] - gt[0], st[1] - gt[1]);
+  for (let i = 0; i < q.length; i++) {
+    const [a, b] = q[i];
+    const d = Math.hypot(a - gt[0], b - gt[1]); if (d < bd) { bd = d; best = [a, b]; }
+    if (a === gt[0] && b === gt[1]) break;
+    for (const [da, db] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const na = a + da, nb = b + db;
+      if (na < 0 || nb < 0 || na >= W || nb >= H || !ok[nb][na] || prev.has(key(na, nb))) continue;
+      prev.set(key(na, nb), key(a, b)); q.push([na, nb]);
+    }
+  }
+  // 走不到的終點（門口、物件旁）就走到最近的格子，最後一段直線靠近
+  const pts = []; let c = key(...best);
+  while (c !== -1 && c !== undefined) { pts.unshift([(c % W + 0.5) * T, (Math.floor(c / W) + 0.5) * T + FOOT.h / 2]); c = prev.get(c); }
+  if (!lead) pts.shift();   // 起點那格不用走
+  // 拉直：能直接走到更後面的點就跳過中間的點
+  const out = []; let cx = x, cy = y, i = 0;
+  while (i < pts.length) { let j = pts.length - 1; while (j > i && !clear(cx, cy, pts[j][0], pts[j][1])) j--; out.push(pts[j]); [cx, cy] = pts[j]; i = j + 1; }
+  out.push([gx, gy]);
+  return out;
 }
 function moveChar(c, dx, dy) {
   // 分開 x、y 移動，撞到時可以沿著牆滑
+  // NPC 站的位置卡進物件裡（資料沒對好）：讓它先走出來
+  if (c !== S.player && hitsStatic(c.x, c.y)) { if (!hitChar(c.x + dx, c.y + dy, c)) { c.x += dx; c.y += dy; } return; }
   if (dx && !hits(c.x + dx, c.y, c)) c.x += dx;
   if (dy && !hits(c.x, c.y + dy, c)) c.y += dy;
 }
@@ -181,12 +237,20 @@ function updateNPC(n, dt) {
   if (plan.act === 'wander') {
     if (!n.visible) { n.visible = true; }
     if (n.wait > 0) { n.wait -= dt; return; }
-    if (!n.target) { const [x0, y0, x1, y1] = plan.area; n.target = [x0 + Math.random() * (x1 - x0), y0 + Math.random() * (y1 - y0)]; n.stuck = 0; }
+    if (!n.target) {
+      const [x0, y0, x1, y1] = plan.area, ok = (n.map || 'village') === S.mapId ? navGrid() : null;
+      for (let k = 0; k < 12; k++) {   // 挑走得到的地方，不要走去牆裡
+        n.target = [x0 + Math.random() * (x1 - x0), y0 + Math.random() * (y1 - y0)];
+        if (!ok || (ok[Math.floor(n.target[1] - 0.01)] || [])[Math.floor(n.target[0])]) break;
+      }
+      n.stuck = 0;
+    }
     goal = n.target;
   }
   if (plan.act !== 'home') n.visible = true;
-  const gx = goal[0] * T, gy = goal[1] * T, dx = gx - n.x, dy = gy - n.y, dist = Math.hypot(dx, dy);
+  const gx = goal[0] * T, gy = goal[1] * T, dist = Math.hypot(gx - n.x, gy - n.y);
   if (dist < 3) {
+    n.path = null;
     if (plan.act === 'home') n.visible = false;
     if (plan.act === 'stand' && plan.face) n.dir = plan.face;
     if (plan.act === 'wander') { n.target = null; n.wait = 2 + Math.random() * 4; }
@@ -194,10 +258,38 @@ function updateNPC(n, dt) {
     return;
   }
   if (!n.visible) { n.x = gx; n.y = gy; return; }
-  const step = Math.min(dist, n.speed * dt), ox = n.x, oy = n.y;
-  moveChar(n, dx / dist * step, dy / dist * step);
+  const here = (n.map || 'village') === S.mapId;
+  // 不在眼前的地圖：不用撞牆，直接走過去
+  if (!here) { const step = Math.min(dist, n.speed * dt); n.x += (gx - n.x) / dist * step; n.y += (gy - n.y) / dist * step; return; }
+  // 目標換了就重新找路
+  if (!n.path || n.pathGoal !== gx + ',' + gy) { n.path = findPath(n.x, n.y, gx, gy); n.pathGoal = gx + ',' + gy; }
+  while (n.path.length > 1 && Math.hypot(n.path[0][0] - n.x, n.path[0][1] - n.y) < 3) n.path.shift();
+  const [wx, wy] = n.path[0], dx = wx - n.x, dy = wy - n.y, wd = Math.hypot(dx, dy) || 1;
+  const step = Math.min(wd, n.speed * dt), ox = n.x, oy = n.y;
+  if (n.ghost > 0) n.ghost -= dt;
+  moveChar(n, dx / wd * step, dy / wd * step);
   n.dir = faceOf(dx, dy, n.dir); n.moving = true; n.anim += dt;
-  if (Math.hypot(n.x - ox, n.y - oy) < step * 0.3) { n.stuck = (n.stuck || 0) + dt; if (n.stuck > 1.5) { n.target = null; n.wait = 1; n.stuck = 0; if (plan.act === 'patrol') n.pi++; else if (plan.act !== 'wander') { n.x = gx; n.y = gy; } } }
+  if (Math.hypot(n.x - ox, n.y - oy) < step * 0.3) {
+    n.stuck = (n.stuck || 0) + dt;
+    const who = hitChar(n.x + dx / wd * 6, n.y + dy / wd * 6, n);
+    // 被別的 NPC 擋住：一下下之後互相穿過去（不會兩個人黏住）
+    if (who && who !== S.player && n.stuck > 0.4) { n.ghost = 1.2; n.stuck = 0; return; }
+    // 被主角擋住：等主角讓開；太久就換個目標
+    // 最後一小段被物件擋住（目標點剛好在物件邊）：當作到了
+    if (!who && n.path.length === 1 && n.stuck > 0.6 && plan.act !== 'home') {
+      n.stuck = 0; n.path = null;
+      if (plan.act === 'wander') { n.target = null; n.wait = 2 + Math.random() * 4; }
+      if (plan.act === 'patrol') { n.pi++; n.wait = 1.5 + Math.random() * 2; }
+      if (plan.act === 'stand') { n.x = gx; n.y = gy; }
+      return;
+    }
+    if (who === S.player && n.stuck > 0.8 && !n.sidestep) {   // 主角擋路：往旁邊讓一步再走
+      const sx = -dy / wd * 20, sy = dx / wd * 20, side = !hits(n.x + sx, n.y + sy, n) ? 1 : !hits(n.x - sx, n.y - sy, n) ? -1 : 0;
+      if (side) { n.path.unshift([n.x + sx * side, n.y + sy * side]); n.sidestep = true; n.stuck = 0; return; }
+    }
+    if (n.stuck > 2.5) { n.stuck = 0; n.path = null; n.wait = 0.8; n.sidestep = false;
+      if (plan.act === 'wander') n.target = null; else if (plan.act === 'patrol') n.pi++; else if (!who) { n.x = gx; n.y = gy; } }
+  } else { n.stuck = 0; if (n.path.length > 1) n.sidestep = false; }
 }
 
 // ---------- 調查／對話 ----------

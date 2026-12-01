@@ -4,7 +4,7 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.9.8';
+const VERSION = 'v0.9.9';
 const VERSION_NOTE = '戰鬥介面換成羊皮紙：行動順序、頭像、指令圖示、敵人名牌';
 
 const VILLAGE = {
@@ -174,7 +174,7 @@ const NPCS = [
   {
     id: 'lia', name: '精靈法師 莉雅', sheet: 'lia', speed: 34,
     schedule: [
-      { from: 7, to: 12, act: 'stand', at: [16.9, 7.6], face: 'left' },         // 在井邊看書
+      { from: 7, to: 12, act: 'stand', at: [17.2, 7.6], face: 'left' },         // 在井邊看書
       { from: 12, to: 18, act: 'wander', area: [15.0, 9.2, 17.5, 10.4] },
       { from: 18, to: 23, act: 'stand', at: [9.5, 9.05], face: 'up' },           // 在酒館門口
       { from: 23, to: 7, act: 'home', at: [8.6, 8.6] },                           // 住在酒館二樓
