@@ -131,7 +131,17 @@ TREES.thief = {
       { type: 'skill', skill: 'sand' }, { type: 'stat', stat: { mdef: 1 } }, { type: 'stat', stat: { mp: 3 } },
       { type: 'mid', stat: { mp: 10 } }, { type: 'stat', stat: { mdef: 1 } }, { type: 'big', skill: 'smokeBomb' }]),
   ],
-  // 星座（GPT 第十五批的線稿還沒來，先用放射狀）：獵鷹（亂舞在爪子）／蠍子（致命一擊在尾刺）／貓（煙霧彈在尾巴尖）
+  // 星座：獵鷹（往上衝，亂舞在爪子）／蠍子（致命一擊在尾刺）／貓（煙霧彈在尾巴尖）
+  shapes: {
+    f: { img: 'sk-falcon', rect: [-62, -240, 124, 212], label: [-104, -140],
+      pts: [[0.5, 0.95], [0.5, 0.82], [0.5, 0.68], [0.5, 0.55], [0.5, 0.43], [0.55, 0.32], [0.62, 0.21], [0.33, 0.12], [0.56, 0.03]],
+      deco: [[0.04, 0.93], [0.97, 0.93]], dl: [[3, 'd0'], [3, 'd1']], tx: { 4: 'r', 9: 'r' } },
+    v: { img: 'sk-scorpion', rect: [-290, 4, 156, 206], label: [-108, 214],
+      pts: [[0.8, 0.87], [0.5, 0.78], [0.5, 0.62], [0.5, 0.46], [0.62, 0.33], [0.71, 0.18], [0.6, 0.04], [0.4, 0.07], [0.29, 0.24]],
+      deco: [[0.05, 0.57], [0.97, 0.57]], dl: [[3, 'd0'], [3, 'd1']], tx: { 4: 'r', 9: 'l' } },
+    k: { img: 'sk-cat', rect: [128, 6, 162, 210], label: [110, 228],
+      pts: [[0.14, 0.34], [0.22, 0.55], [0.2, 0.88], [0.45, 0.66], [0.62, 0.88], [0.85, 0.8], [0.97, 0.56], [0.95, 0.32], [0.68, 0.3]], tx: { 4: 'b', 9: 'b' } },
+  },
   dirs: { f: { ang: -90, name: '疾風', desc: '速度、HP，比敵人快越多打越痛；大技：亂舞' }, v: { ang: 150, name: '要害', desc: '物攻、爆擊，一刀打在要害上；大技：致命一擊' }, k: { ang: 30, name: '巧手', desc: 'MP、魔防，撒沙讓敵人失明；大技：煙霧彈' } },
 };
 // 普攻的熟練度：每個職業的普攻不一樣（魔法師＝法杖）
@@ -242,13 +252,13 @@ function icon(n, x, y, r, st) {
 const skillCd = (m, s) => Math.max(0, (s.cd || 0) - (m && s.id ? pm(m, s.id, 'cdCut') : 0));
 const skillCdText = (k, m) => { const c = m ? skillCd(m, k) : k.cd; return c ? `冷卻 ${c} 回合${c < k.cd ? `（原本 ${k.cd}）` : ''}` : k.exhaust ? '冷卻：用完下回合休息' : '冷卻：無'; };
 // 技能的詳細規格：種類、打誰、屬性、威力、MP、冷卻
-const SK_KIND = { phys: '物理', magic: '魔法', heal: '治療', mist: '魔法（異常狀態）', taunt: '輔助', ironwall: '輔助', blind: '輔助（異常狀態）' };
+const SK_KIND = { phys: '物理', magic: '魔法', heal: '治療', mist: '魔法（異常狀態）', taunt: '輔助', ironwall: '輔助', blind: '物理＋異常狀態' };
 const SK_TARGET = { enemy: '一個敵人', all: '全部敵人', self: '自己', ally: '一個隊友', allAlly: '全體隊友' };
 function skillSpec(id, m) {
   const k = { id, ...SKILLS[id] }, rows = [];
   rows.push(['種類', SK_KIND[k.type] || '其他'], ['對象', SK_TARGET[k.target] || '—']);
   if (k.elem) rows.push(['屬性', ELEM_NAME[k.elem] || k.elem]);
-  if (k.power) rows.push(['威力', `${k.type === 'phys' ? '物攻' : '魔攻'} ×${k.power}${k.hits ? `，${k.hits} 下` : ''}${k.type === 'heal' ? ' + 10' : ''}`]);
+  if (k.power) rows.push(['威力', `${k.type === 'phys' || k.type === 'blind' ? '物攻' : '魔攻'} ×${k.power}${k.hits ? `，${k.hits} 下` : ''}${k.type === 'heal' ? ' + 10' : ''}`]);
   const mp = m ? skillMp(m, k) : k.mp;
   rows.push(['MP', `${mp}${mp < k.mp ? `（原本 ${k.mp}）` : ''}`], ['冷卻', skillCdText(k, m).replace(/^冷卻[ ：]?/, '')]);
   if (PROF[id] && m) rows.push(['熟練度', `Lv ${profLv(m, id)}`]);

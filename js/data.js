@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.18.0';
-const VERSION_NOTE = '菲（盜賊）的技能盤、天賦「眼尖」';
+const VERSION = 'v0.18.1';
+const VERSION_NOTE = '菲的技能圖示與星座；撒沙、煙霧彈也會造成傷害';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -458,10 +458,10 @@ const SKILLS = {
   holyShield: { name: '聖盾', mp: 10, cd: 2, type: 'shield', power: 2.5, target: 'ally', desc: '給一個隊友護盾（吸收魔攻 ×2.5 的傷害，3 回合），同時解除他身上的異常狀態' },
   // 盜賊（菲）
   backstab: { name: '背刺', mp: 4, type: 'phys', power: 1.6, backstab: true, target: 'enemy', desc: '從背後刺一刀，物攻 ×1.6；敵人這回合還沒行動就一定爆擊' },
-  sand: { name: '撒沙', mp: 4, type: 'blind', target: 'enemy', chance: 0.85, turns: 2, desc: '往一個敵人臉上撒沙，85% 機率失明 2 回合（物理傷害減半、不會爆擊）' },
+  sand: { name: '撒沙', mp: 4, type: 'blind', power: 0.8, target: 'enemy', chance: 0.85, turns: 2, desc: '往一個敵人臉上撒沙再補一刀，物攻 ×0.8，85% 機率失明 2 回合（物理傷害減半、不會爆擊）' },
   bladeDance: { name: '亂舞', mp: 8, cd: 2, type: 'phys', power: 0.55, hits: 4, random: true, target: 'all', desc: '連砍 4 下，每下打隨機一個敵人，物攻 ×0.55' },
   deadly: { name: '致命一擊', mp: 8, cd: 2, type: 'phys', power: 2.4, forceCrit: true, target: 'enemy', desc: '瞄準要害，一定爆擊，物攻 ×2.4' },
-  smokeBomb: { name: '煙霧彈', mp: 10, cd: 3, type: 'blind', target: 'all', chance: 0.7, turns: 2, desc: '丟出煙霧彈，全部敵人 70% 機率失明 2 回合' },
+  smokeBomb: { name: '煙霧彈', mp: 10, cd: 3, type: 'blind', power: 0.4, target: 'all', chance: 0.7, turns: 2, desc: '丟出煙霧彈，炸到全部敵人（物攻 ×0.4），70% 機率失明 2 回合' },
   smash: { name: '重錘', mp: 4, type: 'phys', power: 2.0, target: 'enemy', desc: '用鍛造錘全力一擊，物攻 ×2.0' },
 };
 

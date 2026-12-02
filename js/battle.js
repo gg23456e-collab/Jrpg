@@ -768,7 +768,18 @@ async function doAction(a) {
       if (P('choke')) applyStatus(t, { type: 'atkDown', pow: P('choke'), turns }, src, 'smokeChoke');        // 煙霧彈「嗆咳」
       return true;
     };
-    for (const t of targets) { blindOne(t, a.skill.chance + P('chance')); await wait(140); }
+    // 先造成傷害（撒沙 ×0.8、煙霧彈 ×0.4；物理，吃快手、爆擊），活著的再失明
+    const knocked = [];
+    for (const t of targets) {
+      if (a.skill.power) {
+        const r = calcDamage(p, t, a.skill.power * (1 + P('pow')), 'phys', null, null, {});
+        t.hp = Math.max(0, t.hp - r.dmg); hitFx(p, t, r, 'slash'); onHit(t); renderParty();
+        if (t.hp <= 0) { knocked.push(t); continue; }
+      }
+      blindOne(t, a.skill.chance + P('chance')); await wait(140);
+    }
+    await wait(250);
+    for (const t of knocked) await knockOut(t);
     if (P('sandSpread')) { const o2 = B.enemies.find(e => targetable(e) && !targets.includes(e) && !hasSt(e, 'blind')); if (o2) { blindOne(o2, P('sandSpread')); await wait(140); } }   // 撒沙「擴散」
     if (P('smokeDr')) B.smoke = { dr: P('smokeDr'), end: B.turn + turns };                                                                     // 煙霧彈「煙幕」
     renderParty(); await wait(450); p.pose = 'idle'; return;
