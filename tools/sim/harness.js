@@ -17,6 +17,8 @@
   const BRO_PREF = { h: ['cure', 'blessAll', 'rescue', 'holyLight', 'divinePunish', 'holyShield'], j: ['cure', 'divinePunish', 'holyLight', 'blessAll', 'rescue', 'holyShield'], g: ['cure', 'holyShield', 'blessAll', 'holyLight', 'rescue', 'divinePunish'] };
   // 菲：照先點的路
   const FEI_PREF = { f: ['bladeDance', 'double', 'backstab', 'sand', 'deadly', 'smokeBomb'], v: ['deadly', 'backstab', 'double', 'bladeDance', 'sand', 'smokeBomb'], k: ['smokeBomb', 'sand', 'double', 'backstab', 'bladeDance', 'deadly'] };
+  // 洛克：照先點的路
+  const GUARD_PREF = { l: ['impale', 'pierce', 'guardAll', 'spearWall', 'immovable'], x: ['spearWall', 'pierce', 'impale', 'guardAll', 'immovable'], w: ['immovable', 'guardAll', 'pierce', 'impale', 'spearWall'] };
   function buildHero(h) {
     const m = newHero(h.id, h.lv); const tr = treeOf(m);
     m.tree = []; m.slots = null; m.slotOff = [];
@@ -30,7 +32,7 @@
     if (tr) {
       const sk = learnedSkills(m), pas = learnedPassives(m);
       const first = Array.isArray(h.tree) && h.tree.length ? h.tree[0] : null;
-      const pref = h.id === 'bro' ? BRO_PREF[first] || ['cure', 'blessAll', 'holyLight', 'rescue', 'divinePunish', 'holyShield'] : h.id === 'fei' ? FEI_PREF[first] || ['bladeDance', 'deadly', 'smokeBomb', 'backstab', 'sand', 'double'] : SLOT_PREF[h.id] || sk;
+      const pref = h.id === 'bro' ? BRO_PREF[first] || ['cure', 'blessAll', 'holyLight', 'rescue', 'divinePunish', 'holyShield'] : h.id === 'fei' ? FEI_PREF[first] || ['bladeDance', 'deadly', 'smokeBomb', 'backstab', 'sand', 'double'] : h.id === 'guard' ? GUARD_PREF[first] || ['impale', 'immovable', 'spearWall', 'pierce', 'guardAll'] : SLOT_PREF[h.id] || sk;
       const act = h.slots?.active || pref.filter(id => sk.includes(id)).slice(0, SLOT_MAX.active);
       let pv = h.slots?.passive;
       if (!pv) {
@@ -106,6 +108,15 @@
       if (has('double') && low.hp > eff(p).atk) return skill('double', low);
       return go('attack', { target: low });
     }
+    if (m.id === 'guard') {
+      const mates = B.party.filter(q => q.alive && q !== p).length;
+      if (mates && has('immovable') && es.length >= 2 && !hasSt(p, 'immovable')) return skill('immovable', p);
+      if (mates && has('spearWall') && es.length >= 2) return skill('spearWall', p);
+      if (mates && has('guardAll') && !hasPassive(p, 'intercept') && es.length >= 2 && !hasSt(p, 'taunt')) return skill('guardAll', p);
+      if (has('impale') && es.length >= 2) return skill('impale', es[0]);
+      if (has('pierce') && top.hp > eff(p).atk) return skill('pierce', top);
+      return go('attack', { target: low });
+    }
     if (m.id === 'lia') {
       const weakTo = el => es.find(e => (e.st.elem || {})[el] > 1);
       if (has('meteor') && es.length >= 3) return skill('meteor', low);
@@ -135,7 +146,7 @@
     }
   };
   const keyOf = att => {
-    if (!ACT || ACT.actor !== att) return att.m.id + '|反擊／其他';
+    if (!ACT || ACT.actor !== att) return att.m.id + '|' + (att.icNow || '反擊／其他');   // 迎擊、槍林的刺另外記
     return att.m.id + '|' + (ACT.type === 'skill' ? ACT.skill.id : 'attack');
   };
   const addDmg = (k, d) => { const r = CTX.rec; r.dmg[k] = (r.dmg[k] || 0) + d; };
@@ -144,6 +155,7 @@
     const x = calc0(a, ...rest);
     if (CTX) {
       if (a.side === 'party' && a.m) addDmg(keyOf(a), x.dmg);
+      const t = rest[0]; if (t && t.side === 'party' && t.m && a.side === 'enemy') { CTX.rec.taken[t.m.id] = (CTX.rec.taken[t.m.id] || 0) + 1; }   // 誰挨打（次數，不看傷害：減傷不影響）
       if (x.shieldHit) CTX.rec.absorb = (CTX.rec.absorb || 0) + x.shieldHit;
       CTX.trace.push(x.dmg);
     }
@@ -214,7 +226,7 @@
     const heroes = sc.party.map(h => ({ ...(typeof h === 'string' ? { id: h } : h) })).map(h => ({ lv: sc.lv, ...h, ...((row.heroes || {})[h.id] || {}) }));
     S.party = heroes.map(buildHero);
     const rngForm = SIM.makeRng(mix(t.seed, t.sec, t.k, 1)), rngBattle = SIM.makeRng(mix(t.seed, t.sec, t.k, 2));
-    CTX = { rec: { dmg: {}, uses: {}, mp: {}, heal: {}, absorb: 0, ko: 0 }, trace: [], turnCap: sc.dummy ? (sc.turns || 10) : 60, capped: false, dummy: null, ai: row.ai || sc.ai || 'basic' };
+    CTX = { rec: { dmg: {}, uses: {}, mp: {}, heal: {}, taken: {}, absorb: 0, ko: 0 }, trace: [], turnCap: sc.dummy ? (sc.turns || 10) : 60, capped: false, dummy: null, ai: row.ai || sc.ai || 'basic' };
     window.MP_REGEN_WIN = row.mpRegen ?? sc.mpRegen ?? H.mpRegen0;   // 打贏回 MP 的比例（情境可以換）
     const out = { fights: [], ok: true };
     if (sc.dummy) {

@@ -18,6 +18,8 @@ const PASSIVES = {
   blessing: { name: '神佑', desc: '治療 HP 低於 30% 的隊友時，效果 +30%' },
   weakPoint: { name: '弱點專精', desc: '打到弱點時，傷害再 +20%' },
   exploit: { name: '趁虛而入', desc: '敵人身上有異常狀態時，魔法打牠傷害 +20%' },
+  intercept: { name: '迎擊', desc: '敵人要打隊友時，25% 機率洛克先刺牠一下（物攻 ×0.6，每回合 1 次）；刺倒的敵人來不及出手' },
+  heavyArmor: { name: '重甲', desc: '被盯上（堅守、不動如山）的那幾回合，物防、魔防 +30%' },
   quickHands: { name: '快手', desc: '比目標快越多，物理傷害越高：每快 5 點 +5%，最多 +30%' },
 };
 
@@ -144,6 +146,36 @@ TREES.thief = {
   },
   dirs: { f: { ang: -90, name: '疾風', desc: '速度、HP，比敵人快越多打越痛；大技：亂舞' }, v: { ang: 150, name: '要害', desc: '物攻、爆擊，一刀打在要害上；大技：致命一擊' }, k: { ang: 30, name: '巧手', desc: 'MP、魔防，撒沙讓敵人失明；大技：煙霧彈' } },
 };
+// 槍兵：長槍（主動攻擊）往上／迎擊（敵人打隊友時先刺）左下／守護（把攻擊吸過來）右下
+TREES.lancer = {
+  name: '槍兵', emblem: 'e1', center: ['attack', 'guardAll0', 'core'],
+  nodes: [
+    { id: 'attack', type: 'start', path: 'core', i: 0, name: '普攻', free: true, icon: 'spearAttack', prof: 'spearAttack' },
+    { id: 'guardAll0', type: 'start', path: 'core', i: 0, skill: 'guardAll', free: true },
+    { id: 'core', type: 'stat', path: 'core', i: 0, prev: 'root', stat: { hp: 6 } },
+    ...treePath('l', [{ type: 'stat', stat: { atk: 1 } }, { type: 'stat', stat: { crit: 0.01 } }, { type: 'stat', stat: { atk: 1 } },
+      { type: 'skill', skill: 'pierce' }, { type: 'stat', stat: { atk: 1 } }, { type: 'stat', stat: { crit: 0.01 } },
+      { type: 'mid', stat: { critDmg: 0.1 } }, { type: 'stat', stat: { atk: 1 } }, { type: 'big', skill: 'impale' }]),
+    ...treePath('x', [{ type: 'stat', stat: { atk: 1 } }, { type: 'stat', stat: { def: 1 } }, { type: 'stat', stat: { atk: 1 } },
+      { type: 'passive', passive: 'intercept' }, { type: 'stat', stat: { def: 1 } }, { type: 'stat', stat: { atk: 1 } },
+      { type: 'mid', stat: { atk: 3 } }, { type: 'stat', stat: { def: 1 } }, { type: 'big', skill: 'spearWall' }]),
+    ...treePath('w', [{ type: 'stat', stat: { hp: 6 } }, { type: 'stat', stat: { def: 1 } }, { type: 'stat', stat: { mdef: 1 } },
+      { type: 'passive', passive: 'heavyArmor' }, { type: 'stat', stat: { hp: 6 } }, { type: 'stat', stat: { def: 1 } },
+      { type: 'mid', stat: { dr: 0.05 } }, { type: 'stat', stat: { mdef: 1 } }, { type: 'big', skill: 'immovable' }]),
+  ],
+  // 星座：獨角獸（貫穿在角尖）／刺蝟（槍林在最長的刺）／烏龜（不動如山在龜殼頂）
+  shapes: {
+    l: { img: 'sk-unicorn', rect: [-51, -238, 102, 212], label: [-112, -120],
+      pts: [[0.5, 0.97], [0.25, 0.8], [0.3, 0.56], [0.06, 0.36], [0.68, 0.43], [0.72, 0.26], [0.42, 0.29], [0.42, 0.15], [0.41, 0.01]],
+      deco: [[0.97, 0.55], [0.88, 0.9]], dl: [[5, 'd0'], [5, 'd1']], tx: { 4: 'l', 9: 'r' } },
+    x: { img: 'sk-hedgehog', rect: [-300, 40, 200, 145], label: [-150, 214],
+      pts: [[0.99, 0.68], [0.95, 0.5], [0.88, 0.31], [0.75, 0.16], [0.6, 0.48], [0.32, 0.56], [0.23, 0.29], [0.37, 0.17], [0.55, 0.01]],
+      deco: [[0.02, 0.66], [0.35, 0.96]], dl: [[6, 'd0'], [6, 'd1']], tx: { 4: 'r', 9: 'l' } },
+    w: { img: 'sk-tortoise', rect: [100, 60, 210, 114], label: [150, 214],
+      pts: [[0.02, 0.62], [0.17, 0.96], [0.45, 0.84], [0.68, 0.96], [0.96, 0.45], [0.69, 0.21], [0.45, 0.68], [0.2, 0.21], [0.45, 0.02]], tx: { 4: 'b', 9: 'r' } },
+  },
+  dirs: { l: { ang: -90, name: '長槍', desc: '物攻、爆擊，主動刺過去；大技：貫穿（一槍刺穿一排）' }, x: { ang: 150, name: '迎擊', desc: '物攻、物防，敵人要打隊友時先刺牠；大技：槍林' }, w: { ang: 30, name: '守護', desc: 'HP、物防、魔防，把攻擊吸到自己身上；大技：不動如山' } },
+};
 // 普攻的熟練度：每個職業的普攻不一樣（魔法師＝法杖）
 const atkProf = m => { const tr = treeOf(m), n = tr && nodeOf(tr, 'attack'); return (n && n.prof) || 'attack'; };
 const treeOf = m => HEROES[m.id].tree && TREES[HEROES[m.id].tree];
@@ -252,13 +284,13 @@ function icon(n, x, y, r, st) {
 const skillCd = (m, s) => Math.max(0, (s.cd || 0) - (m && s.id ? pm(m, s.id, 'cdCut') : 0));
 const skillCdText = (k, m) => { const c = m ? skillCd(m, k) : k.cd; return c ? `冷卻 ${c} 回合${c < k.cd ? `（原本 ${k.cd}）` : ''}` : k.exhaust ? '冷卻：用完下回合休息' : '冷卻：無'; };
 // 技能的詳細規格：種類、打誰、屬性、威力、MP、冷卻
-const SK_KIND = { phys: '物理', magic: '魔法', heal: '治療', mist: '魔法（異常狀態）', taunt: '輔助', ironwall: '輔助', blind: '物理＋異常狀態' };
+const SK_KIND = { phys: '物理', magic: '魔法', heal: '治療', mist: '魔法（異常狀態）', taunt: '輔助', ironwall: '輔助', spearWall: '架勢', immovable: '輔助', blind: '物理＋異常狀態' };
 const SK_TARGET = { enemy: '一個敵人', all: '全部敵人', self: '自己', ally: '一個隊友', allAlly: '全體隊友' };
 function skillSpec(id, m) {
   const k = { id, ...SKILLS[id] }, rows = [];
   rows.push(['種類', SK_KIND[k.type] || '其他'], ['對象', SK_TARGET[k.target] || '—']);
   if (k.elem) rows.push(['屬性', ELEM_NAME[k.elem] || k.elem]);
-  if (k.power) rows.push(['威力', `${k.type === 'phys' || k.type === 'blind' ? '物攻' : '魔攻'} ×${k.power}${k.hits ? `，${k.hits} 下` : ''}${k.type === 'heal' ? ' + 10' : ''}`]);
+  if (k.power) rows.push(['威力', `${k.type === 'phys' || k.type === 'blind' || k.type === 'spearWall' ? '物攻' : '魔攻'} ×${k.power}${k.hits ? `，${k.hits} 下` : ''}${k.type === 'heal' ? ' + 10' : ''}`]);
   const mp = m ? skillMp(m, k) : k.mp;
   rows.push(['MP', `${mp}${mp < k.mp ? `（原本 ${k.mp}）` : ''}`], ['冷卻', skillCdText(k, m).replace(/^冷卻[ ：]?/, '')]);
   if (PROF[id] && m) rows.push(['熟練度', `Lv ${profLv(m, id)}`]);

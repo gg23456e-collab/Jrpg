@@ -116,6 +116,35 @@ SC['菲木樁'] = {
   })),
 };
 
+SC['槍兵點法'] = {
+  desc: '比較洛克（槍兵）的點法；其他人固定平均點。看過關率，也看隊伍挨的打有多少在洛克身上',
+  focus: 'guard', showTaken: true,
+  sections: [
+    { name: 'Lv10 艾倫＋洛克・遺跡深處（怪 Lv7～9）', lv: 10, map: 'ruin3', party: ['allen', 'guard'] },
+    { name: 'Lv10 艾倫＋莉雅＋洛克・遺跡深處（怪 Lv7～9）', lv: 10, map: 'ruin3', party: ['allen', 'lia', 'guard'] },
+    { name: 'Lv10 艾倫＋莉雅＋布羅＋洛克・遺跡深處（怪 Lv7～9）', lv: 10, map: 'ruin3', party: ['allen', 'lia', 'bro', 'guard'] },
+  ],
+  rows: [
+    { name: '只有中心', heroes: { guard: { tree: [] } } },
+    { name: '長槍', heroes: { guard: { tree: ['l', 'w', 'x'] } } },
+    { name: '迎擊', heroes: { guard: { tree: ['x', 'l', 'w'] } } },
+    { name: '守護', heroes: { guard: { tree: ['w', 'l', 'x'] } } },
+    { name: '平均點', heroes: { guard: { tree: 'rr' } } },
+  ],
+};
+
+SC['洛克木樁'] = {
+  desc: '洛克 Lv10 技能盤全點、熟練度沒練，攻擊招式單獨對木樁打 10 回合（木樁像 Lv8 骷髏兵）',
+  focus: 'guard',
+  sections: [
+    { name: '單體木樁（像 Lv8 骷髏兵）', lv: 10, party: ['guard'], dummy: { like: 'skeleton', n: 1, lv: 8 }, turns: 10 },
+    { name: '三根木樁（像 Lv8 骷髏兵）', lv: 10, party: ['guard'], dummy: { like: 'skeleton', n: 3, lv: 8 }, turns: 10 },
+  ],
+  rows: ['attack', 'pierce', 'impale'].map(id => ({
+    name: id, hero: 'guard', skill: id, heroes: { guard: { tree: { nodes: ['l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8', 'l9', 'x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'x7', 'x8', 'x9', 'w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7', 'w8', 'w9', 'core'] }, slots: { active: id === 'attack' ? [] : [id], passive: [] } } },
+  })),
+};
+
 // 壓力測試：同一件事用三種不同的壓力測，三種結論一樣才算數（只當警報，不能單獨拿來決定數字）
 //   等級：怪物硬拉高等（Lv15／Lv20，遊戲裡沒有，是用成長公式推的）
 //   數量：怪物原本的等級，但每場都是 5 隻（上限）
@@ -174,3 +203,10 @@ SC['驗證'] = {
 };
 
 module.exports = SC;
+
+SC['槍兵壓力測試'] = {
+  desc: '艾倫＋莉雅＋洛克，三種壓力（等級／數量／連戰）看洛克各點法；艾倫、莉雅固定平均點',
+  focus: 'guard', showTaken: true,
+  sections: PRESSURE({ name: '艾倫＋莉雅＋洛克', party: ['allen', 'lia', 'guard'] }),
+  rows: SC['槍兵點法'].rows.filter(r => r.name !== '平均點'),
+};

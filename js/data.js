@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.18.1';
-const VERSION_NOTE = '菲的技能圖示與星座；撒沙、煙霧彈也會造成傷害';
+const VERSION = 'v0.19.0';
+const VERSION_NOTE = '洛克（槍兵）的技能盤：長槍、迎擊、守護';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -423,7 +423,7 @@ const HEROES = {
     name: '洛克', sheet: 'guard_b', walk: 'guard', job: '槍兵', race: '人類', aff: 45, joinLv: 5,
     base: { hp: 95, mp: 8, atk: 15, matk: 3, def: 12, mdef: 6, spd: 9 },
     grow: { hp: 11, mp: 1, atk: 2, matk: 0.5, def: 1.8, mdef: 1, spd: 0.8 },
-    skills: ['pierce', 'guardAll'], taunt: 130,
+    skills: ['guardAll'], tree: 'lancer', taunt: 130,
   },
   smith: {
     name: '葛倫', sheet: 'smith_b', walk: 'smith', job: '鐵匠', race: '矮人', aff: 18, joinLv: 5,
@@ -444,7 +444,10 @@ const SKILLS = {
   blessAll: { name: '祝福', mp: 9, type: 'heal', power: 1.3, target: 'allAlly', desc: '回復全體隊友的 HP（魔攻 ×1.3 + 10）' },
   double: { name: '二連擊', mp: 4, type: 'phys', power: 0.85, hits: 2, target: 'enemy', desc: '快速砍兩刀，每刀物攻 ×0.85' },
   pierce: { name: '突刺', mp: 3, type: 'phys', power: 1.6, target: 'enemy', desc: '用長槍刺穿，物攻 ×1.6' },
-  guardAll: { name: '堅守', mp: 3, type: 'taunt', target: 'self', desc: '三回合內嘲諷值 ×3，替隊友擋攻擊' },
+  guardAll: { name: '堅守', mp: 3, type: 'taunt', target: 'self', desc: '三回合內嘲諷值 ×3，把敵人的攻擊拉到自己身上' },
+  spearWall: { name: '槍林', mp: 5, cd: 3, type: 'spearWall', power: 0.8, target: 'self', desc: '架好長槍到下次輪到洛克：要打隊友的敵人都會先被刺一下（物攻 ×0.8，最多 3 下）；架槍時洛克比較不會被盯上（嘲諷 ×0.5）' },
+  impale: { name: '貫穿', mp: 5, cd: 2, type: 'phys', power: 1.4, impale: [1.4, 1.0, 0.6], target: 'enemy', desc: '一槍刺穿一排：選的敵人物攻 ×1.4，排在後面的兩隻 ×1.0、×0.6' },
+  immovable: { name: '不動如山', mp: 6, cd: 3, type: 'immovable', target: 'self', desc: '兩回合內嘲諷值 ×5，受到的傷害 −40%' },
   steelBreak: { name: '斷鋼斬', mp: 8, type: 'phys', power: 3.0, target: 'enemy', exhaust: true, desc: '全力一擊，物攻 ×3.0；用完下回合不能行動' },
   ironWall: { name: '鐵壁反擊', mp: 6, cd: 2, type: 'ironwall', target: 'self', desc: '2 回合內物防 ×2，每次被打都會反擊（物攻 ×1.2）' },
   galeCombo: { name: '疾風連斬', mp: 7, cd: 1, type: 'phys', power: 0.7, hits: 3, shred: 0.1, target: 'enemy', desc: '連砍 3 刀，每刀物攻 ×0.7，每刀讓敵人物防 −10%（最多 −30%，3 回合）' },

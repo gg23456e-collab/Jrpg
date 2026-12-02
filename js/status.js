@@ -28,6 +28,8 @@ const STATUS = {
   guardUp: { name: '舉盾', icon: 9, pow: 0.5, turns: 3, col: '#9fd0ff', text: s => `下一次受到的物理傷害 −${pc(s.pow)}` },
   mbarrier: { name: '魔力屏障', icon: 11, pow: 0.5, turns: 2, col: '#b8a0ff', text: s => `受到的魔法傷害 −${pc(s.pow)}` },
   stone: { name: '石化', icon: 9, pow: 0.8, turns: 2, col: '#c8c8d0', text: s => `受到的物理傷害 −${pc(s.pow)}，這回合不攻擊` },
+  spearWall: { name: '槍林', icon: 9, pow: 0.8, turns: 2, col: '#ffd75a', text: () => '要打隊友的敵人會先被刺一下' },
+  immovable: { name: '不動如山', icon: 9, pow: 0.4, turns: 2, col: '#9fd0ff', text: s => `受到的傷害 −${pc(s.pow)}` },
   ironwall: { name: '鐵壁', icon: 9, pow: 1, turns: 2, col: '#ffd75a', text: () => '物防 ×2，被打就反擊' },
   stun: { name: '暈眩', icon: 1, bad: true, ctrl: true, pow: 1, turns: 1, col: '#ffd75a', text: () => '下一次行動不能動' },
   mdefUp: { mod: 'mdef', name: '魔防提升', icon: 11, pow: 0.1, turns: 2, col: '#b8a0ff', text: s => `魔防 +${pc(s.pow)}` },
@@ -49,7 +51,8 @@ function applyStatus(u, spec, src, key) {
   const pow = spec.pow ?? d.pow, turns = spec.turns ?? d.turns, at = B.turn || 0;
   const res = (u.def && u.def.resist && u.def.resist[spec.type]) || 0;
   const fail = () => { if (d.bad) popup(u.x, u.y - (u.fh || 46) - 6, '沒有效果', '#a8a6c0', 0.75); return false; };
-  if (u.cool[spec.type] > 0 || Math.random() >= (spec.chance ?? 1) * (1 - res)) return fail();
+  const hw = d.bad && heavyOn(u) >= 1 ? pm(u, 'heavyArmor', 'haWard') : 0;   // 重甲「不倒」
+  if (u.cool[spec.type] > 0 || Math.random() >= (spec.chance ?? 1) * (1 - res) * (1 - hw)) return fail();
   if (d.mod) {
     // 數值增減：同一招刷新（spec.stack＝這招可以疊到多少），不同招各一筆
     const k = key || spec.key || src || spec.type, ex = u.mods.find(m => m.type === spec.type && m.key === k);
@@ -81,9 +84,12 @@ function modMul(u, stat) {
   for (const m of u.mods || []) { const d = STATUS[m.type]; if (d.mod !== stat) continue; if (d.bad) dn += m.pow; else up += m.pow; }
   return 1 + Math.min(MOD_CAP, up) - Math.min(MOD_CAP, dn);
 }
+// 重甲（槍兵被動）：被盯上時 1（全效），熟練度「一直穿著」平常 0.5，其他 0
+const heavyOn = u => !u || !u.m || typeof hasPassive !== 'function' || !hasPassive(u, 'heavyArmor') ? 0 : hasSt(u, 'taunt') ? 1 : pm(u, 'heavyArmor', 'haHalf') ? 0.5 : 0;
 // 加上狀態以後的數值
 function eff(u) {
   const st = { ...u.st };
+  const ha = heavyOn(u); if (ha) { const k = 1 + (0.3 + pm(u, 'heavyArmor', 'haPow')) * ha; st.def *= k; st.mdef *= k; }
   st.atk *= modMul(u, 'atk') * (hasSt(u, 'burn') ? 0.8 : 1);
   st.def *= modMul(u, 'def') * (hasSt(u, 'ironwall') ? 2 + (u.wallDef || 0) : 1);
   if (hasSt(u, 'ironwall') && u.wallMdef) st.mdef *= 1 + u.wallMdef;
@@ -116,7 +122,10 @@ async function endTurn(u) {
   for (const t in u.sts) {
     const s = u.sts[t], d = STATUS[t];
     if (t === 'stun') continue;   // 暈眩在跳過行動時扣（canAct）
-    if (d.ctrl || (s.at ?? -1) < now) if (--s.turns <= 0) clearStatus(u, t);
+    if (d.ctrl || (s.at ?? -1) < now) if (--s.turns <= 0) {
+      if (t === 'immovable' && s.breath && u.hp < u.maxhp) { const h = Math.max(1, Math.round(u.maxhp * s.breath)); u.hp = Math.min(u.maxhp, u.hp + h); popup(u.x, u.y - 40, '+' + h, '#7fe07a'); }   // 不動如山「喘息」
+      clearStatus(u, t);
+    }
   }
   u.mods = u.mods.filter(m => (m.at ?? -1) >= now || --m.turns > 0);
   renderParty();
