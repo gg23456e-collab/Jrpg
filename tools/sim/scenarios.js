@@ -106,6 +106,18 @@ SC['神官壓力測試'] = {
   rows: SC['神官點法'].rows.filter(r => r.name !== '平均點').flatMap(r => [r, { ...r, name: r.name + '（聰明）', ai: 'smart' }]),
 };
 
+// MP 續航：打贏後回 MP 的比例，連打 10 場（中間不休息）
+SC['MP續航'] = {
+  desc: '打贏後回最大 MP 的 0%／10%／20%／30%，連打 10 場；大家平均點、模擬 AI 照原本的',
+  focus: 'allen',
+  sections: [
+    { name: 'Lv7 艾倫單人・遺跡上層 連打 10 場（怪 Lv4～6）', lv: 7, map: 'ruin2', party: ['allen'], fights: 10 },
+    { name: 'Lv10 艾倫＋布羅・遺跡深處 連打 10 場（怪 Lv7～9）', lv: 10, map: 'ruin3', party: ['allen', 'bro'], fights: 10 },
+    { name: 'Lv10 三人・遺跡深處 連打 10 場（怪 Lv7～9）', lv: 10, map: 'ruin3', party: ['allen', 'lia', 'bro'], fights: 10 },
+  ],
+  rows: [0, 0.1, 0.2, 0.3].map(r => ({ name: `回 ${r * 100}%`, mpRegen: r, heroes: { allen: { tree: 'rr' }, lia: { tree: 'rr' }, bro: { tree: 'rr' } } })),
+};
+
 // 驗證：加速版和照真實時間跑的慢速版，結果要完全一致（不同隊伍 × 不同怪物，約 10 種）
 SC['驗證'] = {
   desc: '加速版 vs 慢速版的對照組合',

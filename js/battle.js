@@ -1169,6 +1169,7 @@ function cureUnit(u, types) {
   for (const t of gone) { clearStatus(u, t); popup(u.x, u.y - 60, STATUS[t].name + '解除', '#7fe07a', 0.8); }
 }
 
+var MP_REGEN_WIN = 0.2;   // 打贏後回最大 MP 的 20%（2026-12-02 暫定；var：模擬工具可以換）
 // ---------- 戰鬥結算畫面 ----------
 // 經驗條慢慢漲；升級時跳 LEVEL UP 和數值變化；下面列出掉落物。按一下（或 Enter）關掉
 async function showResult(exp, gold, got) {
@@ -1177,7 +1178,7 @@ async function showResult(exp, gold, got) {
     <div class="br-mid"><div><b>${p.name}</b> <span class="br-lv" id="br-lv${i}">Lv ${p.m.lv}</span> <span class="br-up" id="br-up${i}"></span></div>
     <div class="br-bar"><i id="br-bar${i}"></i></div><div class="br-exp" id="br-exp${i}"></div></div></div>`).join('');
   const names = {}; for (const s of got) { const k = iconHtml(s) + itemName(s); names[k] = (names[k] || 0) + s.n; }
-  box.innerHTML = `<div class="br-title">勝利！</div><div class="br-sum">獲得 <b>${exp}</b> 經驗值　<b>${gold}</b> G</div>${rows}
+  box.innerHTML = `<div class="br-title">勝利！</div><div class="br-sum">獲得 <b>${exp}</b> 經驗值　<b>${gold}</b> G　<span class="br-mp">全員回復 ${Math.round(MP_REGEN_WIN * 100)}% MP</span></div>${rows}
     <div class="br-drops">${got.length ? '<div class="br-h">戰利品</div>' + Object.entries(names).map(([k, n]) => `<span class="br-item">${k}${n > 1 ? ` ×${n}` : ''}</span>`).join('') : '<div class="br-h dim">沒有掉落物</div>'}</div>
     <div class="br-next">▼ 點一下繼續</div>`;
   box.querySelectorAll('canvas[data-f]').forEach(c => drawFace(c.getContext('2d'), { id: B.party[+c.dataset.f].m.id, sheet: HEROES[B.party[+c.dataset.f].m.id].sheet }, 48));
@@ -1235,6 +1236,9 @@ async function endBattle(result) {
     const exp = killed.reduce((s, e) => s + Math.round((e.exp + (e.expBonus || 0)) * (lvClass(e.lv) === 'low' ? 0.3 : 1)), 0) + B.spareExp;
     const gold = killed.reduce((s, e) => s + Math.round(e.gold * (e.prefix === 'strong' ? 1.5 : 1)), 0);
     for (const p of B.party) if (p.alive) p.pose = 'win';
+    // 打贏後每個人回最大 MP 的一部分（倒下的人也回；只回 MP，不回 HP）
+    for (const p of B.party) { const mx = heroStats(p.m).mp; p.m.mp = Math.min(mx, p.m.mp + Math.round(mx * MP_REGEN_WIN)); }
+    renderParty();
     S.gold += gold;
     stopMusic(0.5);
     if (killed.length || exp) wait(350).then(() => playJingle('victory'));

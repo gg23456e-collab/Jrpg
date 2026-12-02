@@ -670,3 +670,5 @@ html, body {
 #pw .ss-pick.on { border-style: solid; border-color: #c0392b; background: #fff1d6; }
 #pw .ss-none { opacity: .7; }
 #pw .ss-det { margin: 4px 0 0; min-height: 2.6em; font-size: 12px; line-height: 1.35; color: var(--ink2); } #pw .ss-det b { color: var(--ink); }
+
+.br-sum .br-mp { color: #2a5a9a; font-weight: 700; }

@@ -191,6 +191,7 @@
 
   // ---------- 一組（連戰） ----------
   // t = { seed, sec, k, sc（情境）, row（點法／變化）, mode: 'virt'|'real' }
+  H.mpRegen0 = window.MP_REGEN_WIN;
   H.runGroup = async t => {
     SIM.mode = t.mode; SIM.noRaf = true;
     if (t.mode === 'virt') { SIM.q.length = 0; SIM.now = 0; }
@@ -201,6 +202,7 @@
     S.party = heroes.map(buildHero);
     const rngForm = SIM.makeRng(mix(t.seed, t.sec, t.k, 1)), rngBattle = SIM.makeRng(mix(t.seed, t.sec, t.k, 2));
     CTX = { rec: { dmg: {}, uses: {}, mp: {}, heal: {}, absorb: 0, ko: 0 }, trace: [], turnCap: sc.dummy ? (sc.turns || 10) : 60, capped: false, dummy: null, ai: row.ai || sc.ai || 'basic' };
+    window.MP_REGEN_WIN = row.mpRegen ?? sc.mpRegen ?? H.mpRegen0;   // 打贏回 MP 的比例（情境可以換）
     const out = { fights: [], ok: true };
     if (sc.dummy) {
       CTX.dummy = { hero: row.hero || heroes[0].id, skill: row.skill };
