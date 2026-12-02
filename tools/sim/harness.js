@@ -18,13 +18,7 @@
   function buildHero(h) {
     const m = newHero(h.id, h.lv); const tr = treeOf(m);
     m.tree = []; m.slots = null; m.slotOff = [];
-    if (tr) {
-      const pts = m.lv - 1, dirs = Object.keys(tr.dirs), order = h.tree ?? 'rr';
-      if (order.nodes) m.tree = [...order.nodes];
-      else if (order === 'rr') { for (let i = 1; m.tree.length < pts && i <= 9; i++) for (const d of dirs) if (m.tree.length < pts) m.tree.push(d + i); }
-      else for (const d of order) for (let i = 1; i <= 9 && m.tree.length < pts; i++) m.tree.push(d + i);
-      if (!order.nodes && m.tree.length < pts) m.tree.push('core');
-    }
+    if (tr) { const order = h.tree ?? 'rr'; if (order.nodes) m.tree = [...order.nodes]; else autoTree(m, order); }
     // 熟練度：'none'／'a'（全部練滿選左邊）／'b'（選右邊）／{ 技能: { n, pick:[...] } }（只改這幾個，其他照 base）
     m.prof = {};
     const pf = h.prof || 'none', base = typeof pf === 'string' ? pf : (pf.base || 'none');

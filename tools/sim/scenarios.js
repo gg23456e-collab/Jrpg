@@ -87,6 +87,24 @@ SC['布羅木樁'] = {
   })),
 };
 
+// 壓力測試：同一件事用三種不同的壓力測，三種結論一樣才算數（只當警報，不能單獨拿來決定數字）
+//   等級：怪物硬拉高等（Lv15／Lv20，遊戲裡沒有，是用成長公式推的）
+//   數量：怪物原本的等級，但每場都是 5 隻（上限）
+//   連戰：怪物原本的等級和數量，但連打 10 場中間不休息
+const FIVE = [['gargoyle', 'skeleton', 'ghost', 'skeleton', 'ghost'], ['ghost', 'ghost', 'ghost', 'skeleton', 'skeleton'], ['gargoyle', 'gargoyle', 'skeleton', 'ghost', 'ghost']];
+const PRESSURE = who => [
+  { name: `等級：${who.name} Lv10・怪 Lv15`, lv: 10, map: 'ruin3', party: who.party, monLv: 15 },
+  { name: `等級：${who.name} Lv10・怪 Lv20`, lv: 10, map: 'ruin3', party: who.party, monLv: 20 },
+  { name: `數量：${who.name} Lv10・每場 5 隻（怪 Lv7～9）`, lv: 10, map: 'ruin3', party: who.party, foes: FIVE },
+  { name: `連戰：${who.name} Lv10・連打 10 場（怪 Lv7～9）`, lv: 10, map: 'ruin3', party: who.party, fights: 10 },
+];
+SC['神官壓力測試'] = {
+  desc: '艾倫＋布羅，三種壓力（等級／數量／連戰）看布羅各點法；艾倫固定平均點',
+  focus: 'bro',
+  sections: PRESSURE({ name: '艾倫＋布羅', party: ['allen', 'bro'] }),
+  rows: SC['神官點法'].rows.filter(r => r.name !== '平均點'),
+};
+
 // 驗證：加速版和照真實時間跑的慢速版，結果要完全一致（不同隊伍 × 不同怪物，約 10 種）
 SC['驗證'] = {
   desc: '加速版 vs 慢速版的對照組合',

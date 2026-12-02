@@ -141,6 +141,15 @@ function learnedSkills(m) {
 }
 const learnedPassives = m => learnedNodes(m).filter(n => n.passive).map(n => n.passive);
 // 帶上場的技能：欄位有空就自動放進去
+// 照順序自動點技能盤（模擬工具和測試網址用）：order＝'rr'（三條輪流）／['g','h','j']（一條點滿再下一條）
+function autoTree(m, order = 'rr') {
+  const tr = treeOf(m); m.tree = [];
+  if (!tr) return;
+  const pts = m.lv - 1, dirs = Object.keys(tr.dirs);
+  if (order === 'rr') { for (let i = 1; m.tree.length < pts && i <= 9; i++) for (const d of dirs) if (m.tree.length < pts) m.tree.push(d + i); }
+  else for (const d of order) for (let i = 1; i <= 9 && m.tree.length < pts; i++) m.tree.push(d + i);
+  if (m.tree.length < pts) m.tree.push('core');
+}
 function slotsOf(m) {
   if (!treeOf(m)) return { active: HEROES[m.id].skills || [], passive: [] };
   m.slots = m.slots || { active: [], passive: [] };

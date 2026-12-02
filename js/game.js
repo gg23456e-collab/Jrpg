@@ -87,6 +87,17 @@ function setupWorld() {
   S.npcs = NPCS.map(d => ({ ...d, x: d.start[0] * T, y: d.start[1] * T, dir: 'down', moving: false, anim: 0, visible: true, wait: 0, target: null }));
   S.party = [newHero('allen', Math.max(1, Math.min(50, +Q.get('lv') || 1)))];   // 測試：網址加 ?lv=20 直接用 20 級開始
   S.bag = [makeStack('herb', 3)];
+  // 測試：?party=bro,lia 一開始就帶這些隊友（等級跟主角一樣）
+  //       ?build=bro:gh,lia:rr 照順序點技能盤（填路線代號，一條點滿再下一條；rr＝輪流；不寫＝輪流）
+  //       ?monlv=20 野外的怪物等級固定成這個（頭目不變）
+  const builds = Object.fromEntries((Q.get('build') || '').split(',').filter(x => x.includes(':')).map(x => x.split(':')));
+  for (const id of (Q.get('party') || '').split(',')) {
+    if (!HEROES[id] || S.party.some(m => m.id === id) || S.party.length >= 4) continue;
+    S.party.push(newHero(id, S.party[0].lv));
+    const n = S.npcs.find(x => x.id === id); if (n) n.inParty = true;
+  }
+  if (Q.has('build')) for (const m of S.party) if (treeOf(m)) { const b = builds[m.id]; autoTree(m, !b || b === 'rr' ? 'rr' : [...b]); const st = heroStats(m); m.hp = st.hp; m.mp = st.mp; }
+  if (+Q.get('monlv')) window.__monLv = +Q.get('monlv');
   useMap('village');
   resetTrail();
 }
