@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.17.3';
-const VERSION_NOTE = '打贏後全員回復 20% MP';
+const VERSION = 'v0.18.0';
+const VERSION_NOTE = '菲（盜賊）的技能盤、天賦「眼尖」';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -417,7 +417,7 @@ const HEROES = {
     name: '菲', sheet: 'fei_b', walk: 'fei', job: '盜賊', race: '貓族', aff: 35, joinLv: 2, crit: 0.2,
     base: { hp: 60, mp: 14, atk: 15, matk: 4, def: 6, mdef: 6, spd: 16 },
     grow: { hp: 7, mp: 1.5, atk: 2, matk: 0.5, def: 1, mdef: 1, spd: 1.5 },
-    skills: ['double', 'steal'], taunt: 80,
+    skills: ['double'], tree: 'thief', talent: 'sharpEye', taunt: 80,
   },
   guard: {
     name: '洛克', sheet: 'guard_b', walk: 'guard', job: '槍兵', race: '人類', aff: 45, joinLv: 5,
@@ -443,7 +443,6 @@ const SKILLS = {
   cure: { name: '治療', mp: 4, type: 'heal', power: 2.2, target: 'ally', desc: '回復一個隊友的 HP（魔攻 ×2.2 + 10）' },
   blessAll: { name: '祝福', mp: 9, type: 'heal', power: 1.3, target: 'allAlly', desc: '回復全體隊友的 HP（魔攻 ×1.3 + 10）' },
   double: { name: '二連擊', mp: 4, type: 'phys', power: 0.85, hits: 2, target: 'enemy', desc: '快速砍兩刀，每刀物攻 ×0.85' },
-  steal: { name: '偷竊', mp: 0, type: 'steal', target: 'enemy', desc: '從敵人身上偷東西（每隻只能偷一次）' },
   pierce: { name: '突刺', mp: 3, type: 'phys', power: 1.6, target: 'enemy', desc: '用長槍刺穿，物攻 ×1.6' },
   guardAll: { name: '堅守', mp: 3, type: 'taunt', target: 'self', desc: '三回合內嘲諷值 ×3，替隊友擋攻擊' },
   steelBreak: { name: '斷鋼斬', mp: 8, type: 'phys', power: 3.0, target: 'enemy', exhaust: true, desc: '全力一擊，物攻 ×3.0；用完下回合不能行動' },
@@ -457,6 +456,12 @@ const SKILLS = {
   holyLight: { name: '聖光', mp: 5, type: 'magic', elem: 'light', power: 1.6, target: 'enemy', desc: '聖屬性魔法，魔攻 ×1.6（不死系怕聖屬性）' },
   divinePunish: { name: '神罰', mp: 10, cd: 2, type: 'magic', elem: 'light', power: 2.6, target: 'enemy', desc: '從天而降的聖光之槍，聖屬性、魔攻 ×2.6' },
   holyShield: { name: '聖盾', mp: 10, cd: 2, type: 'shield', power: 2.5, target: 'ally', desc: '給一個隊友護盾（吸收魔攻 ×2.5 的傷害，3 回合），同時解除他身上的異常狀態' },
+  // 盜賊（菲）
+  backstab: { name: '背刺', mp: 4, type: 'phys', power: 1.6, backstab: true, target: 'enemy', desc: '從背後刺一刀，物攻 ×1.6；敵人這回合還沒行動就一定爆擊' },
+  sand: { name: '撒沙', mp: 4, type: 'blind', target: 'enemy', chance: 0.85, turns: 2, desc: '往一個敵人臉上撒沙，85% 機率失明 2 回合（物理傷害減半、不會爆擊）' },
+  bladeDance: { name: '亂舞', mp: 8, cd: 2, type: 'phys', power: 0.55, hits: 4, random: true, target: 'all', desc: '連砍 4 下，每下打隨機一個敵人，物攻 ×0.55' },
+  deadly: { name: '致命一擊', mp: 8, cd: 2, type: 'phys', power: 2.4, forceCrit: true, target: 'enemy', desc: '瞄準要害，一定爆擊，物攻 ×2.4' },
+  smokeBomb: { name: '煙霧彈', mp: 10, cd: 3, type: 'blind', target: 'all', chance: 0.7, turns: 2, desc: '丟出煙霧彈，全部敵人 70% 機率失明 2 回合' },
   smash: { name: '重錘', mp: 4, type: 'phys', power: 2.0, target: 'enemy', desc: '用鍛造錘全力一擊，物攻 ×2.0' },
 };
 

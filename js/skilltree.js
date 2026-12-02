@@ -5,6 +5,10 @@
 // 技能欄：同時最多帶 主動 3＋被動 1（不看等級，只有上限）；m.slots = { active: [], passive: [] }
 // ============================================================
 const SLOT_MAX = { active: 3, passive: 1 };
+// 天賦：角色天生的能力（不用學、不佔技能格、不是戰鬥加成）
+const TALENTS = {
+  sharpEye: { name: '眼尖', desc: '菲在隊上時，打贏後有機率多撿到一樣東西' },
+};
 const TSTAT_NAME = { hp: 'HP', mp: 'MP', atk: '物攻', matk: '魔攻', def: '物防', mdef: '魔防', spd: '速度', crit: '爆擊率', critDmg: '爆擊傷害', dr: '受到的傷害' };
 const treeStatText = (k, v) => k === 'crit' || k === 'critDmg' ? `${TSTAT_NAME[k]} +${Math.round(v * 100)}%` : k === 'dr' ? `${TSTAT_NAME[k]} −${Math.round(v * 100)}%` : `${TSTAT_NAME[k]} +${v}`;
 
@@ -14,6 +18,7 @@ const PASSIVES = {
   blessing: { name: '神佑', desc: '治療 HP 低於 30% 的隊友時，效果 +30%' },
   weakPoint: { name: '弱點專精', desc: '打到弱點時，傷害再 +20%' },
   exploit: { name: '趁虛而入', desc: '敵人身上有異常狀態時，魔法打牠傷害 +20%' },
+  quickHands: { name: '快手', desc: '比目標快越多，物理傷害越高：每快 5 點 +5%，最多 +30%' },
 };
 
 // 一條路：9 格的直線（第 4 格中段技能、第 7 格中型點、第 9 格大技）
@@ -108,6 +113,26 @@ TREES.priest = {
       pts: [[0.48, 0.9], [0.1, 0.8], [0.2, 0.45], [0.49, 0.53], [0.8, 0.45], [0.9, 0.22], [0.1, 0.22], [0.68, 0.2], [0.85, 0.06]], tx: { 4: 'b', 9: 'r' } },
   },
   dirs: { h: { ang: -90, name: '治癒', desc: '魔攻、MP，補得多也補得久；大技：救援（讓倒下的隊友站起來）' }, j: { ang: 150, name: '審判', desc: '魔攻、爆擊，聖屬性攻擊、不死系特別痛；大技：神罰' }, g: { ang: 30, name: '守護', desc: '魔防、物防、HP，保住快倒的隊友；大技：聖盾' } },
+};
+// 盜賊：疾風（速度變傷害）往上／要害（爆擊）左下／巧手（讓敵人失明）右下
+TREES.thief = {
+  name: '盜賊', emblem: 'e4', center: ['attack', 'double0', 'core'],
+  nodes: [
+    { id: 'attack', type: 'start', path: 'core', i: 0, name: '普攻', free: true, icon: 'daggerAttack', prof: 'daggerAttack' },
+    { id: 'double0', type: 'start', path: 'core', i: 0, skill: 'double', free: true },
+    { id: 'core', type: 'stat', path: 'core', i: 0, prev: 'root', stat: { hp: 4 } },
+    ...treePath('f', [{ type: 'stat', stat: { spd: 1 } }, { type: 'stat', stat: { hp: 3 } }, { type: 'stat', stat: { spd: 1 } },
+      { type: 'passive', passive: 'quickHands' }, { type: 'stat', stat: { spd: 1 } }, { type: 'stat', stat: { hp: 3 } },
+      { type: 'mid', stat: { spd: 3 } }, { type: 'stat', stat: { spd: 1 } }, { type: 'big', skill: 'bladeDance' }]),
+    ...treePath('v', [{ type: 'stat', stat: { atk: 1 } }, { type: 'stat', stat: { crit: 0.01 } }, { type: 'stat', stat: { atk: 1 } },
+      { type: 'skill', skill: 'backstab' }, { type: 'stat', stat: { atk: 1 } }, { type: 'stat', stat: { crit: 0.01 } },
+      { type: 'mid', stat: { critDmg: 0.1 } }, { type: 'stat', stat: { atk: 1 } }, { type: 'big', skill: 'deadly' }]),
+    ...treePath('k', [{ type: 'stat', stat: { mp: 3 } }, { type: 'stat', stat: { mdef: 1 } }, { type: 'stat', stat: { mp: 3 } },
+      { type: 'skill', skill: 'sand' }, { type: 'stat', stat: { mdef: 1 } }, { type: 'stat', stat: { mp: 3 } },
+      { type: 'mid', stat: { mp: 10 } }, { type: 'stat', stat: { mdef: 1 } }, { type: 'big', skill: 'smokeBomb' }]),
+  ],
+  // 星座（GPT 第十五批的線稿還沒來，先用放射狀）：獵鷹（亂舞在爪子）／蠍子（致命一擊在尾刺）／貓（煙霧彈在尾巴尖）
+  dirs: { f: { ang: -90, name: '疾風', desc: '速度、HP，比敵人快越多打越痛；大技：亂舞' }, v: { ang: 150, name: '要害', desc: '物攻、爆擊，一刀打在要害上；大技：致命一擊' }, k: { ang: 30, name: '巧手', desc: 'MP、魔防，撒沙讓敵人失明；大技：煙霧彈' } },
 };
 // 普攻的熟練度：每個職業的普攻不一樣（魔法師＝法杖）
 const atkProf = m => { const tr = treeOf(m), n = tr && nodeOf(tr, 'attack'); return (n && n.prof) || 'attack'; };
@@ -217,7 +242,7 @@ function icon(n, x, y, r, st) {
 const skillCd = (m, s) => Math.max(0, (s.cd || 0) - (m && s.id ? pm(m, s.id, 'cdCut') : 0));
 const skillCdText = (k, m) => { const c = m ? skillCd(m, k) : k.cd; return c ? `冷卻 ${c} 回合${c < k.cd ? `（原本 ${k.cd}）` : ''}` : k.exhaust ? '冷卻：用完下回合休息' : '冷卻：無'; };
 // 技能的詳細規格：種類、打誰、屬性、威力、MP、冷卻
-const SK_KIND = { phys: '物理', magic: '魔法', heal: '治療', mist: '魔法（異常狀態）', taunt: '輔助', ironwall: '輔助', steal: '其他' };
+const SK_KIND = { phys: '物理', magic: '魔法', heal: '治療', mist: '魔法（異常狀態）', taunt: '輔助', ironwall: '輔助', blind: '輔助（異常狀態）' };
 const SK_TARGET = { enemy: '一個敵人', all: '全部敵人', self: '自己', ally: '一個隊友', allAlly: '全體隊友' };
 function skillSpec(id, m) {
   const k = { id, ...SKILLS[id] }, rows = [];

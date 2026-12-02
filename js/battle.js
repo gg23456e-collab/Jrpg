@@ -32,7 +32,7 @@ function startBattle(list, opt = {}) {
   if (S.dialog) { S.dialog = null; $('dialog').classList.add('hidden'); }
   S.toast = 0; $('toast').classList.add('hidden'); S.goto = null;
   const B_ = B;
-  B_.boss = !!opt.boss; B_.forceLose = false; B_.order = null; B_.dim = 0; B_.banner = null; B_.skip = false; B_.canSkip = false;
+  B_.boss = !!opt.boss; B_.smoke = null; B_.forceLose = false; B_.order = null; B_.dim = 0; B_.banner = null; B_.skip = false; B_.canSkip = false;
   B_.on = true; B_.over = false; B_.turn = 0; B_.popups = []; B_.parts = []; B_.projs = []; B_.bolts = []; B_.flashScreen = 0; B_.slashes = []; B_.quake = 0; B_.freeze = 0; B_.hurtFlash = 0; B_.msgText = ''; B_.target = null;
   // 偶爾史萊姆會換成金色史萊姆
   list = list.map(id => id === 'slime' && Math.random() < GOLDSLIME_RATE ? 'goldslime' : id);
@@ -156,6 +156,7 @@ async function battleLoop() {
       if (!a.actor.alive) continue;
       const up = hasSt(a.actor, 'dmgUp');   // 振奮、鼓舞：用在「下一次行動」，用完就消失
       if ((a.type === 'guard' && !hasSt(a.actor, 'stun')) || await canAct(a.actor)) { await doAction(a); if (up && (a.type === 'attack' || a.type === 'skill') && a.actor.sts) delete a.actor.sts.dmgUp; }
+      a.actor.actedTurn = B.turn;   // 背刺：這回合輪過了（動不了也算）
       // 這個人的這一次結束了：持續傷害發作、效果倒數（看自己輪到幾次）
       if (a.actor.alive) await endTurn(a.actor);
       renderParty();
@@ -384,8 +385,22 @@ function calcDamage(a, t, power, kind = 'phys', elem = null, matk = null, o = {}
   if (lsA) { atk *= 1.3 + pm(a, 'lastStand', 'lsPow'); profGain(a, 'lastStand'); }   // 背水一戰
   if (a.nextBoost) { power *= 1 + a.nextBoost; a.nextBoost = 0; }                    // 看破後的下一招
   if (kind !== 'phys') atk *= a.st.affMul || 1;
-  const def = (kind === 'phys' ? D.def : D.mdef) * (1 - (o.pierce || 0));
+  // 快手（盜賊）：比目標快越多，物理傷害越高（每快 5 點 +5%，最多 +30%）
+  let qh = 0, qhPierce = 0;
+  if (kind === 'phys' && a.side === 'party' && hasPassive(a, 'quickHands')) {
+    const Q = k => pm(a, 'quickHands', k), gap = A.spd - D.spd;
+    if (gap >= 5) {
+      qh = Math.min(0.3 + Q('qhCap'), Math.floor(gap / 5) * (0.05 + Q('qhPer'))) * (Q('qhOpen') && B.turn === 1 ? 2 : 1);
+      if (gap >= 20) qhPierce = Q('qhPierce');
+      profGain(a, 'quickHands');
+      if (Q('qhMp') && !a.qhMpUsed) { a.qhMpUsed = true; gainMp(a, Q('qhMp')); }
+    }
+  }
+  const qhFast = kind === 'phys' && a.side === 'party' && pm(a, 'quickHands', 'qhFast') && hasPassive(a, 'quickHands') && B.enemies.every(e => !e.alive || eff(e).spd < A.spd) ? pm(a, 'quickHands', 'qhFast') : 0;
+  const blindCrit = t.side === 'enemy' && hasSt(t, 'blind') ? pm(a, 'sand', 'blindCrit') : 0;   // 撒沙「迷眼」
+  const def = (kind === 'phys' ? D.def : D.mdef) * (1 - Math.min(0.9, (o.pierce || 0) + qhPierce));
   let dr = t.st.dr || 0;
+  if (kind === 'phys' && t.side === 'party' && B.smoke && B.turn <= B.smoke.end) dr += B.smoke.dr;   // 煙霧彈「煙幕」
   if (t.guard) dr += 0.5;
   if (t.tauntDr && hasSt(t, 'taunt')) dr += t.tauntDr;                 // 挑釁：減傷
   if (hasSt(t, 'drUp')) dr += stPow(t, 'drUp');                         // 救援「護住」、神佑「穩住」
@@ -401,8 +416,9 @@ function calcDamage(a, t, power, kind = 'phys', elem = null, matk = null, o = {}
   const ins = a.side === 'party' && hasPassive(a, 'insight') && hasSt(t, 'defDown');
   const insFirst = ins && pm(a, 'insight', 'insFirst') && !a.insFirstUsed;
   if (insFirst) a.insFirstUsed = true;
-  const crit = !blind && (o.forceCrit || insFirst || Math.random() < a.st.crit + (o.crit || 0) + (lsA ? pm(a, 'lastStand', 'lsCrit') : 0) + (ex ? pm(a, 'exploit', 'exCrit') : 0) + (ins ? 0.15 + pm(a, 'insight', 'insCrit') : 0) + (o.undeadCrit && t.def && t.def.undead ? 1 : 0));
+  const crit = !blind && (o.forceCrit || insFirst || Math.random() < a.st.crit + (o.crit || 0) + (lsA ? pm(a, 'lastStand', 'lsCrit') : 0) + (ex ? pm(a, 'exploit', 'exCrit') : 0) + (ins ? 0.15 + pm(a, 'insight', 'insCrit') : 0) + qhFast + blindCrit + (o.undeadCrit && t.def && t.def.undead ? 1 : 0));
   let d = atk * power * 100 / (100 + def) * (1 - dr) * el * (crit ? a.st.critDmg + (o.critDmg || 0) + (ins ? pm(a, 'insight', 'insCd') : 0) : 1);
+  if (qh) d *= 1 + qh;                                                 // 快手
   if (hasSt(a, 'dmgUp')) d *= 1 + stPow(a, 'dmgUp');                  // 振奮、鼓舞：下一次行動傷害 +
   if (o.exec && t.hp < t.maxhp * 0.3) d *= 1 + o.exec;                // 斬殺
   if (wp) d *= 1.2 + pm(a, 'weakPoint', 'wpPow');                      // 弱點專精
@@ -422,7 +438,7 @@ function calcDamage(a, t, power, kind = 'phys', elem = null, matk = null, o = {}
   // 聖盾：先扣護盾，扣完才扣 HP
   const sh = t.sts && t.sts.holyShield;
   if (sh && sh.pow > 0) { shieldHit = Math.min(sh.pow, dmg); sh.pow -= shieldHit; dmg -= shieldHit; popup(t.x, t.y - (t.fh || 46) - 18, `護盾 −${shieldHit}`, '#ffe08a', 0.8); if (sh.pow <= 0) { delete t.sts.holyShield; if (sh.reflect) t.reflectTo = { who: a, matk: sh.reflect }; } }
-  return { dmg, crit, el, wp, ex, ins, shieldHit };
+  return { dmg, crit, el, wp, ex, ins, shieldHit, qh };
 }
 function tauntOf(p) { return p.st.taunt * (hasSt(p, 'taunt') ? stPow(p, 'taunt') : 1) * (p.guard ? 0.8 : 1); }
 // 敵人選目標：one＝照嘲諷加權　back＝打後排（不受嘲諷）　random＝隨機
@@ -576,6 +592,7 @@ async function strike(a, t, power, kind, label, status = null, o = {}) {
     // 吸血：招式本身（大蝙蝠）或裝備的附加屬性
     if (o.stun && t.hp > 0 && Math.random() < o.stun) applyStatus(t, { type: 'stun' }, a.name, 'profStun');
     if (o.armor && t.hp > 0) applyStatus(t, { type: 'defDown', pow: o.armor, turns: 2 }, `${a.name}的破甲`, 'slashArmor');
+    if (o.critArmor && r.crit && t.hp > 0) applyStatus(t, { type: 'defDown', pow: o.critArmor, turns: 2 }, `${a.name}的割傷`, 'daggerCut');
     if (t.hp >= 0) afterPassives(a, t, r);
     if (o.mpHit && a.m) { const mx = heroStats(a.m).mp; if (a.m.mp < mx) { a.m.mp = Math.min(mx, a.m.mp + o.mpHit); popup(a.x, a.y - (a.fh || 46) - 4, 'MP+' + o.mpHit, '#7ab8ff', 0.8); } }
     const dr = a.side === 'enemy' ? (a.drainNow || 0) : (a.st.drain || 0) + (o.drain || 0);
@@ -655,7 +672,7 @@ async function doAction(a) {
   // 冷卻：cd 1＝下一次輪到自己不能用，再下一次就可以（記「第幾回合起可以再用」）
   if (a.type === 'skill' && p.m && skillCd(p.m, a.skill)) { p.cdAt = p.cdAt || {}; p.cdAt[a.skill.id] = B.turn + skillCd(p.m, a.skill) + 1; }
   // 弱點專精「乘勝追擊」：上一招打到弱點，這一招威力 +；「連鎖」一次行動只算一次
-  if (p.side === 'party') { p.boostNow = p.boostNext || 0; p.boostNext = 0; p.chainUsed = false; p.insFirstUsed = false; }
+  if (p.side === 'party') { p.boostNow = p.boostNext || 0; p.boostNext = 0; p.chainUsed = false; p.insFirstUsed = false; p.qhMpUsed = false; }
   // 隕石「餘震」：上一次的隕石，這次輪到時自動再打一次全體
   if (p.aftershock) { const q = p.aftershock; p.aftershock = null; const ts = B.enemies.filter(targetable); if (ts.length) await cast(p, ts, q.power, q.elem, '餘震'); if (enemiesGone()) return; }
   // 混亂：可能打到隨機的人（包括自己人）
@@ -732,28 +749,29 @@ async function doAction(a) {
     if (P('twin') && t !== p) give(p, Math.round(hp * P('twin')));
     renderParty(); await wait(700); p.pose = 'idle'; p.glow = 0; return;
   }
-  // 偷竊
-  if (a.type === 'skill' && a.skill.type === 'steal') {
-    let t = a.target; if (!t || !t.alive) t = B.enemies.find(e => e.alive);
-    msg(`${p.name}想偷${t.name}的東西……`);
-    const dir = -1, gap = (t.fw || 30) / 2 + 10, dx = t.x + gap - p.x, dy = t.y - p.y;
-    p.pose = 'attack'; p.af = 1; sfx('swing');
-    await tween(150, k => { p.ox = dx * ease(k); p.oy = dy * ease(k); });
-    p.af = 2; await wait(200);
-    if (t.stolen) msg(`${t.name}身上已經沒東西可偷了。`);
-    else if (Math.random() < 0.65) {
-      t.stolen = true; sfx('ok');
-      const commons = (DROPS[t.id] && DROPS[t.id].common) || [];
-      if (Math.random() < 0.5 && commons.length) {
-        const s = makeStack(pick(commons)[0]), left = addItem(s);
-        bookOf(t.id).drops[s.id] = true;
-        msg(left ? `偷到了${itemName(s)}……可是背包滿了。` : `偷到了${itemName(s)}！`); popup(t.x, t.y - 50, ITEMS[s.id].name, '#7fe07a', 0.9);
-      }
-      else { const g = t.def.gold * 2 + 3; S.gold += g; msg(`偷到了 ${g} 金幣！`); popup(t.x, t.y - 50, g + 'G', '#ffd75a', 0.9); }
-    } else { msg('偷竊失敗了！'); sfx('back'); }
-    await wait(500); p.af = 3;
-    await tween(200, k => { p.ox = dx * (1 - ease(k)); p.oy = dy * (1 - ease(k)); });
-    p.ox = 0; p.oy = 0; p.pose = 'idle'; await wait(200); return;
+  // 撒沙、煙霧彈：讓敵人失明（熟練度：成功率、回合、瞇眼、擴散、煙幕、嗆咳）
+  if (a.type === 'skill' && a.skill.type === 'blind') {
+    const sid = a.skill.id, P = k => pm(p, sid, k), all = a.skill.target === 'all';
+    const targets = all ? B.enemies.filter(targetable) : [a.target && targetable(a.target) ? a.target : B.enemies.find(targetable)].filter(Boolean);
+    if (!targets.length) { msg(`${p.name}找不到目標……`); await wait(500); return; }
+    p.m.mp -= skillMp(p.m, a.skill); renderParty();
+    msg(`${p.name}的${a.skill.name}！`);
+    p.pose = 'attack'; p.af = 0; await wait(200); p.af = 2; sfx(all ? 'boom' : 'swing');
+    if (all) B.flashScreen = 0.15;
+    const cols = all ? ['#9a9aa8', '#c8c8d0', '#6a6a78'] : ['#e8d08a', '#c8a860', '#fff0b8'];
+    for (const t of targets) for (let i = 0; i < (all ? 14 : 12); i++) B.parts.push({ x: t.x + (Math.random() - 0.5) * (all ? 50 : 30), y: t.y - (t.fh || 40) * 0.6 + (Math.random() - 0.5) * 20, vx: (Math.random() - 0.5) * 40, vy: -10 - Math.random() * 20, t: 0, life: 0.6 + Math.random() * 0.4, c: cols[i % 3], s: all ? 2 : 1, g: all ? -10 : 30 });
+    await wait(300);
+    const turns = a.skill.turns + P('turns'), src = `${p.name}的${a.skill.name}`;
+    const blindOne = (t, ch) => {
+      if (!applyStatus(t, { type: 'blind', turns, chance: ch }, src, sid)) return false;
+      if (P('blindSlow')) applyStatus(t, { type: 'slow', pow: P('blindSlow'), turns }, src, 'sandSlow');     // 撒沙「瞇眼」
+      if (P('choke')) applyStatus(t, { type: 'atkDown', pow: P('choke'), turns }, src, 'smokeChoke');        // 煙霧彈「嗆咳」
+      return true;
+    };
+    for (const t of targets) { blindOne(t, a.skill.chance + P('chance')); await wait(140); }
+    if (P('sandSpread')) { const o2 = B.enemies.find(e => targetable(e) && !targets.includes(e) && !hasSt(e, 'blind')); if (o2) { blindOne(o2, P('sandSpread')); await wait(140); } }   // 撒沙「擴散」
+    if (P('smokeDr')) B.smoke = { dr: P('smokeDr'), end: B.turn + turns };                                                                     // 煙霧彈「煙幕」
+    renderParty(); await wait(450); p.pose = 'idle'; return;
   }
   // 魔法（和魔法師的普通攻擊）
   const ranged = HEROES[p.m.id].ranged;
@@ -805,15 +823,28 @@ async function doAction(a) {
     if (a.type === 'skill') { p.m.mp -= skillMp(p.m, a.skill); renderParty(); }
     // 熟練度：威力、爆擊、無視防禦……
     const sid = a.type === 'skill' ? a.skill.id : atkProf(p.m), P = k => pm(p, sid, k);
-    const o = { crit: P('crit'), critDmg: P('critDmg'), pierce: P('pierce'), sure: P('sure'), exec: P('exec'), drain: P('drain'), stun: P('stun'), armor: P('armor'), mpHit: P('mpHit'), elem: P('holy') ? 'light' : null };
-    const power = (a.type === 'skill' ? a.skill.power : 1) * (1 + P('pow'));
-    const hits = a.type === 'skill' && a.skill.hits || 1, shred = a.type === 'skill' && a.skill.shred ? a.skill.shred + P('shred') : 0;
-    let killed = false;
+    const o = { crit: P('crit'), critDmg: P('critDmg'), pierce: P('pierce'), sure: P('sure'), exec: P('exec'), drain: P('drain'), stun: P('stun'), armor: P('armor'), mpHit: P('mpHit'), critArmor: P('critArmor'), elem: P('holy') ? 'light' : null };
+    const sk = a.type === 'skill' ? a.skill : {};
+    let power = (sk.power || 1) * (1 + P('pow')), hits = sk.hits || 1;
+    if (P('triple')) { hits = 3; power = 0.7 * (1 + P('pow')); }                                    // 二連擊「三連擊」
+    hits += P('hitsUp');                                                                             // 亂舞「第 5 下」
+    if (sk.random && P('focus') && B.enemies.filter(targetable).length === 1) power *= 1 + P('focus');   // 亂舞「集中」
+    // 致命一擊：一定爆擊；背刺：敵人這回合還沒行動就一定爆擊（熟練度「連鎖」：上次背刺打倒敵人，這次也一定爆擊）
+    if (sk.forceCrit) o.forceCrit = true;
+    if (sk.backstab && (t.actedTurn !== B.turn || p.bsChain)) {
+      o.forceCrit = true; p.bsChain = false; popup(p.x, p.y - 64, '背後！', '#ffd75a', 0.85);
+      if (P('bsMp')) gainMp(p, P('bsMp'));
+    }
+    const shred = sk.shred ? sk.shred + P('shred') : 0;
+    if (sk.random) { const ls = B.enemies.filter(targetable); if (ls.length) t = pick(ls); }
+    let killed = false, landed = 0, t0 = t;
     for (let h = 0; h < hits; h++) {
-      if (P('spread') && h > 0) { const ls = B.enemies.filter(targetable); if (ls.length) t = ls[(ls.indexOf(t) + 1) % ls.length]; }   // 亂斬：換下一個敵人
+      if (sk.random && h > 0) { const ls = B.enemies.filter(targetable); if (ls.length) t = pick(ls); }   // 亂舞：每下打隨機敵人
+      else if (P('spread') && h > 0) { const ls = B.enemies.filter(targetable); if (ls.length) t = ls[(ls.indexOf(t) + 1) % ls.length]; }   // 亂斬、分砍：換下一個敵人
       if (!t || !targetable(t)) t = B.enemies.find(targetable);
       if (!t) break;
       await strike(p, t, power, 'phys', a.type === 'skill' && h === 0 ? a.skill.name : null, null, o);
+      if (p.lastDmg > 0) landed++;
       if (!t.alive) killed = true;
       // 疾風連斬：每刀破甲（物防 −10%，最多 −30%）
       if (shred && t.alive) applyStatus(t, { type: 'defDown', pow: shred, turns: 3, stack: Math.round(shred * 3 * 100) / 100 }, a.skill.name, 'galeCombo');   // 這招自己可以疊
@@ -822,6 +853,9 @@ async function doAction(a) {
     const more = P('extra') || (P('follow') && Math.random() < P('follow') ? 0.5 : 0);
     if (more) { if (!t || !targetable(t)) t = B.enemies.find(targetable); if (t) { popup(p.x, p.y - 60, '追擊', '#ffd75a', 0.85); await strike(p, t, power * more, 'phys', null, null, o); if (!t.alive) killed = true; } }
     if (a.type === 'skill' && a.skill.exhaust && !(killed && P('killFresh'))) { p.exhausted = true; p.tiredDr = P('tiredDr'); }
+    if (P('trip') && landed >= hits && t0.alive) applyStatus(t0, { type: 'slow', pow: P('trip'), turns: 2 }, `${p.name}的絆步`, 'doubleTrip');   // 二連擊「絆步」
+    if (sk.backstab && killed && P('bsChain')) p.bsChain = true;                                                                                 // 背刺「連鎖」
+    if (killed && P('killReset') && p.cdAt) { delete p.cdAt[sk.id]; popup(p.x, p.y - 64, '冷卻歸零', '#ffd75a', 0.85); }                       // 致命一擊「收尾」
     return;
   }
   if (a.type === 'skill' && a.skill.type === 'ironwall') {
@@ -1172,14 +1206,27 @@ function cureUnit(u, types) {
 var MP_REGEN_WIN = 0.2;   // 打贏後回最大 MP 的 20%（2026-12-02 暫定；var：模擬工具可以換）
 // ---------- 戰鬥結算畫面 ----------
 // 經驗條慢慢漲；升級時跳 LEVEL UP 和數值變化；下面列出掉落物。按一下（或 Enter）關掉
-async function showResult(exp, gold, got) {
+// 天賦「眼尖」：有這個天賦的人在隊上（沒有真正死亡），打贏後有機率多撿一樣（照那隻怪的掉落表、依機率加權抽一樣）
+const SHARP_EYE = 0.35;
+function sharpEyeFind(killed) {
+  const f = B.party.find(p => !p.dead && HEROES[p.m.id].talent === 'sharpEye');
+  if (!f || !killed.length || Math.random() >= SHARP_EYE) return null;
+  const e = pick(killed), t = DROPS[e.id]; if (!t) return null;
+  const pool = [...(t.rare || []).map(([x, w]) => [() => makeStack(x), w]), ...(t.equip || []).map(([x, w]) => [() => makeStack(pick(x), 1, { g: rollDropGrade() }), w]),
+    ...(t.loot || []).map(([x, w]) => [() => makeStack(pick(x)), w]), ...(t.common || []).map(([x, w]) => [() => makeStack(x), w])];
+  let r = Math.random() * pool.reduce((a, [, w]) => a + w, 0);
+  for (const [mk, w] of pool) if ((r -= w) <= 0) { const s = mk(); bookOf(e.id).drops[s.id] = true; return { who: f.name, s }; }
+  return null;
+}
+async function showResult(exp, gold, got, found = null) {
   const box = $('b-result');
   const rows = B.party.map((p, i) => `<div class="br-row${p.alive ? '' : ' dead'}"><canvas width="48" height="48" data-f="${i}"></canvas>
     <div class="br-mid"><div><b>${p.name}</b> <span class="br-lv" id="br-lv${i}">Lv ${p.m.lv}</span> <span class="br-up" id="br-up${i}"></span></div>
     <div class="br-bar"><i id="br-bar${i}"></i></div><div class="br-exp" id="br-exp${i}"></div></div></div>`).join('');
-  const names = {}; for (const s of got) { const k = iconHtml(s) + itemName(s); names[k] = (names[k] || 0) + s.n; }
+  const names = {}; for (const s of got.filter(x => !found || x !== found.s)) { const k = iconHtml(s) + itemName(s); names[k] = (names[k] || 0) + s.n; }
   box.innerHTML = `<div class="br-title">勝利！</div><div class="br-sum">獲得 <b>${exp}</b> 經驗值　<b>${gold}</b> G　<span class="br-mp">全員回復 ${Math.round(MP_REGEN_WIN * 100)}% MP</span></div>${rows}
-    <div class="br-drops">${got.length ? '<div class="br-h">戰利品</div>' + Object.entries(names).map(([k, n]) => `<span class="br-item">${k}${n > 1 ? ` ×${n}` : ''}</span>`).join('') : '<div class="br-h dim">沒有掉落物</div>'}</div>
+    ${found ? `<div class="br-find">🐾 ${found.who}找到了：${iconHtml(found.s)}${itemName(found.s)}</div>` : ''}
+    <div class="br-drops">${got.length > (found ? 1 : 0) ? '<div class="br-h">戰利品</div>' + Object.entries(names).map(([k, n]) => `<span class="br-item">${k}${n > 1 ? ` ×${n}` : ''}</span>`).join('') : '<div class="br-h dim">沒有掉落物</div>'}</div>
     <div class="br-next">▼ 點一下繼續</div>`;
   box.querySelectorAll('canvas[data-f]').forEach(c => drawFace(c.getContext('2d'), { id: B.party[+c.dataset.f].m.id, sheet: HEROES[B.party[+c.dataset.f].m.id].sheet }, 48));
   box.classList.remove('hidden');
@@ -1247,9 +1294,10 @@ async function endBattle(result) {
     // 掉落物先算好，結算畫面一起列出來
     const got = [];
     for (const e of killed) { const ds = [...rollDrops(e.id, e.prefix === 'strong' ? 1 : 0), ...(e.def.bossLoot ? e.def.bossLoot() : [])]; for (const d of ds) bookOf(e.id).drops[d.id] = true; got.push(...ds); }
+    const found = sharpEyeFind(killed); if (found) got.push(found.s);   // 菲的天賦「眼尖」
     const over = [];
     for (const s of got) { const left = addItem(s); if (left) over.push({ ...s, n: left }); }
-    if (killed.length || exp || got.length) await showResult(exp, gold, got);
+    if (killed.length || exp || got.length) await showResult(exp, gold, got, found);
     else await waitConfirm();
     if (got.length) {
       if (over.length) { S.overflow = over; msg('背包滿了，有些東西放不下……'); await wait(300); await waitConfirm(); }

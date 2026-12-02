@@ -125,6 +125,7 @@ function jTabParty() {
           <span class="cs-lv">Lv ${m.lv}</span>
           ${treeOf(m) ? `<button class="cs-skbtn" data-skopen="1">技能盤${needDot(m) ? '<i class="pw-dot"></i>' : ''}</button>` : ''}
           <span class="cs-exp">${bar(m.exp, expToNext(m.lv), 'exp')}<small>經驗 ${m.exp} / ${expToNext(m.lv)}（還差 ${expToNext(m.lv) - m.exp} 升級）</small></span>
+          ${d.talent ? `<div class="cs-talent"><b>天賦：${TALENTS[d.talent].name}</b><small>${TALENTS[d.talent].desc}</small></div>` : ''}
         </div>
         <div class="cs-mid">
           <div class="cs-box"><div class="cs-hp"><span>HP</span>${bar(m.hp, st.hp, 'hp')}<b>${m.hp} / ${st.hp}${dv('hp')}</b></div><div class="cs-hp"><span>MP</span>${bar(m.mp, st.mp, 'mp')}<b>${m.mp} / ${st.mp}${dv('mp')}</b></div>

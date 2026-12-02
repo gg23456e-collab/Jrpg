@@ -87,6 +87,35 @@ SC['布羅木樁'] = {
   })),
 };
 
+SC['盜賊點法'] = {
+  desc: '比較菲（盜賊）的點法；艾倫、布羅固定平均點',
+  focus: 'fei',
+  sections: [
+    { name: 'Lv7 艾倫＋菲・遺跡上層（怪 Lv4～6）', lv: 7, map: 'ruin2', party: ['allen', 'fei'] },
+    { name: 'Lv10 艾倫＋菲・遺跡深處（怪 Lv7～9）', lv: 10, map: 'ruin3', party: ['allen', 'fei'] },
+    { name: 'Lv10 艾倫＋布羅＋菲・遺跡深處（怪 Lv7～9）', lv: 10, map: 'ruin3', party: ['allen', 'bro', 'fei'] },
+  ],
+  rows: [
+    { name: '只有中心', heroes: { fei: { tree: [] } } },
+    { name: '疾風→要害', heroes: { fei: { tree: ['f', 'v', 'k'] } } },
+    { name: '要害→疾風', heroes: { fei: { tree: ['v', 'f', 'k'] } } },
+    { name: '巧手→要害', heroes: { fei: { tree: ['k', 'v', 'f'] } } },
+    { name: '平均點', heroes: { fei: { tree: 'rr' } } },
+  ],
+};
+
+SC['菲木樁'] = {
+  desc: '菲 Lv10 技能盤全點、熟練度沒練，攻擊招式單獨對木樁打 10 回合（木樁像 Lv8 骷髏兵）',
+  focus: 'fei',
+  sections: [
+    { name: '單體木樁（像 Lv8 骷髏兵）', lv: 10, party: ['fei'], dummy: { like: 'skeleton', n: 1, lv: 8 }, turns: 10 },
+    { name: '三根木樁（像 Lv8 骷髏兵）', lv: 10, party: ['fei'], dummy: { like: 'skeleton', n: 3, lv: 8 }, turns: 10 },
+  ],
+  rows: ['attack', 'double', 'backstab', 'bladeDance', 'deadly'].map(id => ({
+    name: id, hero: 'fei', skill: id, heroes: { fei: { tree: { nodes: ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9', 'v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9', 'k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8', 'k9', 'core'] }, slots: { active: id === 'attack' ? [] : [id], passive: ['quickHands'] } } },
+  })),
+};
+
 // 壓力測試：同一件事用三種不同的壓力測，三種結論一樣才算數（只當警報，不能單獨拿來決定數字）
 //   等級：怪物硬拉高等（Lv15／Lv20，遊戲裡沒有，是用成長公式推的）
 //   數量：怪物原本的等級，但每場都是 5 隻（上限）
@@ -104,6 +133,13 @@ SC['神官壓力測試'] = {
   sections: PRESSURE({ name: '艾倫＋布羅', party: ['allen', 'bro'] }),
   // 每種點法跑兩次：原本的 AI、聰明 AI（留 2 次治療的 MP、聖盾只開給艾倫、快打完就普攻）
   rows: SC['神官點法'].rows.filter(r => r.name !== '平均點').flatMap(r => [r, { ...r, name: r.name + '（聰明）', ai: 'smart' }]),
+};
+
+SC['盜賊壓力測試'] = {
+  desc: '艾倫＋菲，三種壓力（等級／數量／連戰）看菲各點法；艾倫固定平均點',
+  focus: 'fei',
+  sections: PRESSURE({ name: '艾倫＋菲', party: ['allen', 'fei'] }),
+  rows: SC['盜賊點法'].rows.filter(r => r.name !== '平均點'),
 };
 
 // MP 續航：打贏後回 MP 的比例，連打 10 場（中間不休息）

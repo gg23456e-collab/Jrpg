@@ -15,6 +15,8 @@
   const SLOT_PREF = { allen: ['steelBreak', 'galeCombo', 'ironWall', 'slash', 'provoke'], lia: ['iceLance', 'meteor', 'poisonMist', 'thunder', 'fireball'] };
   // 布羅：治療一定帶，其他照先點的路
   const BRO_PREF = { h: ['cure', 'blessAll', 'rescue', 'holyLight', 'divinePunish', 'holyShield'], j: ['cure', 'divinePunish', 'holyLight', 'blessAll', 'rescue', 'holyShield'], g: ['cure', 'holyShield', 'blessAll', 'holyLight', 'rescue', 'divinePunish'] };
+  // 菲：照先點的路
+  const FEI_PREF = { f: ['bladeDance', 'double', 'backstab', 'sand', 'deadly', 'smokeBomb'], v: ['deadly', 'backstab', 'double', 'bladeDance', 'sand', 'smokeBomb'], k: ['smokeBomb', 'sand', 'double', 'backstab', 'bladeDance', 'deadly'] };
   function buildHero(h) {
     const m = newHero(h.id, h.lv); const tr = treeOf(m);
     m.tree = []; m.slots = null; m.slotOff = [];
@@ -28,7 +30,7 @@
     if (tr) {
       const sk = learnedSkills(m), pas = learnedPassives(m);
       const first = Array.isArray(h.tree) && h.tree.length ? h.tree[0] : null;
-      const pref = h.id === 'bro' ? BRO_PREF[first] || ['cure', 'blessAll', 'holyLight', 'rescue', 'divinePunish', 'holyShield'] : SLOT_PREF[h.id] || sk;
+      const pref = h.id === 'bro' ? BRO_PREF[first] || ['cure', 'blessAll', 'holyLight', 'rescue', 'divinePunish', 'holyShield'] : h.id === 'fei' ? FEI_PREF[first] || ['bladeDance', 'deadly', 'smokeBomb', 'backstab', 'sand', 'double'] : SLOT_PREF[h.id] || sk;
       const act = h.slots?.active || pref.filter(id => sk.includes(id)).slice(0, SLOT_MAX.active);
       let pv = h.slots?.passive;
       if (!pv) {
@@ -37,6 +39,7 @@
         else pv = pas.slice(0, SLOT_MAX.passive);
       }
       m.slots = { active: act, passive: pv };
+      if (h.slots) m.slotOff = [...sk, ...pas].filter(id => !act.includes(id) && !pv.includes(id));   // 指定的技能欄：沒帶的不要自動補上
     }
     const st = heroStats(m); m.hp = st.hp; m.mp = st.mp;
     return m;
@@ -92,6 +95,16 @@
       const undead = es.find(e => e.def.undead || (e.st.elem || {}).light > 1);
       if (has('divinePunish') && (undead || top.hp > eff(p).matk * 2)) return skill('divinePunish', undead || top);
       if (has('holyLight')) return skill('holyLight', undead || top);
+    }
+    if (m.id === 'fei') {
+      const seeing = es.filter(e => !hasSt(e, 'blind') && !e.def.passive);
+      if (has('smokeBomb') && seeing.length >= 3) return skill('smokeBomb', null);
+      if (has('deadly') && top.hp > eff(p).atk * 1.5) return skill('deadly', top);
+      if (has('bladeDance') && es.length >= 2) return skill('bladeDance', null);
+      if (has('sand') && !hasSt(top, 'blind') && top.hp > eff(p).atk * 2.5) return skill('sand', top);
+      if (has('backstab') && top.hp > eff(p).atk) return skill('backstab', top);
+      if (has('double') && low.hp > eff(p).atk) return skill('double', low);
+      return go('attack', { target: low });
     }
     if (m.id === 'lia') {
       const weakTo = el => es.find(e => (e.st.elem || {})[el] > 1);
