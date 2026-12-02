@@ -75,6 +75,19 @@
       const hurt = alive.filter(q => q.hp < q.maxhp * 0.5).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp);
       if (has('blessAll') && alive.filter(q => q.hp < q.maxhp * 0.6).length >= 2) return skill('blessAll', null);
       if (hurt.length && has('cure')) return skill('cure', hurt[0]);
+      // 聰明 AI（row.ai = 'smart'）：攻擊招和聖盾只花「留 2 次治療」以外的 MP；聖盾只開給艾倫；怪物快打完就普攻省 MP
+      if (CTX.ai === 'smart') {
+        const keep = slotsOf(m).active.includes('cure') ? 2 * skillMp(m, S_('cure')) : 0;
+        const spend = id => has(id) && m.mp - skillMp(m, S_(id)) >= keep;
+        const esHp = es.reduce((s, e) => s + e.hp, 0), oneRound = alive.reduce((s, q) => s + Math.max(eff(q).atk, eff(q).matk), 0);
+        if (esHp <= oneRound) return go('attack', { target: low });
+        const allen = alive.find(q => q.m.id === 'allen' && !hasSt(q, 'holyShield'));
+        if (allen && spend('holyShield')) return skill('holyShield', allen);
+        const undead = es.find(e => e.def.undead || (e.st.elem || {}).light > 1);
+        if (spend('divinePunish') && (undead || top.hp > eff(p).matk * 2)) return skill('divinePunish', undead || top);
+        if (spend('holyLight')) return skill('holyLight', undead || top);
+        return go('attack', { target: low });
+      }
       if (has('holyShield') && es.length >= 2) { const tank = alive.filter(q => !hasSt(q, 'holyShield')).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0]; if (tank) return skill('holyShield', tank); }
       const undead = es.find(e => e.def.undead || (e.st.elem || {}).light > 1);
       if (has('divinePunish') && (undead || top.hp > eff(p).matk * 2)) return skill('divinePunish', undead || top);
@@ -187,7 +200,7 @@
     const heroes = sc.party.map(h => ({ ...(typeof h === 'string' ? { id: h } : h) })).map(h => ({ lv: sc.lv, ...h, ...((row.heroes || {})[h.id] || {}) }));
     S.party = heroes.map(buildHero);
     const rngForm = SIM.makeRng(mix(t.seed, t.sec, t.k, 1)), rngBattle = SIM.makeRng(mix(t.seed, t.sec, t.k, 2));
-    CTX = { rec: { dmg: {}, uses: {}, mp: {}, heal: {}, absorb: 0, ko: 0 }, trace: [], turnCap: sc.dummy ? (sc.turns || 10) : 60, capped: false, dummy: null };
+    CTX = { rec: { dmg: {}, uses: {}, mp: {}, heal: {}, absorb: 0, ko: 0 }, trace: [], turnCap: sc.dummy ? (sc.turns || 10) : 60, capped: false, dummy: null, ai: row.ai || sc.ai || 'basic' };
     const out = { fights: [], ok: true };
     if (sc.dummy) {
       CTX.dummy = { hero: row.hero || heroes[0].id, skill: row.skill };

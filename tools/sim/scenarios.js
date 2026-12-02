@@ -102,7 +102,8 @@ SC['神官壓力測試'] = {
   desc: '艾倫＋布羅，三種壓力（等級／數量／連戰）看布羅各點法；艾倫固定平均點',
   focus: 'bro',
   sections: PRESSURE({ name: '艾倫＋布羅', party: ['allen', 'bro'] }),
-  rows: SC['神官點法'].rows.filter(r => r.name !== '平均點'),
+  // 每種點法跑兩次：原本的 AI、聰明 AI（留 2 次治療的 MP、聖盾只開給艾倫、快打完就普攻）
+  rows: SC['神官點法'].rows.filter(r => r.name !== '平均點').flatMap(r => [r, { ...r, name: r.name + '（聰明）', ai: 'smart' }]),
 };
 
 // 驗證：加速版和照真實時間跑的慢速版，結果要完全一致（不同隊伍 × 不同怪物，約 10 種）

@@ -76,7 +76,8 @@ function layoutMsg() {
   const el = $('b-msg'), ob = $('b-order'); if (!el || !ob) return;
   const o = ob.innerHTML ? ob.getBoundingClientRect() : null, W = innerWidth, side = 70;   // 右上角有音樂、全螢幕按鈕
   const half = Math.min(W / 2 - (o ? o.right + 8 : 8), W / 2 - side);
-  if (half * 2 >= 300) { el.style.top = ''; el.style.maxWidth = Math.floor(half * 2) + 'px'; }
+  // 手機比較窄：訊息框窄一點也擺在最上面，不要掉下來蓋住角色的頭
+  if (half * 2 >= (document.body.classList.contains('touch') ? 220 : 300)) { el.style.top = ''; el.style.maxWidth = Math.floor(half * 2) + 'px'; }
   else { el.style.top = Math.ceil(o.bottom + 6) + 'px'; el.style.maxWidth = (W - side * 2) + 'px'; }
   el.style.minWidth = Math.min(260, parseInt(el.style.maxWidth)) + 'px';
   // 戰鬥中的小提示（例：筆記本記下了…）排在訊息框下面，不要蓋住台詞
@@ -284,7 +285,7 @@ function showInfo(u) {
   el.innerHTML = `<div class="bi-name">${u.side === 'enemy' ? `<b class="lv ${lvClass(u.lv)}">Lv${u.lv}</b> ` : ''}${u.name}　<small>${hp}</small></div>${[...lines, ...traits].map(l => `<div>${l}</div>`).join('') || '<div class="dim">沒有任何狀態</div>'}`;
   el.classList.remove('hidden');
 }
-function hideInfo() { $('b-info').classList.add('hidden'); }
+function hideInfo() { $('b-info').classList.add('hidden'); B.tapInfo = null; }
 
 // 通用選單：items = [{label, sub, hint, disabled, pick, focus}]
 function menu(title, items, back, opt = {}) {
@@ -341,13 +342,24 @@ function battleKey(k) {
 // 點畫面上的敵人也能選
 function battleTap(cx, cy) {
   if (B.waitKey) { const f = B.waitKey; B.waitKey = null; f(); return; }
-  if (!B.pickFrom || !B.menu) return;
   const x = cx * (window.devicePixelRatio || 1) / B.scale, y = cy * (window.devicePixelRatio || 1) / B.scale;
+  // 手機沒有滑鼠移上去：不是在選目標時，點角色或怪物就顯示他的狀態，再點一次或點空白處收起來
+  if (!B.pickFrom && document.body.classList.contains('touch')) {
+    const u = [...B.enemies, ...B.party].find(u => u.alive && u.x && Math.abs(x - u.x) < (u.fw || 30) / 2 + 6 && y > u.y - (u.fh || 46) - 16 && y < u.y + 8);
+    return tapInfo(u);
+  }
+  if (!B.pickFrom || !B.menu) return;
   for (const e of B.pickFrom) if (Math.abs(x - e.x) < e.fw / 2 + 6 && y > e.y - e.fh - 6 && y < e.y + 6) {
     const i = B.menu.items.findIndex(it => it.label === e.name);
     if (i >= 0) { B.menu.sel = i; menuSel(); sfx('ok'); B.menu.items[i].pick(); }
     return;
   }
+}
+// 手機點一下看狀態（「查看」選單開著時不動它）
+function tapInfo(u) {
+  if (B.menu && $('b-menu').querySelector('.b-title')?.textContent.startsWith('查看')) return;
+  if (!u || B.tapInfo === u) { B.tapInfo = null; hideInfo(); return; }
+  B.tapInfo = u; showInfo(u);
 }
 function waitConfirm() { return new Promise(r => B.waitKey = r); }
 
@@ -1304,6 +1316,7 @@ function renderParty() {
       <div class="pm-num">${p.hp}/${p.maxhp}<small>${m.mp}/${st.mp}</small></div>
     </div>`;
   }).join('');
+  $('b-party').querySelectorAll('.pm').forEach((el, i) => el.onclick = () => tapInfo(B.party[i]));   // 點隊員那一行：看狀態（手機沒有滑鼠移上去）
 }
 
 // ---------- 畫面 ----------
