@@ -507,6 +507,7 @@ async function talkTo(n) {
     }
     return;
   }
+  if (await questTalk(n)) return;
   if (!met) return say(n.name, n.talk(talkCtx()), n);
   const shop = shopOfNpc(n);
   const opts = ['聊天', ...(shop ? ['交易'] : []), ...(n.recruit ? ['邀請加入隊伍'] : []), '取消'];
@@ -558,6 +559,7 @@ function update(dt) {
     p.dir = faceOf(ix, iy, p.dir); p.moving = true; p.anim += dt * (0.8 + 0.5 * m);
   }
   updateFollowers(p.moving);
+  questTick();
   for (const n of S.npcs) updateNPC(n, dt);   // 不在村子時作息照樣進行
   if (!S.dialog) { updateMobs(dt); if (S.busy) return; }   // 對話中：怪物停住，不會被襲擊
   poisonTick();
@@ -665,6 +667,7 @@ function render() {
     ctx.strokeStyle = `rgba(255,240,180,${a})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(mx, my, 9, 4, 0, 0, Math.PI * 2); ctx.stroke(); }
   // 可以調查的東西：頭上顯示提示
   const t = !S.dialog && findTarget();
+  drawQuestMarks(t && t.npc);
   if (t && t.npc) bubble(t.npc.x, t.npc.y - 50);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }

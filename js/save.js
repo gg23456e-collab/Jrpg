@@ -52,7 +52,7 @@ function makeSave() {
     minutes: S.minutes, day: S.day, flags: S.flags,
     party: S.party, left: S.left || {}, bag: S.bag, gold: S.gold, encounter: S.encounter,
     bagCap: S.bagCap, storage: S.storage, shops: S.shops, buyback: S.buyback, marco: S.marco, sortQ: !!S.sortQ,
-    book: S.book || {}, rep: S.rep || {}, fallen: S.fallen || {}, spared: S.spared || [], dun: S.dun || {},
+    book: S.book || {}, rep: S.rep || {}, fallen: S.fallen || {}, spared: S.spared || [], dun: S.dun || {}, quests: S.quests || null,
     npcs: S.npcs.map(n => ({ id: n.id, x: n.x, y: n.y, dir: n.dir, visible: n.visible, pi: n.pi || 0, map: n.map || 'village' })),
   };
 }
@@ -67,7 +67,7 @@ function applySave(d) {
   S.bag = S.bag.filter(x => ITEMS[x.id]);
   S.bagCap = d.bagCap || BAG_START; S.storage = d.storage || []; S.shops = d.shops || {}; S.buyback = d.buyback || {}; S.marco = d.marco || null; S.sortQ = !!d.sortQ;
   S.book = d.book || {}; S.rep = d.rep || {}; S.fallen = d.fallen || {}; S.spared = d.spared || []; S.mobs = {}; S.lastMob = null;
-  S.dun = d.dun || {}; S.mapCache = {};
+  S.dun = d.dun || {}; S.mapCache = {}; S.quests = d.quests || null;
   for (const m of S.party) migrateEq(m);
   for (const n of S.npcs) n.inParty = S.party.some(m => m.id === n.id);
   // v3 之前的村子是舊地圖（24×16）：村子裡的 NPC 位置不要讀，讓他們從新地圖的起點開始

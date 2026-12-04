@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.22.7';
-const VERSION_NOTE = '路過的冒險者開始出現（傭兵、弩手）';
+const VERSION = 'v0.23.0';
+const VERSION_NOTE = '任務系統第一步：告示板委託（打角狼、採藥草、送包裹）';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -69,11 +69,7 @@ const VILLAGE = {
     { x: 33.0, y: 15.5, kind: 'wall', box: [-91, -32, 182, 32] },
     // 廣場
     { img: 'well', x: 22.4, y: 12.3, kind: 'prop', text: ['井水清澈見底，映著藍天。'] },
-    { img: 'noticeboard', x: 17.9, y: 12.3, kind: 'prop', text: () => {
-      const m = marcoSchedule();
-      return ['告示板：', '「徵求：剷除村外的史萊姆。報酬 50 金幣。」（任務功能還在做）',
-        m.here ? `「馬可商行　本次停留到 ${m.days} 天後，歡迎光臨！」` : `「馬可商行　大約 ${m.days} 天後回到艾爾菲村」`];
-    } },
+    { img: 'noticeboard', x: 17.9, y: 12.3, kind: 'prop', act: () => questBoard() },
     { img: 'market-stall', x: 17.9, y: 17.0, kind: 'prop', shop: 'rosa', text: ['蔬果攤。'] },
     { img: 'wagon', x: 22.5, y: 17.3, kind: 'prop', shop: 'marco', when: 'marco', text: ['旅行商人馬可的篷車。貨物堆得滿滿的。'] },
     { img: 'signpost', x: 2.2, y: 12.9, kind: 'thin', text: ['路標：', '← 西　草原、古代遺跡', '東 →　王都', '↑ 東北　山丘'] },

@@ -83,6 +83,9 @@ const ITEMS = {
   crackedgem: { name: '裂開的寶石', type: 'loot', cat: '戰利品', price: 45, desc: '可惜裂了' },
 
   // ---- 貴重品（不佔格子）----
+  freshherb: { name: '鮮採藥草', type: 'key', cat: '委託', price: 0, desc: '在草原採的新鮮藥草。委託要的東西' },
+  parcel_cloth: { name: '安娜的包裹', type: 'key', cat: '委託', price: 0, desc: '要送到酒館給瑪莎。輕輕的，有淡淡的花香' },
+  parcel_flour: { name: '貝克的麵粉袋', type: 'key', cat: '委託', price: 0, desc: '要送到酒館給瑪莎。比麵粉該有的重量沉一點' },
   goblinear: { name: '哥布林的耳朵', type: 'key', cat: '討伐證明', price: 6, desc: '討伐證明。之後可以交給公會' },
   bag60: { name: '旅行背包', type: 'key', price: 300, bagCap: 60, desc: '背包變成 60 格' },
   bag80: { name: '大型旅行背包', type: 'key', price: 900, bagCap: 80, desc: '背包變成 80 格' },

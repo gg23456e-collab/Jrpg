@@ -715,6 +715,7 @@ async function knockOut(t) {
   if (t.side === 'enemy') {
     t.killed = true;
     bookOf(t.id).kills++;
+    if (typeof questKill === 'function') questKill(t.id);
     if (t.begging) { S.rep = S.rep || {}; S.rep.ruthless = (S.rep.ruthless || 0) + 1; }
     msg(`打倒了${t.name}！`);
     if (t.def.boss) for (const c of B.enemies) if (c.alive && c.def.shieldBoss) { c.alive = false; c.alpha = 0.4; tween(400, k => c.alpha = 0.4 * (1 - k)); }   // 頭目倒下，水晶跟著碎掉
