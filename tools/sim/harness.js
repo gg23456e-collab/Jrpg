@@ -51,6 +51,7 @@
       m.slots = { active: act, passive: pv };
       if (h.slots) m.slotOff = [...sk, ...pas].filter(id => !act.includes(id) && !pv.includes(id));   // 指定的技能欄：沒帶的不要自動補上
     }
+    m.trust = h.trust ?? 100;   // 信任度：不寫就是完全聽話（舊的情境照舊比較）；寫 0 ＝剛入隊
     const st = heroStats(m); m.hp = st.hp; m.mp = st.mp;
     return m;
   }

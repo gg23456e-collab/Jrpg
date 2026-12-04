@@ -367,6 +367,7 @@ html, body {
 #pw .cs-name { font-size: 22px; font-weight: 900; margin-top: 4px; }
 #pw .cs-sub { color: var(--ink2); font-size: 13px; line-height: 1.4; }
 #pw .cs-lv { font-weight: 900; color: var(--red); font-size: 18px; }
+#pw .cs-trust { font-size: 13px; opacity: .85; } #pw .cs-trust b { color: var(--red); }
 #pw .cs-exp { width: 100%; display: flex; flex-direction: column; gap: 1px; } #pw .cs-exp small { color: var(--ink2); font-size: 11px; }
 #pw .cs-box { border: 1px solid var(--line); border-radius: 4px; padding: 7px 10px; background: rgba(255,248,225,.25); display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
 #pw .cs-box h4 { margin: 0 0 2px; font-size: 14px; color: var(--red); letter-spacing: .2em; border-bottom: 1px dashed var(--line); padding-bottom: 2px; }

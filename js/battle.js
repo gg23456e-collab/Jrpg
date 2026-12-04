@@ -132,8 +132,12 @@ async function battleLoop() {
       if (hasSt(p, 'sleep')) { orders.push({ actor: p, type: 'sleep' }); continue; }   // 睡著了：不用下指令
       if (p.exhausted) { p.exhausted = false; p.restTurn = B.turn; orders.push({ actor: p, type: 'rest' }); continue; }   // 斷鋼斬之後：喘口氣
       if (p.charging) { orders.push({ actor: p, type: 'slam' }); continue; }                                              // 千鈞錘：上回合舉起來了，這回合砸下
-      const o = await chooseCommand(p);
-      if (o === 'back') { if (i > 0) { orders.pop(); i -= 2; } else i--; continue; }
+      const o = (await trustTurn(p)) || await chooseCommand(p);   // 信任度：這回合不聽 → 不開選單，自己行動
+      if (o === 'back') {   // 返回：跳過自己行動的人（他們不用選）
+        let k = i - 1; while (k >= 0 && orders[k] && orders[k].auto) k--;
+        if (k >= 0) { orders.length = k; i = k - 1; } else i--;
+        continue;
+      }
       orders.push(o);
       if (o.type === 'escape') break;
     }
@@ -798,6 +802,7 @@ async function doAction(a) {
     p.rescues = (p.rescues || 0) + 1;
     sfx('heal'); B.flashScreen = 0.3;
     t.alive = true; t.hp = Math.max(1, Math.round(t.maxhp * (0.2 + P('rvHp')))); t.pose = 'idle'; t.flash = 1; t.sts = {}; t.mods = [];
+    trustAdd(t.m, 2);   // 倒下時被救起來：信任 +2
     for (let i = 0; i < 20; i++) B.parts.push({ x: t.x + (Math.random() - 0.5) * 30, y: t.y - Math.random() * 50, vx: 0, vy: -30 - Math.random() * 40, t: 0, life: 0.9, c: ['#fff6a0', '#fff', '#ffe08a'][i % 3], s: 1, g: -10 });
     popup(t.x, t.y - 50, '+' + t.hp, '#7fe07a');
     msg(`${t.name}站起來了！`);
@@ -1505,6 +1510,7 @@ async function endBattle(result) {
     for (const s of got) { const left = addItem(s); if (left) over.push({ ...s, n: left }); }
     if (killed.length || exp || got.length) await showResult(exp, gold, got, found);
     else await waitConfirm();
+    for (const t of trustWin()) { msg(t); await wait(300); await waitConfirm(); }   // 信任度升階段
     if (got.length) {
       if (over.length) { S.overflow = over; msg('背包滿了，有些東西放不下……'); await wait(300); await waitConfirm(); }
       // 第一次撿到有故事的戰利品：唸出它的小故事

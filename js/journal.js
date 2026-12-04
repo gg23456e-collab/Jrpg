@@ -127,6 +127,7 @@ function jTabParty() {
           <b class="cs-name">${d.name}</b>
           <span class="cs-sub">${d.race || ''}<br>${d.job}</span>
           <span class="cs-lv">Lv ${m.lv}</span>
+          ${m.id !== 'allen' ? `<span class="cs-trust" title="信任度：越高越聽指揮">信任：<b>${trustStageName(m)}</b></span>` : ''}
           ${treeOf(m) ? `<button class="cs-skbtn" data-skopen="1">技能盤${needDot(m) ? '<i class="pw-dot"></i>' : ''}</button>` : ''}
           <span class="cs-exp">${bar(m.exp, expToNext(m.lv), 'exp')}<small>經驗 ${m.exp} / ${expToNext(m.lv)}（還差 ${expToNext(m.lv) - m.exp} 升級）</small></span>
           ${d.talent ? `<div class="cs-talent"><b>天賦：${TALENTS[d.talent].name}</b><small>${TALENTS[d.talent].desc}</small></div>` : ''}

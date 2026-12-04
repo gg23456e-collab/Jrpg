@@ -22,6 +22,23 @@ const RUIN_SECTIONS = [
   { name: 'Lv10 三人・遺跡深處（怪 Lv7～9）', lv: 10, map: 'ruin3', party: ['allen', 'lia', 'bro'] },
 ];
 
+// 信任度：剛入隊（戒備，約一半回合自己行動）、配合（約 5 回合 1 次）、完全聽話，前期會不會難太多
+SC['信任度'] = {
+  desc: '隊友信任度高低對前期戰鬥的影響（艾倫一定聽話）',
+  focus: 'lia',
+  sections: [
+    { name: 'Lv4 兩人・草原白天', lv: 4, map: 'field', period: 'day', party: ['allen', 'lia'] },
+    { name: 'Lv5 三人・草原晚上', lv: 5, map: 'field', period: 'night', party: ['allen', 'lia', 'bro'] },
+    { name: 'Lv7 三人・遺跡上層', lv: 7, map: 'ruin2', party: ['allen', 'lia', 'bro'] },
+    { name: 'Lv7 四人・遺跡上層（菲）', lv: 7, map: 'ruin2', party: ['allen', 'lia', 'bro', 'fei'] },
+  ],
+  rows: [
+    { name: '完全聽話', heroes: { allen: { tree: 'rr' }, lia: { tree: 'rr' }, bro: { tree: 'rr' }, fei: { tree: 'rr' } } },
+    { name: '配合（信任 10）', heroes: { allen: { tree: 'rr' }, lia: { tree: 'rr', trust: 10 }, bro: { tree: 'rr', trust: 10 }, fei: { tree: 'rr', trust: 10 } } },
+    { name: '剛入隊（信任 0）', heroes: { allen: { tree: 'rr' }, lia: { tree: 'rr', trust: 0 }, bro: { tree: 'rr', trust: 0 }, fei: { tree: 'rr', trust: 0 } } },
+  ],
+};
+
 SC['劍士點法'] = {
   desc: '比較艾倫（劍士）的點法；莉雅固定平均點',
   focus: 'allen',
