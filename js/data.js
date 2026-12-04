@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.22.3';
-const VERSION_NOTE = '新村民、冒險者的作息和對話（等圖來了就會出現）';
+const VERSION = 'v0.22.4';
+const VERSION_NOTE = '新的四棟房子，獵人、木匠、織布的村民登場';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -21,6 +21,10 @@ const VILLAGE = {
     ...range(6, 12).map(y => [44, y]), ...range(45, 47).map(x => [x, 6]),         // 往山丘的小路
     ...range(15, 19).map(y => [35, y]), ...range(36, 38).map(x => [x, 20]),       // 艾倫的家
     ...range(9, 28).map(x => [x, 27]),                                            // 農地的小路
+    ...range(9, 12).map(y => [37, y]),                                            // 獵人小屋
+    ...range(39, 43).map(x => [x, 21]), [38, 21],                                 // 木匠工坊（接艾倫家的小路）
+    ...range(24, 26).map(y => [23, y]),                                           // 織布小屋
+    ...range(21, 27).map(y => [36, y]), ...range(36, 44).map(x => [x, 28]),       // 牧羊農舍
   ],
   // 小河（矩形，2 格寬）、橋（可以走）、北邊的山壁（上面 rows 格）和瀑布
   river: [[29, 5, 31, 6], [30, 7, 33, 8], [32, 9, 33, 31]],
@@ -53,6 +57,11 @@ const VILLAGE = {
     { img: 'bld_house1', doorAt: 12.0, y: 27.15, kind: 'building', door: 0.5, text: ['農家。門口堆著剛收成的麥子。', '（室內還沒做好）'] },
     { img: 'bld_barn', doorAt: 16.5, y: 27.15, kind: 'building', door: 0.61, text: ['穀倉。裡面堆滿了乾草，旁邊的雞舍傳來咕咕聲。', '（室內還沒做好）'] },
     { img: 'bld_house3', doorAt: 25.0, y: 27.15, kind: 'building', door: 0.51, text: ['農家。院子裡曬著辣椒。', '（室內還沒做好）'] },
+    // 村子擴充（GPT 第十八批）
+    { img: 'bld_hunter', doorAt: 37.0, y: 8.15, kind: 'building', door: 0.5, text: ['獵人托比亞斯的原木小屋。門上掛著一對鹿角，旁邊繃著一張獸皮。', '（室內還沒做好）'] },
+    { img: 'bld_workshop', doorAt: 43.0, y: 21.15, kind: 'building', door: 0.76, text: ['木匠伊娃的工坊。工作台上散著刨花，空氣裡都是木頭的香味。', '（室內還沒做好）'] },
+    { img: 'bld_weaver', doorAt: 23.0, y: 24.15, kind: 'building', door: 0.42, text: ['織布的安娜的家。門邊晾著染好的布，藍色的最多。', '（室內還沒做好）'] },
+    { img: 'bld_shepherd', doorAt: 44.0, y: 28.15, kind: 'building', door: 0.42, text: ['提姆家的石砌農舍。旁邊的羊圈堆著乾草。', '（室內還沒做好）'] },
     // 橋（平的，走在上面）
     { img: 'bridge', x: 33.0, y: 15.5, kind: 'flat' },
     // 橋的扶手：看不見的牆，只能走在橋面上（橋圖 183×98；腳只能踩在第 14 列中間附近，尋路才找得到）
@@ -82,7 +91,7 @@ const VILLAGE = {
     { img: 'trough', x: 27.9, y: 19.8, kind: 'prop' },
     { img: 'herb-rack', x: 42.0, y: 11.0, kind: 'prop', text: ['曬藥草的架子。'] },
     { img: 'wheelbarrow', x: 39.8, y: 19.9, kind: 'prop' },
-    { img: 'haycart', x: 22.8, y: 24.6, kind: 'prop' },
+    { img: 'haycart', x: 27.6, y: 23.6, kind: 'prop' },
     { img: 'haybale', x: 18.0, y: 29.0, kind: 'prop' },
     { img: 'hen', x: 14.6, y: 28.7, kind: 'small' },
     { img: 'hen-chicks', x: 16.4, y: 29.6, kind: 'small' },
@@ -93,7 +102,7 @@ const VILLAGE = {
     { img: 'flowerbed', x: 23.8, y: 9.8, kind: 'prop' },
     { img: 'apple', x: 45.0, y: 18.0, kind: 'tree', text: ['蘋果樹。樹上結滿了紅色的果實。'] },
     { img: 'berry-bush', x: 41.6, y: 22.0, kind: 'prop' },
-    { img: 'stump', x: 36.0, y: 9.2, kind: 'prop' },
+    { img: 'stump', x: 34.4, y: 9.4, kind: 'prop' },
     { img: 'rock', x: 23.6, y: 6.2, kind: 'prop' },
     { img: 'bush', x: 25.0, y: 8.4, kind: 'prop' },
     // 山壁上的洞穴（之後的地點）

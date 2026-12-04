@@ -62,13 +62,13 @@ NPCS.push(
     id: 'eva', name: '木匠 伊娃', sheet: 'carpenter', speed: 40,
     away() { return noArt('carpenter'); },
     schedule: [
-      { from: 7, to: 12, act: 'wander', area: [39.6, 20.6, 43.2, 21.6] },        // 在工坊前鋸木頭
+      { from: 7, to: 12, act: 'wander', area: [39.4, 21.6, 43.6, 22.6] },        // 在工坊前鋸木頭
       { from: 12, to: 13, act: 'stand', at: [21.2, 16.2], face: 'down' },         // 去廣場吃午餐
-      { from: 13, to: 18, act: 'wander', area: [39.6, 20.6, 43.2, 21.6] },
+      { from: 13, to: 18, act: 'wander', area: [39.4, 21.6, 43.6, 22.6] },
       { from: 18, to: 21, act: 'wander', area: [17.6, 14.4, 22.6, 16.2] },        // 傍晚在廣場晃
-      { from: 21, to: 7, act: 'home', at: [41.5, 20.2] },                         // 艾倫家旁邊的工坊（圖來了再蓋）
+      { from: 21, to: 7, act: 'home', at: [43.0, 21.2] },                         // 艾倫家旁邊的工坊（圖來了再蓋）
     ],
-    start: [41.0, 21.0],
+    start: [41.0, 22.0],
     recruit() { return { ok: false, lines: ['我走了誰幫你修房子？', '你那間破屋子，光屋頂就夠我忙一個月了。'] }; },
     talk(ctx) {
       if (!ctx.flags.metEva) {
@@ -113,7 +113,7 @@ NPCS.push(
     id: 'tim', name: '牧羊少年 提姆', sheet: 'shepherd', speed: 44,
     away() { return noArt('shepherd'); },
     schedule: [
-      { from: 6, to: 16, act: 'wander', area: [41.5, 22.6, 46.0, 26.4] },        // 在東南邊的草地放羊
+      { from: 6, to: 16, act: 'wander', area: [41.0, 22.6, 45.6, 25.6] },        // 在東南邊的草地放羊
       { from: 16, to: 19, act: 'stand', at: [12.2, 13.9], face: 'up' },           // 在酒館窗外偷看冒險者
       { from: 19, to: 6, act: 'home', at: [44.0, 28.2] },                         // 東南角的石砌農舍（圖來了再蓋）
     ],

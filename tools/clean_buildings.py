@@ -1,5 +1,5 @@
 """把 GPT 畫的建築（洋紅背景、4 棟）縮回像素圖，存到 assets/buildings/
-用法：python3 tools/clean_buildings.py concept/gpt-buildings-2.png
+用法：python3 tools/clean_buildings.py concept/gpt-buildings-2.png [像素大小，預設 3]
 """
 import numpy as np
 from PIL import Image
@@ -10,7 +10,7 @@ bg = (a[..., 0] > 140) & (a[..., 2] > 140) & (a[..., 1] < 110) & (np.abs(a[..., 
 q = src.quantize(colors=96, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
 pal = np.array(q.getpalette()[:96 * 3]).reshape(-1, 3); qi = np.where(bg, -1, np.asarray(q).astype(int))
 lum = np.asarray(src.convert('L')).astype(float)
-S = 3.0
+S = float(sys.argv[2]) if len(sys.argv) > 2 else 3.0   # GPT 一格像素在原圖裡多大
 def cost(L, s, px, py):
     gx = np.abs(np.diff(L, axis=1)).sum(0); gy = np.abs(np.diff(L, axis=0)).sum(1)
     ix = np.round(np.arange(px, len(gx), s)).astype(int); ix = ix[(ix >= 1) & (ix < len(gx))] - 1
@@ -20,6 +20,7 @@ BOXES = {
   'concept/gpt-buildings.png': {'cottage': (200, 105, 570, 445), 'tavern': (820, 25, 1395, 450), 'smith': (180, 575, 620, 975), 'church': (885, 455, 1265, 980)},
   'concept/gpt-houses.png': {'house1': (112, 140, 449, 440), 'house2': (601, 140, 936, 438), 'house3': (1055, 175, 1458, 442),
                              'allen1': (93, 621, 460, 936), 'allen2': (589, 620, 949, 932), 'allen3': (1072, 621, 1446, 936)},
+  'concept/gpt-houses-2.png': {'hunter': (60, 150, 585, 565), 'workshop': (670, 95, 1195, 565), 'weaver': (55, 740, 585, 1105), 'shepherd': (635, 710, 1198, 1105)},
   'concept/gpt-buildings-2.png': {'inn': (153, 31, 747, 475), 'herb': (906, 64, 1333, 472), 'mill': (131, 557, 693, 964), 'barn': (866, 561, 1383, 964)},
 }
 boxes = BOXES[sys.argv[1] if len(sys.argv) > 1 else 'concept/gpt-buildings.png']

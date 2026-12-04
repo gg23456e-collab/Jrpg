@@ -29,7 +29,7 @@ for (const o of ['chest', 'chest-open', 'pillar', 'pillar-broken', 'stairs-down'
 FILES.status = 'assets/icons/status.png';
 for (const b in BATTLE_BGS) FILES['bg_' + b] = `assets/battle/${b}.png`;
 for (const b of ['cottage', 'tavern', 'smith', 'church']) FILES[b] = `assets/buildings/${b}.png`;
-for (const b of ['inn', 'herb', 'mill', 'barn', 'house1', 'house2', 'house3', 'allen1', 'allen2', 'allen3']) FILES['bld_' + b] = `assets/buildings/${b}.png`;
+for (const b of ['inn', 'herb', 'mill', 'barn', 'house1', 'house2', 'house3', 'allen1', 'allen2', 'allen3', 'hunter', 'workshop', 'weaver', 'shepherd']) FILES['bld_' + b] = `assets/buildings/${b}.png`;
 for (const o of ['bridge', 'field-sprout', 'field-cabbage', 'field-wheat', 'scarecrow', 'hen', 'hen-chicks', 'trough', 'laundry', 'firewood', 'wheelbarrow', 'haycart', 'planter', 'mailbox', 'stone-lantern', 'herb-rack']) FILES[o] = `assets/objects/${o}.png`;
 for (const o of ['well', 'lamp', 'barrel', 'crates', 'signpost', 'haybale', 'rock', 'bench', 'market-stall', 'wagon', 'noticeboard',
   'flowerbed', 'fence', 'campfire', 'oak', 'pine', 'cherry', 'apple', 'bush', 'berry-bush', 'stump', 'dead-tree']) FILES[o] = `assets/objects/${o}.png`;
