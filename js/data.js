@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.21.3';
-const VERSION_NOTE = '磨刀不佔行動；劇毒之霧多了「毒發」';
+const VERSION = 'v0.22.0';
+const VERSION_NOTE = '草原怪重做：怪少一點、單隻強一點';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -483,7 +483,7 @@ const SKILLS = {
 const ENEMIES = {
   slime: {
     name: '史萊姆', img: 'slime', fw: 48, fh: 24,
-    hp: 22, atk: 6, matk: 5, def: 2, mdef: 8, spd: 6, exp: 10, gold: 8, tough: 'field',
+    hp: 22, atk: 6, matk: 5, def: 2, mdef: 8, spd: 6, exp: 8, gold: 6, tough: 'field',
     elem: { fire: 1.5, water: 0.5 },
     moves: [
       { w: 6, name: null, power: 1 },
@@ -500,7 +500,7 @@ const ENEMIES = {
   },
   goblin: {
     name: '哥布林', img: 'goblin', fw: 56, fh: 48,
-    hp: 36, atk: 11, matk: 2, def: 5, mdef: 3, spd: 9, exp: 18, gold: 18, tough: 'field',
+    hp: 36, atk: 11, matk: 2, def: 5, mdef: 3, spd: 9, exp: 14, gold: 14, tough: 'field',
     elem: {}, smart: true,
     moves: [
       { w: 6, name: null, power: 1 },
@@ -512,7 +512,7 @@ const ENEMIES = {
   },
   hornwolf: {
     name: '角狼', img: 'hornwolf', fw: 64, fh: 40,
-    hp: 53, atk: 14, matk: 2, def: 6, mdef: 4, spd: 14, exp: 30, gold: 12, tough: 'field',
+    hp: 53, atk: 14, matk: 2, def: 6, mdef: 4, spd: 14, exp: 23, gold: 9, tough: 'field',
     elem: { fire: 1.3 }, pack: true, hunt: true,
     moves: [
       { w: 6, name: null, power: 1 },
