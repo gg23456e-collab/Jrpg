@@ -1696,6 +1696,15 @@ function renderBattle(dt) {
     B.party.forEach((p, i) => { p.x = Math.round(R - 12 - (pn - 1 - i) * 22); p.y = Math.round((top + bot) / 2 + (i - (pn - 1) / 2) * pg); p.fh = HEROES[p.m.id].sheet ? 46 : 42; p.fw = 30; });
   } else {
   B.enemies.forEach((e, i) => { const [sx, sy] = slots[i]; e.x = Math.round(mid - 70 - (0.34 - sx) * 260 - Math.max(0, w - 520) * 0.12); e.y = Math.round(gT + (gB - gT) * sy); });
+  // 手機（不是超寬螢幕）4 隻怪：後排兩隻站在「預測順序」下面、選單上面，前排兩隻斜斜錯開（名牌在腳下，不能壓到別人和選單）
+  if (document.body.classList.contains('touch') && !B.boss && B.enemies.length >= 4) {
+    const k = dpr / sc, mr = $('b-menu').getBoundingClientRect();
+    if (mr.width) {
+      const Mr = mr.right * k, yB = mr.top * k - 30;
+      const pos = [[Mr - 20, yB - 46], [Mr - 80, yB], [Mr + 56, yB + 14], [Mr - 176, yB]];
+      B.enemies.forEach((e, i) => { if (pos[i]) { e.x = Math.round(pos[i][0]); e.y = Math.round(pos[i][1]); } });
+    }
+  }
   // 隊伍斜斜排成一列：前面的人靠上、靠左，每人往右下錯開
   const pgap = Math.min(30, (gB - gT - 10) / Math.max(1, pn - 1));
   B.party.forEach((p, i) => { p.x = Math.round(mid + 70 + i * 22 + Math.max(0, w - 520) * 0.12); p.y = Math.round((gT + gB) / 2 + (i - (pn - 1) / 2) * pgap); p.fh = HEROES[p.m.id].sheet ? 46 : 42; p.fw = 30; });
