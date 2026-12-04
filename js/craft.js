@@ -39,7 +39,31 @@ const RECIPES = [
   { id: 'antidote', by: 'sabi', out: 'antidote', n: 2, h: 1, mats: [{ cat: '藥草', n: 1, role: 'main' }, { cat: '黏液', n: 1, role: 'sub' }] },
   { id: 'curescroll', by: 'elvin', out: 'curescroll', h: 3, mats: [{ cat: '紙', n: 1, role: 'main' }, { id: 'slimecore', n: 1, role: 'main' }, { cat: '墨水', n: 1, role: 'sub' }] },
   { id: 'firescroll', by: 'elvin', out: 'firescroll', h: 4, mats: [{ cat: '紙', n: 1, role: 'main' }, { id: 'firecrystal', n: 1, role: 'main' }, { cat: '墨水', n: 1, role: 'sub' }] },
+  // 進階配方：工匠好感到「熟人」（need 2）、「朋友」（need 3）時教
+  { id: 'dagger', by: 'smith', out: 'dagger', h: 7, need: 2, mats: [{ id: 'horn', n: 1, role: 'main' }, { cat: '金屬', n: 1, role: 'main' }, { cat: '皮革', n: 1, role: 'sub' }] },
+  { id: 'ironshield', by: 'smith', out: 'ironshield', h: 8, need: 2, mats: [{ cat: '金屬', n: 3, role: 'main' }, { cat: '皮革', n: 1, role: 'sub' }] },
+  { id: 'chainmail', by: 'smith', out: 'chainmail', h: 10, need: 3, mats: [{ cat: '金屬', n: 5, role: 'main' }, { cat: '皮革', n: 2, role: 'sub' }] },
+  { id: 'panacea', by: 'sabi', out: 'panacea', h: 3, need: 2, mats: [{ id: 'dewherb', n: 2, role: 'main' }, { cat: '液體', n: 1, role: 'sub' }] },
+  { id: 'potionpot', by: 'sabi', out: 'potion', n: 4, h: 3, need: 3, name: '大鍋熬', mats: [{ cat: '藥草', n: 4, role: 'main' }, { cat: '液體', n: 1, role: 'sub' }] },
+  { id: 'thunderscroll', by: 'elvin', out: 'thunderscroll', h: 6, need: 2, mats: [{ cat: '紙', n: 1, role: 'main' }, { id: 'horn', n: 1, role: 'main' }, { cat: '墨水', n: 1, role: 'sub' }] },
+  { id: 'curebook', by: 'elvin', out: 'curescroll', n: 3, h: 6, need: 3, name: '祝福抄本', mats: [{ id: 'parchment', n: 1, role: 'main' }, { id: 'slimecore', n: 1, role: 'main' }, { id: 'manaink', n: 1, role: 'sub' }] },
 ];
+const RECIPE_NEED = ['', '', '熟人', '朋友'];
+const TEACH_LINES = {
+  smith: n => [`你這小子也算熟客了。`, `${n}的做法，教你也無妨。材料自己準備啊！`],
+  sabi: n => [`你常來陪老太婆聊天，送你一個方子吧。`, `${n}……以前我在學院也教過這個呢。`],
+  elvin: n => [`你的心意，我感受到了。`, `${n}的寫法，原本只傳給教會的人……就當作是神的安排吧。`],
+};
+const crafterStage = c => typeof favorStage === 'function' ? favorStage(CRAFTERS[c].npc) : 1;
+const recipeKnown = r => !r.need || crafterStage(r.by) >= r.need;
+const recipeName = r => (r.name ? r.name + '：' : '') + ITEMS[r.out].name + (r.n > 1 ? ` ×${r.n}` : '');
+// 新學會的配方（還沒教過的）
+function craftNewlyTaught(c) {
+  const Q = craftState(); Q.taught = Q.taught || {};
+  const fresh = RECIPES.filter(r => r.by === c && r.need && recipeKnown(r) && !Q.taught[r.id]);
+  for (const r of fresh) Q.taught[r.id] = true;
+  return fresh;
+}
 const GREAT_BY_SCORE = [5, 5, 15, 30, 50];   // 分數 1～4 的大成功機率（%），中間照比例
 const PITY_STEP = 5, GREAT_CAP = 90, BOOST_PCT = 10;
 
@@ -92,14 +116,14 @@ function greatChance(c, score, boost) {
   const i = Math.max(1, Math.min(4, score)), lo = Math.floor(i), f = i - lo;
   let p = GREAT_BY_SCORE[lo] + (lo < 4 ? (GREAT_BY_SCORE[lo + 1] - GREAT_BY_SCORE[lo]) * f : 0);
   p += craftState().pity[c] || 0;
-  const st = typeof favorStage === 'function' ? favorStage(CRAFTERS[c].npc) : 1;
+  const st = crafterStage(c);
   p += st >= 3 ? 6 : st >= 2 ? 3 : 0;   // 工匠好感：熟人 +3%、朋友 +6%
   if (boost) p += BOOST_PCT;
   if (craftWorker(c) === 'milo') p *= 0.5;   // 米洛手藝還不夠
   return Math.min(GREAT_CAP, Math.round(p));
 }
 function craftFee(r) {
-  const c = r.by, st = typeof favorStage === 'function' ? favorStage(CRAFTERS[c].npc) : 1;
+  const st = crafterStage(r.by);
   return Math.max(1, Math.ceil(ITEMS[r.out].price * 0.25 * (st >= 3 ? 0.8 : st >= 2 ? 0.9 : 1)));
 }
 const scoreBonus = score => Math.round((1 + 0.06 * (Math.max(1, score) - 1)) * 100) / 100;   // 裝備數值加成（分數 4 → +18%）
@@ -112,6 +136,12 @@ function etaFor(r) {
 // ---------- 製作視窗 ----------
 async function craftMenu(n) {
   const c = crafterOf(n); if (!c) return;
+  const fresh = craftNewlyTaught(c);
+  if (fresh.length) {
+    const names = fresh.map(r => `「${recipeName(r)}」`).join('、');
+    await say(n.name, n.id === 'milo' ? ['師、師傅說過，可以幫你做' + names + '！', '我會照師傅教的做的！'] : TEACH_LINES[c](names), n);
+    sfx('levelup'); await say(null, [`學會了新的配方：${names}`]);
+  }
   const holder = {}, proxy = { say: t => holder.real && holder.real.say(t) };
   const tabs = [tabCraft(c, n, proxy), tabPickup(c, n, proxy)];
   const start = queueOf(c).some(o => o.done <= absNow()) ? 1 : 0;
@@ -123,27 +153,30 @@ function tabCraft(c, n, W) {
   return {
     name: '製作', sub: CRAFTERS[c].kind, line: milo ? '「我、我會照師傅教的做！大成功的機會可能……比較少。」' : CRAFTERS[c].line,
     extra: () => ({ label: `素材：${craftState().best ? '先用好的' : '先用普通的'}`, run: () => { craftState().best = !craftState().best; } }),
-    items: () => RECIPES.filter(r => r.by === c).map(r => {
+    items: () => RECIPES.filter(r => r.by === c && (recipeKnown(r) || !RECIPES.some(x => x.by === c && x.need && x.need < r.need && !recipeKnown(x)))).map(r => {
+      if (!recipeKnown(r)) return { label: '<span style="opacity:.5">？？？</span>', right: `<span style="opacity:.6">「${RECIPE_NEED[r.need]}」時教</span>`, r, locked: true, off: true };
       const ok = pickMats(r).every(p => p.ok);
-      return { label: pwLabel(makeStack(r.out, r.n || 1, { q: 1 })) + (r.n > 1 ? ` <small>×${r.n}</small>` : ''), right: ok ? `${r.h} 小時` : '<span style="opacity:.6">素材不夠</span>', r, off: !ok };
+      return { label: (r.name ? `<small>${r.name}</small> ` : '') + pwLabel(makeStack(r.out, r.n || 1, { q: 1 })) + (r.n > 1 ? ` <small>×${r.n}</small>` : ''), right: ok ? `${r.h} 小時` : '<span style="opacity:.6">素材不夠</span>', r, off: !ok };
     }),
     empty: '還沒有會做的東西。',
     detail: (it, W2) => {
+      if (it.locked) return `<b class="pw-n">？？？</b><span class="pw-d">還沒學會。跟${CRAFTERS[c].name}的關係到「${RECIPE_NEED[it.r.need]}」時，他會教你新的配方。</span><span class="pw-d" style="opacity:.7">（常常聊天、幫忙做委託，關係就會變好）</span>`;
       const r = it.r, picks = pickMats(r), ok = picks.every(p => p.ok), score = craftScore(picks);
       const boost = W2.pick === 1 && !!boostStack();
-      let h = `<b class="pw-n">${ITEMS[r.out].name}${r.n > 1 ? ` ×${r.n}` : ''}</b>`;
+      let h = `<b class="pw-n">${recipeName(r)}</b>`;
       h += `<span class="pw-d">要用的素材：</span>` + picks.map(p => `<span class="pw-d">　${p.slot.role === 'main' ? '主料' : '輔料'}　${slotName(p.slot)} ×${p.slot.n}：${p.got.length ? p.got.map(g => `${itemName(g.s)}${g.n > 1 ? ' ×' + g.n : ''}`).join('、') : ''}${p.ok ? '' : `　<b style="color:#c0302a">還差 ${p.slot.n - p.got.reduce((t, g) => t + g.n, 0)}</b>`}</span>`).join('');
       if (!ok) return h;
       const proto = makeStack(r.out, 1, { g: 1, aff: [] });
       if (ITEMS[r.out].type === 'equip') { proto.cb = scoreBonus(score); h += `<span class="pw-d">預計數值：${statText(equipStats(proto))}${proto.cb > 1 ? `（素材加成 +${Math.round((proto.cb - 1) * 100)}%）` : ''}</span>`; }
       h += `<span class="pw-d">素材分數：${score.toFixed(1)}　大成功（升一級）：<b>${greatChance(c, score, boost)}%</b>${milo ? '（米洛做：機率減半）' : ''}</span>`;
       if (boostStack()) h += `<div class="pw-picks"><button class="pw-chip${W2.pick !== 1 ? ' on' : ''}" data-pick="0">不加增益素材</button><button class="pw-chip${W2.pick === 1 ? ' on' : ''}" data-pick="1">加一個${ITEMS[boostStack().id].name}（+${BOOST_PCT}%）</button></div>`;
-      h += `<span class="pw-d">要做 ${r.h} 個小時（只在 ${CRAFTERS[c].hours[0]}:00～${CRAFTERS[c].hours[1]}:00 做）</span><span class="pw-d">預計 <b>${absText(etaFor(r))}</b> 可以拿</span>`;
+      h += `<span class="pw-d">做 ${r.h} 小時 → 預計 <b>${absText(etaFor(r))}</b> 可以拿</span>`;
       return h;
     },
     action: (it, W2) => {
+      if (it.locked) return null;
       const r = it.r, picks = pickMats(r), fee = craftFee(r), boost = W2.pick === 1 && !!boostStack();
-      const why = !picks.every(p => p.ok) ? '素材不夠' : queueOf(c).length >= CRAFT_QUEUE ? `最多排 ${CRAFT_QUEUE} 件` : !craftOpen(c) ? '現在不是工作時間' : S.gold < fee ? '錢不夠' : null;
+      const why = !picks.every(p => p.ok) ? '素材不夠' : queueOf(c).length >= CRAFT_QUEUE ? `最多排 ${CRAFT_QUEUE} 件` : !craftOpen(c) ? `現在不是工作時間（${CRAFTERS[c].hours[0]}:00～${CRAFTERS[c].hours[1]}:00）` : S.gold < fee ? '錢不夠' : null;
       return { label: '交件', total: () => `手工費 <b>${fee}</b> G`, why, run: async () => {
         const score = craftScore(picks), chance = greatChance(c, score, boost), done = etaFor(r);
         for (const p of picks) for (const g of p.got) removeFrom(g.s, g.n);
@@ -163,7 +196,7 @@ function tabPickup(c, n, W) {
     items: () => queueOf(c).map(o => { const r = RECIPES.find(x => x.id === o.rid), ready = o.done <= absNow();
       return { label: pwLabel(makeStack(r.out, r.n || 1, { q: 1 })) + (r.n > 1 ? ` <small>×${r.n}</small>` : ''), right: ready ? '<b>做好了</b>' : absText(o.done), o, r, ready }; }),
     empty: '沒有訂單。',
-    detail: it => `<b class="pw-n">${ITEMS[it.r.out].name}${it.r.n > 1 ? ` ×${it.r.n}` : ''}</b><span class="pw-d">${it.ready ? '做好了，可以拿了。' : `預計 ${absText(it.o.done)} 可以拿。`}</span><span class="pw-d">大成功機率：${it.o.chance}%（拿的時候揭曉）</span>`,
+    detail: it => `<b class="pw-n">${recipeName(it.r)}</b><span class="pw-d">${it.ready ? '做好了，可以拿了。' : `預計 ${absText(it.o.done)} 可以拿。`}</span><span class="pw-d">大成功機率：${it.o.chance}%（拿的時候揭曉）</span>`,
     action: it => {
       const r = it.r, proto = makeStack(r.out, r.n || 1, { g: 2 });
       return { label: '拿取', why: !it.ready ? '還沒做好' : roomFor(proto) < (r.n || 1) ? '背包放不下' : null, run: async () => {
@@ -190,7 +223,7 @@ function craftCollect(o) {
 // 冒險手記「任務」頁：訂單
 function craftJournalItems() {
   return craftState().orders.map(o => { const r = RECIPES.find(x => x.id === o.rid), ready = o.done <= absNow();
-    return { label: `【訂單】${ITEMS[r.out].name}${r.n > 1 ? ' ×' + r.n : ''}`, right: ready ? '可以拿了' : absText(o.done), order: o, r }; });
+    return { label: `【訂單】${recipeName(r)}`, right: ready ? '可以拿了' : absText(o.done), order: o, r }; });
 }
 const craftJournalDetail = it => `<span class="pw-d">交給：${it.order.milo ? '米洛' : CRAFTERS[it.order.by].name}</span><span class="pw-d">${it.order.done <= absNow() ? '做好了，去找他拿吧。' : `預計 ${absText(it.order.done)} 可以拿。`}</span>`;
 
