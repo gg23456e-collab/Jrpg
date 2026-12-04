@@ -99,7 +99,9 @@ function partyForm(form) {
   let want = Math.max(lo, Math.min(hi, form.length + (n - 1) + (n > 1 && Math.random() < 0.5 ? 1 : 0)));
   // 遺跡的怪（tough）：隻數少一半左右，單隻比較強（怪物重做 2A）
   // 一個人 1 隻、兩個人 1～2、三個人 2～3、四個人 3～4（大隊伍不能砍一半，不然四個人打兩隻太輕鬆）
-  if (form.every(id => ENEMIES[id] && ENEMIES[id].tough)) want = n === 1 ? 1 : Math.min(4, n - 1 + (Math.random() < 0.5 ? 1 : 0));
+  // 草原的怪（tough: 'field'）比遺跡寬一點：一個人 1～2 隻、兩個人 2～3、三個人 3～4、四個人 4
+  const coin = Math.random() < 0.5 ? 1 : 0;
+  if (form.every(id => ENEMIES[id] && ENEMIES[id].tough)) want = form.some(id => ENEMIES[id].tough === 'field') ? (n === 1 ? (Math.random() < 0.3 ? 2 : 1) : Math.min(4, n + coin)) : n === 1 ? 1 : Math.min(4, n - 1 + coin);
   const list = form.slice(0, want);
   while (list.length < want) list.push(pick(form.filter(id => id !== 'gargoyle').length ? form.filter(id => id !== 'gargoyle') : form));   // 補上同一群的怪（石像鬼不多補）
   return list;
