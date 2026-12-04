@@ -995,7 +995,7 @@ function loop(t) {
   requestAnimationFrame(loop);
 }
 addEventListener('resize', resize);
-loadAll().then(() => {
+loadAll().then(loadOptional).then(() => {
   recolorMonsters();
   setupWorld(); resize();
   if (Q.get('map') && MAPS[Q.get('map')]) { useMap(Q.get('map')); S.player.x = 24 * T; S.player.y = 9.6 * T; resetTrail(); }

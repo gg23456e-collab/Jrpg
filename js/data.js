@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.22.2';
-const VERSION_NOTE = '手機技能選單：四個字的技能名不會貼邊了';
+const VERSION = 'v0.22.3';
+const VERSION_NOTE = '新村民、冒險者的作息和對話（等圖來了就會出現）';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -42,7 +42,7 @@ const VILLAGE = {
     { img: 'church', doorAt: 20.0, y: 10.15, kind: 'building', door: 0.5, enter: 'in_church' },
     { img: 'cottage', doorAt: 26.0, y: 13.15, kind: 'building', door: 0.5, enter: 'in_chief' },
     { img: 'bld_mill', doorAt: 30.1, y: 13.15, kind: 'building', door: 0.40, text: ['水車磨坊。水車嘎啦嘎啦地轉著，裡面傳來石磨的聲音。', '（室內還沒做好）'] },
-    { img: 'bld_herb', doorAt: 40.0, y: 11.15, kind: 'building', door: 0.51, text: ['藥草屋。門口掛著曬乾的藥草，聞起來有點苦。', '（現在沒有人住。之後會有人搬來）'] },
+    { img: 'bld_herb', doorAt: 40.0, y: 11.15, kind: 'building', door: 0.51, text: () => IMG.herbalist ? ['藥草屋。門口掛著曬乾的藥草，聞起來有點苦。', '薩比婆婆住在這裡。'] : ['藥草屋。門口掛著曬乾的藥草，聞起來有點苦。', '（現在沒有人住。之後會有人搬來）'] },
     { img: 'bld_house2', doorAt: 5.0, y: 20.15, kind: 'building', door: 0.56, text: ['衛兵洛克的家。門口擺著劈好的柴。', '（室內還沒做好）'] },
     { img: 'bld_house1', doorAt: 10.0, y: 20.15, kind: 'building', door: 0.5, text: ['瑪莎的家。窗台的花開得很漂亮。', '（室內還沒做好）'] },
     { img: 'bld_house2', doorAt: 15.0, y: 20.15, kind: 'building', door: 0.56, text: ['小葵的家。門上掛著一個小小的狐狸木雕。', '（室內還沒做好）'] },
@@ -122,7 +122,7 @@ const NPCS = [
       if (!ctx.flags.metChief) {
         ctx.flags.metChief = true;
         return [
-          '喔……你醒啦。三天前，獵人在村外的草原上發現你倒在那裡。',
+          '喔……你醒啦。三天前，獵人托比亞斯在村外的草原上發現你倒在那裡。',
           '身上穿著沒見過的衣服，嘴裡一直唸著「轉生」什麼的……',
           '不管你從哪裡來，這裡是邊境村艾爾菲。想待多久都行。',
           '要找工作的話，東邊的王都有冒險者公會。不過先去找鐵匠葛倫，弄把像樣的武器吧。',
