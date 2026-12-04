@@ -81,7 +81,17 @@ async function runAll(sc, mode, nGroups, workers, trace = false) {
     while (next < tasks.length) {
       const t = tasks[next++];
       const sec = { fights: sc.fights, ...sc.sections[t.s] };
-      const out = await w.p.evaluate(a => SIMH.runGroup(a), { seed, sec: t.s, k: t.k, sc: { ...sec, focus: sc.focus }, row: sc.rows[t.r], mode, trace });
+      // 看門狗：一組超過時間還沒跑完＝卡住了，印出當時的戰鬥狀態再停（不然只會安靜地停在某個百分比）
+      const run = w.p.evaluate(a => SIMH.runGroup(a), { seed, sec: t.s, k: t.k, sc: { ...sec, focus: sc.focus }, row: sc.rows[t.r], mode, trace });
+      let dog; const hang = new Promise(r => dog = setTimeout(() => r('HANG'), mode === 'real' ? 600000 : 60000));
+      const out = await Promise.race([run, hang]); clearTimeout(dog);
+      if (out === 'HANG') {
+        const st = await w.p.evaluate(() => JSON.stringify({ on: B.on, turn: B.turn, msg: B.msgText, choice: !!S.choice, waitKey: !!B.waitKey,
+          party: B.party.map(u => ({ id: u.m.id, hp: u.hp, alive: u.alive, sts: Object.keys(u.sts || {}) })),
+          enemies: B.enemies.map(u => ({ id: u.id, hp: u.hp, alive: u.alive, charging: u.charging && u.charging.name, hidden: u.hidden, sts: Object.keys(u.sts || {}) })) })).catch(e => String(e));
+        console.error(`\n⚠️ 卡住了：段 ${t.s}「${sc.sections[t.s].name}」、點法「${sc.rows[t.r].name}」、第 ${t.k} 組（種子 ${seed}）\n${st}`);
+        process.exit(3);
+      }
       res[`${t.s}|${t.r}|${t.k}`] = out;
       const pct = Math.floor(++done / tasks.length * 20) * 5;
       if (pct !== lastPct) { lastPct = pct; process.stderr.write(`\r進度 ${pct}%（${done}/${tasks.length} 組，${Math.round((Date.now() - t0) / 1000)} 秒）`); }

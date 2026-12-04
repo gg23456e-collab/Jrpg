@@ -9,6 +9,12 @@
   // ---------- 音樂、音效：模擬不需要 ----------
   for (const f of ['startMusic', 'stopMusic', 'playJingle', 'stopJingle', 'sfx']) window[f] = () => Promise.resolve();
   window.waitConfirm = () => Promise.resolve();
+  // 怪物求饒（放過牠／不理牠）：模擬一律「不理牠」繼續打（以前沒處理，碰到求饒就會一直等）
+  const menu0 = window.menu;
+  window.menu = (title, items, back, opt) => {
+    if (title && /在求饒$/.test(title) && items) { H.begs = (H.begs || 0) + 1; Promise.resolve().then(() => items[1].pick()); return; }
+    return menu0(title, items, back, opt);
+  };
 
   // ---------- 點技能盤 ----------
   // tree：'rr'＝三條輪流點；[]＝只有中心；['w','p','c']＝照順序一條一條點滿；{nodes:[...]}＝直接指定格子
