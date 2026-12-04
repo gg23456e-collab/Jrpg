@@ -261,7 +261,8 @@
         for (const m of S.party) if (m.hp <= 0) m.hp = 1;   // 倒下的人用 1 HP 站起來
         SIM.rng = rngForm;
         let list;
-        if (sc.foes) list = Array.isArray(sc.foes[0]) ? sc.foes[f % sc.foes.length] : sc.foes;
+        if (sc.lastFoes && f === (sc.fights || 3) - 1) list = sc.lastFoes;   // 最後一場固定（例：一路打上去，最後打頭目）
+        else if (sc.foes) list = Array.isArray(sc.foes[0]) ? sc.foes[f % sc.foes.length] : sc.foes;
         else { const sum = pool.reduce((s, x) => s + x[1], 0); let r = Math.random() * sum, form = pool[0][0]; for (const [ff, w] of pool) if ((r -= w) <= 0) { form = ff; break; } list = partyForm(form); }
         CTX.trace = []; CTX.capped = false;
         const res = await runFight(list, rngForm, rngBattle);

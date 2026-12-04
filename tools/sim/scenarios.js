@@ -245,3 +245,15 @@ SC['鐵匠壓力測試'] = {
   sections: PRESSURE({ name: '艾倫＋莉雅＋葛倫', party: ['allen', 'lia', 'smith'] }),
   rows: SC['鐵匠點法'].rows.filter(r => r.name !== '平均點'),
 };
+
+// 頭目：遺跡深處先連打 3 場小怪（中間不休息），第 4 場打遺跡守衛
+SC['頭目'] = {
+  desc: '遺跡深處連打 3 場小怪，第 4 場打頭目遺跡守衛（中間不休息）；大家平均點',
+  focus: 'allen',
+  sections: [
+    { name: 'Lv10 艾倫＋莉雅＋布羅：3 場小怪 → 頭目', lv: 10, map: 'ruin3', party: ['allen', 'lia', 'bro'], fights: 4, lastFoes: ['guardian'] },
+    { name: 'Lv10 四人（＋洛克）：3 場小怪 → 頭目', lv: 10, map: 'ruin3', party: ['allen', 'lia', 'bro', 'guard'], fights: 4, lastFoes: ['guardian'] },
+    { name: 'Lv10 艾倫＋莉雅＋布羅：直接打頭目（滿血）', lv: 10, map: 'ruin3', party: ['allen', 'lia', 'bro'], fights: 1, lastFoes: ['guardian'] },
+  ],
+  rows: [{ name: '平均點', heroes: { allen: { tree: 'rr' }, lia: { tree: 'rr' }, bro: { tree: 'rr' }, guard: { tree: 'rr' } } }],
+};
