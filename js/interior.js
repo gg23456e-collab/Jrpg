@@ -107,6 +107,50 @@ interiorMap('in_home', { name: '艾倫的家', style: 'wood', w: 8, h: 8, exit: 
     { img: 'mopbucket', x: 4.6, y: 2.7 }, { img: 'grainsack', x: 2.4, y: 6.4 }, { img: 'boots', x: 3.0, y: 2.8, kind: 'small' },
   ] });
 
+// ---- 新村民的家（v0.23.2，先用現有家具拼；之後缺什麼再請 GPT 補） ----
+interiorMap('in_hunter', { name: '托比亞斯的小屋', style: 'tavern', w: 9, h: 8, exit: 4, out: [37.0, 8.8], wall: [0, 0, 3, 0, 1, 0, 2, 0, 0],   // 原木小屋：借酒館的深色木牆（有鹿角）
+  objects: [
+    { img: 'weaponrack', x: 1.9, y: 2.6, text: ['架上掛著一把長弓、兩把獵刀，和一捆自己削的箭。'] },
+    { img: 'bed-top', x: 3.5, y: 3.6, text: ['硬邦邦的床。毯子是用獸皮縫的。'] }, { img: 'nightstand', x: 4.5, y: 2.6 },
+    { img: 'fireplace', x: 6.4, y: 2.6, light: true, text: ['火爐。灰還是溫的。'] },
+    { img: 'woodpile', x: 7.6, y: 3.9, text: ['柴堆旁邊有個空木碗，邊緣被咬得坑坑巴巴。', '……是狗的碗。'] },
+    { img: 'rug', x: 6.2, y: 4.6, kind: 'flat' },
+    { img: 'table-sq', x: 3.4, y: 5.4 }, { img: 'chair-r', x: 2.8, y: 5.3 },
+    { img: 'dryrack', x: 6.8, y: 6.4, text: ['掛著風乾的肉條，還有幾把草藥。'] },
+    { img: 'barrel2', x: 1.4, y: 4.4 }, { img: 'crate', x: 1.5, y: 6.4 }, { img: 'boots', x: 5.2, y: 6.6, kind: 'small' },
+  ] });
+interiorMap('in_workshop', { name: '伊娃的工坊', style: 'stone', w: 10, h: 8, exit: 5, out: [43.0, 21.8], wall: [0, 0, 3, 0, 2, 1, 0, 3, 0, 0],   // 石造：3 工具架
+  objects: [
+    { img: 'woodpile', x: 1.9, y: 2.8 }, { img: 'wallshelf', x: 3.6, y: 2.7 },
+    { img: 'desk', x: 6.2, y: 2.7, text: ['桌上攤著設計圖，線畫得又直又細。', '旁邊的字卻寫得很潦草。'] }, { img: 'chair-u', x: 6.2, y: 3.4 },
+    { img: 'woodpile', x: 8.4, y: 2.8 },
+    { img: 'counter', x: 3.4, y: 4.6, text: ['工作台。刨了一半的木板旁邊，放著一張還沒裝椅背的搖椅。'] }, { img: 'stool', x: 3.4, y: 5.4 },
+    { img: 'bed-top', x: 8.4, y: 5.2, text: ['角落的床。看起來她常常直接睡在工坊裡。'] },
+    { img: 'bench-l', x: 3.3, y: 6.6, text: ['牆角靠著幾塊做好的木板，上面用炭筆寫著「艾倫家　屋頂」。'] },
+    { img: 'barrel2', x: 1.4, y: 5.4 }, { img: 'crate', x: 1.5, y: 4.0 }, { img: 'chair-u', x: 7.2, y: 6.5 },
+  ] });
+interiorMap('in_weaver', { name: '安娜的家', style: 'wood', w: 9, h: 8, exit: 4, out: [23.0, 24.8], wall: [0, 2, 0, 1, 0, 0, 2, 0, 0],
+  objects: [
+    { img: 'screen', x: 1.7, y: 2.8, text: ['屏風上搭著剛染好的布。', '藍色、藍色……還是藍色。'] },
+    { img: 'crate', x: 2.7, y: 2.7, text: ['一整箱毛線，藍色的特別多。'] },
+    { img: 'wardrobe', x: 4.2, y: 2.5 },
+    { img: 'nightstand', x: 6.0, y: 2.6 }, { img: 'bed-top', x: 7.0, y: 3.6, text: ['雙人床。只有一邊的枕頭有睡過的凹痕。'] },
+    { img: 'rug', x: 3.6, y: 5.4, kind: 'flat' },
+    { img: 'table-round', x: 3.6, y: 5.1, text: ['桌上擺著兩個杯子。', '其中一個很乾淨，像是從來沒用過。'] }, { img: 'chair-r', x: 3.0, y: 5.0 }, { img: 'chair-l', x: 4.2, y: 5.0 },
+    { img: 'flowertable', x: 1.4, y: 4.6, text: () => S.flags.annaLetter ? ['花瓶裡插著藍色的小花。', '……跟包裹裡那束乾燥花，是同一種。'] : ['花瓶裡插著藍色的小花。'] },
+    { img: 'kitchen', x: 6.9, y: 6.3 }, { img: 'coatrack', x: 1.4, y: 6.4, kind: 'thin' },
+  ] });
+interiorMap('in_shepherd', { name: '提姆的家', style: 'stone', w: 10, h: 8, exit: 5, out: [44.0, 28.8], wall: [0, 0, 2, 0, 1, 0, 0, 2, 0, 0],
+  objects: [
+    { img: 'kitchen', x: 2.0, y: 2.7, text: ['鍋子裡燉著羊奶粥，聞起來甜甜的。'] },
+    { img: 'fireplace', x: 4.9, y: 2.6, light: true },
+    { img: 'bed-top', x: 8.2, y: 3.6, text: ['提姆的床。', '床頭貼著一張畫：一個拿劍的小人，旁邊歪歪扭扭地寫著「冒險者提姆」。'] }, { img: 'boots', x: 7.0, y: 2.9, kind: 'small' },
+    { img: 'table-long', x: 4.6, y: 5.4, text: ['大餐桌。椅子有四張，看起來一家人都在這裡吃飯。'] },
+    { img: 'chair-d', x: 4.1, y: 4.4 }, { img: 'chair-d', x: 5.1, y: 4.4 }, { img: 'chair-l', x: 5.7, y: 5.3 }, { img: 'chair-r', x: 3.5, y: 5.3 },
+    { img: 'haystack', x: 8.0, y: 6.4, text: ['屋裡也堆著乾草。', '羊生病的時候，會牽進來照顧。'] },
+    { img: 'grainsacks', x: 1.9, y: 6.3 }, { img: 'barrel2', x: 1.4, y: 4.4 },
+  ] });
+
 // 畫出室內的地面
 // 地板：2×2 格的無縫材質（int-*-floor.png），照格子位置取
 function drawFloor(g, map, x, y) {

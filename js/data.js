@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.23.1';
-const VERSION_NOTE = '新村民和冒險者的頭像；路過的法師、狼族劍士';
+const VERSION = 'v0.23.2';
+const VERSION_NOTE = '托比亞斯、伊娃、安娜、提姆的家可以進去了';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -58,10 +58,10 @@ const VILLAGE = {
     { img: 'bld_barn', doorAt: 16.5, y: 27.15, kind: 'building', door: 0.61, text: ['穀倉。裡面堆滿了乾草，旁邊的雞舍傳來咕咕聲。', '（室內還沒做好）'] },
     { img: 'bld_house3', doorAt: 25.0, y: 27.15, kind: 'building', door: 0.51, text: ['農家。院子裡曬著辣椒。', '（室內還沒做好）'] },
     // 村子擴充（GPT 第十八批）
-    { img: 'bld_hunter', doorAt: 37.0, y: 8.15, kind: 'building', door: 0.5, text: ['獵人托比亞斯的原木小屋。門上掛著一對鹿角，旁邊繃著一張獸皮。', '（室內還沒做好）'] },
-    { img: 'bld_workshop', doorAt: 43.0, y: 21.15, kind: 'building', door: 0.76, text: ['木匠伊娃的工坊。工作台上散著刨花，空氣裡都是木頭的香味。', '（室內還沒做好）'] },
-    { img: 'bld_weaver', doorAt: 23.0, y: 24.15, kind: 'building', door: 0.42, text: ['織布的安娜的家。門邊晾著染好的布，藍色的最多。', '（室內還沒做好）'] },
-    { img: 'bld_shepherd', doorAt: 44.0, y: 28.15, kind: 'building', door: 0.42, text: ['提姆家的石砌農舍。旁邊的羊圈堆著乾草。', '（室內還沒做好）'] },
+    { img: 'bld_hunter', doorAt: 37.0, y: 8.15, kind: 'building', door: 0.5, enter: 'in_hunter' },
+    { img: 'bld_workshop', doorAt: 43.0, y: 21.15, kind: 'building', door: 0.76, enter: 'in_workshop' },
+    { img: 'bld_weaver', doorAt: 23.0, y: 24.15, kind: 'building', door: 0.42, enter: 'in_weaver' },
+    { img: 'bld_shepherd', doorAt: 44.0, y: 28.15, kind: 'building', door: 0.42, enter: 'in_shepherd' },
     // 橋（平的，走在上面）
     { img: 'bridge', x: 33.0, y: 15.5, kind: 'flat' },
     // 橋的扶手：看不見的牆，只能走在橋面上（橋圖 183×98；腳只能踩在第 14 列中間附近，尋路才找得到）
