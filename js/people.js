@@ -300,11 +300,13 @@ function passerby(slot, day) {
   const w = Math.floor((day + slot) / 3), d = (day + slot) % 3;
   if (h01('pass', slot, w) >= 0.55) return null;
   if (d < Math.floor(h01('pass-arrive', slot, w) * 2)) return null;
-  const look = hpick(ADV_LOOKS, 'look', slot, w);
+  const looks = ADV_LOOKS.filter(l => IMG[l.sheet]);   // 只從有圖的造型裡抽
+  if (!looks.length) return null;
+  const look = hpick(looks, 'look', slot, w);
   const pool = look.old ? ADV_NAMES.old : look.female ? ADV_NAMES.f : ADV_NAMES.m;
   return {
     key: `${slot}-${w}`, look, tint: hpick(ADV_TINTS, 'tint', slot, w),
-    name: hpick(pool, 'name', slot, w), story: hpick(ADV_STORIES, 'story', slot, w),
+    name: hpick(pool.filter((_, i) => i % 2 === slot), 'name', slot, w),   // 兩個名額各用一半的名字，不會同時撞名 story: hpick(ADV_STORIES, 'story', slot, w),
   };
 }
 // 換色後的圖（第一次用到才做）
