@@ -502,6 +502,9 @@ html, body {
 .b-tag.sel { background: #8b2e16; color: #f6e7c4; }
 .touch #b-order { font-size: 11px; padding: 3px 6px; }
 .touch #b-menu { width: 230px; }
+/* 手機：技能名四個字（臨陣鍛造、劇毒之霧）＋ MP 要放得下 */
+.touch #b-menu .b-item { padding-left: 6px; padding-right: 6px; }
+.touch #b-menu .b-item small { font-size: 10px; }
 
 /* 手機直拿：請轉橫 */
 #rotate { position: fixed; inset: 0; z-index: 999; background: rgba(20,14,8,.92); display: flex; align-items: center; justify-content: center; text-align: center; color: #f2e6c8; font: 700 20px "Noto Serif TC", serif; }
