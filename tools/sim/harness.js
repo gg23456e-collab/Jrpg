@@ -64,7 +64,7 @@
     // 回合上限：木樁打到指定回合、一般戰鬥 60 回合還沒打完就算「超時」
     if (B.turn > CTX.turnCap) { if (!CTX.capped) { CTX.capped = true; CTX.capStats = snapshot(); } B.on = false; return go('guard'); }
     if (!es.length) return go('guard');
-    const has = id => slotsOf(m).active.includes(id) && m.mp >= skillMp(m, S_(id)) && !(((p.cdAt || {})[id] || 0) > B.turn);   // MP 夠、不在冷卻
+    const has = id => slotsOf(m).active.includes(id) && m.mp >= skillMp(m, S_(id)) && !(((p.cdAt || {})[id] || 0) > B.turn) && !(id === 'sharpen' && p.sharpFree === B.turn);   // MP 夠、不在冷卻
     const skill = (id, target) => go('skill', { skill: S_(id), target });
     const top = es.reduce((a, e) => e.hp > a.hp ? e : a, es[0]), low = es.reduce((a, e) => e.hp < a.hp ? e : a, es[0]);
     // 木樁模式：指定的人只用指定的招（不能用就普攻），其他人防禦

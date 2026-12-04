@@ -126,7 +126,14 @@ async function endTurn(u) {
     if (t === 'stun') continue;   // 暈眩在跳過行動時扣（canAct）
     if (d.ctrl || (s.at ?? -1) < now) if (--s.turns <= 0) {
       if (t === 'immovable' && s.breath && u.hp < u.maxhp) { const h = Math.max(1, Math.round(u.maxhp * s.breath)); u.hp = Math.min(u.maxhp, u.hp + h); popup(u.x, u.y - 40, '+' + h, '#7fe07a'); }   // 不動如山「喘息」
+      const burst = t === 'poison' && u.side === 'enemy' && s.burst && u.hp > 1 ? Math.max(1, Math.round(u.hp * s.burst)) : 0;
       clearStatus(u, t);
+      if (burst) {   // 劇毒之霧「毒發」
+        u.hp = Math.max(0, u.hp - burst); u.flash = 0.8; u.shake = 1;
+        popup(u.x, u.y - (u.fh || 46) * 0.7, String(burst), STATUS.poison.col, 1.2); sfx('poison');
+        msg(`${u.name}體內的毒發作了！`); renderParty(); await wait(500);
+        if (u.hp <= 0) { await knockOut(u); return; }
+      }
     }
   }
   u.mods = u.mods.filter(m => (m.at ?? -1) >= now || --m.turns > 0);

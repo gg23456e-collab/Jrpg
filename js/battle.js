@@ -228,7 +228,7 @@ function chooseCommand(p) {
       // 救援：要有倒下的隊友、這場還能用（一場一次；熟練度「再一次」＝兩次）
       const fallen = B.party.filter(q => !q.alive && !q.dead), rvLeft = s => s.type !== 'revive' ? 1 : 1 + pm(p, 'rescue', 'rvTimes') - (p.rescues || 0);
       const why = s => s.type === 'revive' && rvLeft(s) <= 0 ? '這場用過了' : s.type === 'revive' && !fallen.length ? '沒有倒下的人' : '';
-      menu('技能', sk.map(s => ({ label: s.name, sub: hasSt(p, 'silence') && s.mp > 0 ? '沉默' : cdLeft(s) ? `冷卻 ${cdLeft(s)}` : why(s) || `MP ${skillMp(p.m, s)}`, hint: s.desc + (cdOf(s) ? `（冷卻 ${cdOf(s)} 回合）` : ''), disabled: p.m.mp < skillMp(p.m, s) || hasSt(p, 'silence') && s.mp > 0 || cdLeft(s) > 0 || !!why(s),
+      menu('技能', sk.map(s => ({ label: s.name, sub: s.type === 'sharpen' && p.sharpFree === B.turn ? '磨過了' : hasSt(p, 'silence') && s.mp > 0 ? '沉默' : cdLeft(s) ? `冷卻 ${cdLeft(s)}` : why(s) || `MP ${skillMp(p.m, s)}`, hint: s.desc + (cdOf(s) ? `（冷卻 ${cdOf(s)} 回合）` : ''), disabled: (s.type === 'sharpen' && p.sharpFree === B.turn) || p.m.mp < skillMp(p.m, s) || hasSt(p, 'silence') && s.mp > 0 || cdLeft(s) > 0 || !!why(s),
         pick: () => s.target === 'enemy' ? pickEnemy(t => done({ actor: p, type: 'skill', skill: s, target: t }), skills)
           : s.target === 'ally' ? pickAlly(t => done({ actor: p, type: 'skill', skill: s, target: t }), skills)
           : s.target === 'fallen' ? pickAlly(t => done({ actor: p, type: 'skill', skill: s, target: t }), skills, fallen)
@@ -896,6 +896,7 @@ async function doAction(a) {
       if (!applyStatus(t, { type: 'poison', pow, turns, chance: 0.7 + P('chance') }, `${p.name}的${a.skill.name}`, 'poisonMist')) continue;
       if (P('weaken')) applyStatus(t, { type: 'atkDown', pow: P('weaken'), turns }, `${a.skill.name}（衰弱）`, 'mistWeak');
       if (P('spread') && t.sts.poison) t.sts.poison.spread = { pow, turns };
+      if (t.sts.poison) t.sts.poison.burst = 0.2;   // 毒發：毒自然結束時，再扣目前 HP 的 20%
       await wait(120);
     }
     renderParty(); await wait(400); p.pose = 'idle'; p.glow = 0; return;
@@ -978,7 +979,14 @@ async function doAction(a) {
     give(t);
     if (Q('twin')) { const o2 = B.party.filter(q => q.alive && q !== t && q !== p).sort((x, y) => eff(y).atk - eff(x).atk)[0]; if (o2) give(o2); }
     if (Q('shSelf') && t !== p) applyStatus(p, { type: 'dmgUp', pow: Q('shSelf'), turns: 2 }, `${p.name}的順手`, 'sharpenSelf');
-    renderParty(); await wait(700); p.pose = 'idle'; return;
+    renderParty(); await wait(700); p.pose = 'idle';
+    // 磨刀不佔行動：磨完同一回合還能再做一件事（不能再磨刀、不能逃跑）
+    if (p.sharpFree !== B.turn && p.alive && !enemiesGone()) {
+      p.sharpFree = B.turn;
+      const o = await chooseCommand(p); menu(null);
+      if (o && o !== 'back' && o.type !== 'escape') { if (o.type === 'guard') p.guard = true; else await doAction(o); }
+    }
+    return;
   }
   // 臨陣鍛造（鐵匠）：一個隊友 3 回合物攻 +20%、攻擊附帶物防 −10%
   if (a.type === 'skill' && a.skill.type === 'forge') {

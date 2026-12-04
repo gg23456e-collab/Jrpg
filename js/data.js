@@ -453,7 +453,7 @@ const SKILLS = {
   galeCombo: { name: '疾風連斬', mp: 7, cd: 1, type: 'phys', power: 0.7, hits: 3, shred: 0.1, target: 'enemy', desc: '連砍 3 刀，每刀物攻 ×0.7，每刀讓敵人物防 −10%（最多 −30%，3 回合）' },
   iceLance: { name: '冰槍', mp: 9, cd: 2, type: 'magic', elem: 'water', power: 3.0, target: 'enemy', desc: '水屬性的冰槍，魔攻 ×3.0' },
   meteor: { name: '隕石', mp: 16, cd: 3, type: 'magic', elem: 'fire', power: 1.2, target: 'all', desc: '打全部敵人的火屬性大魔法，魔攻 ×1.2' },
-  poisonMist: { name: '劇毒之霧', mp: 8, cd: 2, type: 'mist', target: 'all', desc: '全部敵人 70% 機率中毒（每回合 −6% HP，3 回合）' },
+  poisonMist: { name: '劇毒之霧', mp: 8, cd: 2, type: 'mist', target: 'all', desc: '全部敵人 70% 機率中毒（每回合 −6% HP，3 回合）；毒自然結束時「毒發」，再扣目前 HP 的 20%' },
   // 神官（布羅）
   rescue: { name: '救援', mp: 20, type: 'revive', target: 'fallen', desc: '讓一個倒下的隊友站起來，回復 20% HP（傷痕不會清掉；一場一次）' },
   holyLight: { name: '聖光', mp: 5, type: 'magic', elem: 'light', power: 1.6, target: 'enemy', desc: '聖屬性魔法，魔攻 ×1.6（不死系怕聖屬性）' },
@@ -466,7 +466,7 @@ const SKILLS = {
   deadly: { name: '致命一擊', mp: 8, cd: 2, type: 'phys', power: 2.4, forceCrit: true, target: 'enemy', desc: '瞄準要害，一定爆擊，物攻 ×2.4' },
   smokeBomb: { name: '煙霧彈', mp: 10, cd: 3, type: 'blind', power: 0.4, target: 'all', chance: 0.7, turns: 2, desc: '丟出煙霧彈，炸到全部敵人（物攻 ×0.4），70% 機率失明 2 回合' },
   crushArmor: { name: '碎甲擊', mp: 3, type: 'phys', power: 1.2, armorDown: [0.25, 3], target: 'enemy', desc: '敲碎敵人的盔甲：物攻 ×1.2，物防 −25%（3 回合）' },
-  sharpen: { name: '磨刀', mp: 2, type: 'sharpen', target: 'ally', desc: '幫一個隊友磨利武器：他下一次攻擊傷害 +40%' },
+  sharpen: { name: '磨刀', mp: 2, type: 'sharpen', target: 'ally', desc: '幫一個隊友磨利武器：他下一次攻擊傷害 +40%。不佔行動：磨完還能再做一件事（每回合一次）' },
   mightyHammer: { name: '千鈞錘', mp: 6, cd: 3, type: 'charge', power: 4.5, target: 'enemy', desc: '這回合舉錘蓄力，下一回合砸下：物攻 ×4.5，一定暈眩（蓄力時被打倒就沒了）' },
   shatter: { name: '粉碎', mp: 6, cd: 3, type: 'phys', power: 1.4, armorDown: [0.5, 3], target: 'enemy', desc: '把盔甲整個打碎：物攻 ×1.4，物防 −50%（3 回合）' },
   forgeWeapon: { name: '臨陣鍛造', mp: 5, cd: 3, type: 'forge', target: 'ally', desc: '當場替一個隊友加工武器：4 回合物攻 +30%，攻擊時順便讓敵人物防 −10%' },
