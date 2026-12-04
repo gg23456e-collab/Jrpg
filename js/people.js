@@ -203,8 +203,8 @@ NPCS.push(
   {
     id: 'grey', name: '冒險者 葛雷', sheet: 'grey', speed: 30,
     away() { return noArt('grey') || !advHere('grey', S.day, 5, 0.6, 3); },
-    schedule: advSchedule(0, { at: [10.0, 3.9], face: 'down' }, [17.8, 12.6, 19.6, 13.6]),   // 白天在告示板附近
-    start: [18.6, 13.0],
+    schedule: advSchedule(0, { at: [10.0, 3.9], face: 'down' }, [17.8, 12.4, 19.6, 13.0]),   // 白天在告示板附近（不跟村長的廣場重疊）
+    start: [18.6, 12.8],
     recruit() { return { ok: false, lines: ['哈哈哈！老子要是年輕十歲，二話不說就跟你走！', '……膝蓋不行囉。這次的委託做完，我就要退休了。'] }; },
     talk(ctx) {
       if (!ctx.flags.metGrey) {
