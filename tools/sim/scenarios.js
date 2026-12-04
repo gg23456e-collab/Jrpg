@@ -257,3 +257,36 @@ SC['頭目'] = {
   ],
   rows: [{ name: '平均點', heroes: { allen: { tree: 'rr' }, lia: { tree: 'rr' }, bro: { tree: 'rr' }, guard: { tree: 'rr' } } }],
 };
+
+// 頭目 × 各條路：控制、打斷在頭目戰（有蓄力、會動兩次）是不是比較有用
+const BOSS = (name, party) => [{ name: `Lv10 ${name} vs 遺跡守衛（滿血）`, lv: 10, map: 'ruin3', party, fights: 1, lastFoes: ['guardian'] }];
+const bossRows = (id, rows) => rows.map(r => ({ ...r, heroes: { allen: { tree: 'rr' }, lia: { tree: 'rr' }, bro: { tree: 'rr' }, ...r.heroes } }));
+SC['頭目點法'] = {
+  desc: '滿血打遺跡守衛，比較各職業的點法（其他人平均點）',
+  focus: 'allen',
+  sections: [
+    ...BOSS('艾倫＋莉雅＋布羅（比莉雅）', ['allen', 'lia', 'bro']),
+  ],
+  rows: bossRows('lia', SC['魔法師點法'].rows),
+};
+SC['頭目點法2'] = {
+  desc: '滿血打遺跡守衛，比較菲、洛克、葛倫的點法（第四人；其他人平均點）',
+  focus: 'allen',
+  sections: [
+    ...BOSS('艾倫＋布羅＋菲', ['allen', 'bro', 'fei']),
+    ...BOSS('艾倫＋布羅＋洛克', ['allen', 'bro', 'guard']),
+    ...BOSS('艾倫＋布羅＋葛倫', ['allen', 'bro', 'smith']),
+  ],
+  rows: [
+    { name: '只有中心', heroes: { allen: { tree: 'rr' }, bro: { tree: 'rr' }, fei: { tree: [] }, guard: { tree: [] }, smith: { tree: [] } } },
+    { name: '第一條路', heroes: { allen: { tree: 'rr' }, bro: { tree: 'rr' }, fei: { tree: ['f', 'v', 'k'] }, guard: { tree: ['l', 'w', 'x'] }, smith: { tree: ['h', 'b', 'f'] } } },
+    { name: '第二條路', heroes: { allen: { tree: 'rr' }, bro: { tree: 'rr' }, fei: { tree: ['v', 'f', 'k'] }, guard: { tree: ['x', 'l', 'w'] }, smith: { tree: ['b', 'h', 'f'] } } },
+    { name: '第三條路（輔助）', heroes: { allen: { tree: 'rr' }, bro: { tree: 'rr' }, fei: { tree: ['k', 'v', 'f'] }, guard: { tree: ['w', 'l', 'x'] }, smith: { tree: ['f', 'h', 'b'] } } },
+  ],
+};
+SC['頭目點法3'] = {
+  desc: '滿血打遺跡守衛，比較布羅的點法',
+  focus: 'bro',
+  sections: [...BOSS('艾倫＋莉雅＋布羅（比布羅）', ['allen', 'lia', 'bro'])],
+  rows: bossRows('bro', SC['神官點法'].rows),
+};
