@@ -204,12 +204,13 @@ Object.assign(ENEMIES, {
   guardian: {
     name: '遺跡守衛', img: 'guardian', fw: 136, fh: 128, boss: true, noPrefix: true,
     fmap: { attack: 3, hurt: 4, charge: 2 },
-    hp: 420, atk: 22, matk: 10, def: 16, mdef: 10, spd: 7, exp: 200, gold: 150,
-    elem: {}, resist: { poison: 1, paralyze: 1, sleep: 1, confuse: 1 }, phase2At: 0.5, summon: 'bluecrystal',
+    hp: 900, atk: 38, matk: 10, def: 16, mdef: 10, spd: 7, exp: 200, gold: 150,
+    elem: {}, resist: { poison: 1, paralyze: 1, sleep: 1, confuse: 1 }, phase2At: 0.5, summon: 'bluecrystal', twice: true,
     moves: [
-      { w: 45, name: null, power: 1 },
-      { w: 30, name: '橫掃', special: 'sweep', power: 0.7, desc: '大劍橫掃，打我方全體' },
-      { w: 25, name: '舉劍蓄力', special: 'charge', power: 2.2, chargeText: '把巨劍高高舉起，符文越來越亮……！', desc: '這回合舉劍，下一回合重擊一個人（傷害 ×2.2，防禦可以減半）' },
+      { w: 40, name: null, power: 1 },
+      { w: 25, name: '橫掃', special: 'sweep', power: 0.7, desc: '大劍橫掃，打我方全體' },
+      { w: 15, name: '符文震地', special: 'charge', aoe: true, power: 1.3, chargeText: '把巨劍插進地面，地上的符文一圈一圈亮起來……！', desc: '這回合把劍插進地面，下一回合震擊全體（物理 ×1.3；防禦可以減半，暈眩能打斷）' },
+      { w: 20, name: '舉劍蓄力', special: 'charge', power: 2.2, chargeText: '把巨劍高高舉起，符文越來越亮……！', desc: '這回合舉劍，下一回合重擊一個人（傷害 ×2.2，防禦可以減半）' },
     ],
     bossLoot: () => [makeStack('guardheart', 1), makeStack('statuechip', 3 + Math.floor(Math.random() * 3)), makeStack('commanderbadge', 1),
       makeStack(pick(['knightsword', 'knightshield', 'knighthelm']), 1, { g: 3 })],

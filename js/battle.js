@@ -140,7 +140,7 @@ async function battleLoop() {
     menu(null);
     // 2. 依速度排序（速度一樣的隨機）
     const acts = [...orders];
-    for (const e of B.enemies) if (e.alive) acts.push({ actor: e, type: 'enemy' });
+    for (const e of B.enemies) if (e.alive) { acts.push({ actor: e, type: 'enemy' }); if (e.phase2 && e.def.twice) acts.push({ actor: e, type: 'enemy' }); }   // 頭目第二階段：一回合動兩次
     const esc = acts.find(a => a.type === 'escape');
     if (esc) {
       if (await tryEscape(esc.actor)) return endBattle('escape');
@@ -1112,6 +1112,7 @@ async function enemyAct(e) {
   // 逃跑：偷了錢的、很會逃的、嚇壞的
   if (e.fleeNext || (d.flee && Math.random() < d.flee) || (e.scared && Math.random() < 0.5)) return enemyFlee(e);
   // 蓄力完成：打出強力攻擊
+  if (e.charging && e.chargeTurn === B.turn) { msg(`${e.name}還在蓄力……`); await wait(500); return; }   // 一回合動兩次：同一回合不能蓄力完馬上放
   if (e.charging) return enemyRelease(e);
   // 處決：上一回合預告過，倒下的人還沒被救起來就真正死亡
   if (e.executing) {
@@ -1145,7 +1146,7 @@ async function enemyAct(e) {
   }
   if (mv.special === 'charge') {
     if (mv.mp) e.mp -= mv.mp;
-    e.charging = mv; e.glow = 1; sfx('charge'); renderOrder();
+    e.charging = mv; e.chargeTurn = B.turn; e.glow = 1; sfx('charge'); renderOrder();
     msg(mv.chargeText ? `${e.name}${mv.chargeText}` : `${e.name}高高舉起棍子……！`); popup(e.x, e.y - e.fh - 6, '蓄力', '#ff9a6a', 0.9);
     await wait(900); return;
   }
@@ -1192,6 +1193,7 @@ async function enemyAct(e) {
 async function enemyRelease(e) {
   const mv = e.charging, name = mv.hitName || mv.name; e.charging = null; e.glow = 0; renderOrder();
   if (e.def.stone) e.stoneNext = true;   // 石像鬼：大招之後也要變回石頭
+  if (mv.aoe && !mv.magic) return enemySweep(e, { ...mv, name });   // 頭目的符文震地：物理打全體
   if (mv.aoe) {
     const targets = B.party.filter(p => p.alive);
     await cast(e, targets, mv.power, mv.elem || null, name);
@@ -1375,6 +1377,7 @@ async function bossPhase2(e) {
   sfx('levelup'); await wait(500);
   B.dim = 0; e.glow = 0; e.pose = 'idle';
   msg('藍水晶浮了起來，守護著守衛！（水晶在的時候，守衛幾乎打不動）'); await wait(600); await waitConfirm();
+  if (e.def.twice) { msg(`${e.name}的動作變快了！（之後一回合動兩次）`); sfx('alert'); await wait(700); await waitConfirm(); }
 }
 async function enemySweep(e, mv) {
   msg(`${e.name}的${mv.name}！`);
