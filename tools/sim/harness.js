@@ -19,6 +19,8 @@
   const FEI_PREF = { f: ['bladeDance', 'double', 'backstab', 'sand', 'deadly', 'smokeBomb'], v: ['deadly', 'backstab', 'double', 'bladeDance', 'sand', 'smokeBomb'], k: ['smokeBomb', 'sand', 'double', 'backstab', 'bladeDance', 'deadly'] };
   // 洛克：照先點的路
   const GUARD_PREF = { l: ['impale', 'pierce', 'guardAll', 'spearWall', 'immovable'], x: ['spearWall', 'pierce', 'impale', 'guardAll', 'immovable'], w: ['immovable', 'guardAll', 'pierce', 'impale', 'spearWall'] };
+  // 葛倫：照先點的路
+  const SMITH_PREF = { h: ['mightyHammer', 'smash', 'crushArmor', 'sharpen', 'shatter', 'forgeWeapon'], b: ['shatter', 'crushArmor', 'smash', 'mightyHammer', 'sharpen', 'forgeWeapon'], f: ['forgeWeapon', 'sharpen', 'smash', 'crushArmor', 'mightyHammer', 'shatter'] };
   function buildHero(h) {
     const m = newHero(h.id, h.lv); const tr = treeOf(m);
     m.tree = []; m.slots = null; m.slotOff = [];
@@ -32,7 +34,7 @@
     if (tr) {
       const sk = learnedSkills(m), pas = learnedPassives(m);
       const first = Array.isArray(h.tree) && h.tree.length ? h.tree[0] : null;
-      const pref = h.id === 'bro' ? BRO_PREF[first] || ['cure', 'blessAll', 'holyLight', 'rescue', 'divinePunish', 'holyShield'] : h.id === 'fei' ? FEI_PREF[first] || ['bladeDance', 'deadly', 'smokeBomb', 'backstab', 'sand', 'double'] : h.id === 'guard' ? GUARD_PREF[first] || ['impale', 'immovable', 'spearWall', 'pierce', 'guardAll'] : SLOT_PREF[h.id] || sk;
+      const pref = h.id === 'bro' ? BRO_PREF[first] || ['cure', 'blessAll', 'holyLight', 'rescue', 'divinePunish', 'holyShield'] : h.id === 'fei' ? FEI_PREF[first] || ['bladeDance', 'deadly', 'smokeBomb', 'backstab', 'sand', 'double'] : h.id === 'smith' ? SMITH_PREF[first] || ['mightyHammer', 'shatter', 'forgeWeapon', 'smash', 'crushArmor', 'sharpen'] : h.id === 'guard' ? GUARD_PREF[first] || ['impale', 'immovable', 'spearWall', 'pierce', 'guardAll'] : SLOT_PREF[h.id] || sk;
       const act = h.slots?.active || pref.filter(id => sk.includes(id)).slice(0, SLOT_MAX.active);
       let pv = h.slots?.passive;
       if (!pv) {
@@ -108,6 +110,16 @@
       if (has('double') && low.hp > eff(p).atk) return skill('double', low);
       return go('attack', { target: low });
     }
+    if (m.id === 'smith') {
+      const A = eff(p).atk, mates = B.party.filter(q => q.alive && q !== p).sort((a, b) => eff(b).atk - eff(a).atk);
+      if (has('mightyHammer') && top.hp > A * 1.5) return skill('mightyHammer', top);
+      if (has('shatter') && top.hp > A * 1.2 && stPow(top, 'defDown') < 0.3) return skill('shatter', top);
+      if (has('forgeWeapon') && mates.length && !hasSt(mates[0], 'forged')) return skill('forgeWeapon', mates[0]);
+      if (has('crushArmor') && top.hp > A * 1.5 && !hasSt(top, 'defDown')) return skill('crushArmor', top);
+      if (has('sharpen') && mates.length && !hasSt(mates[0], 'dmgUp') && es.reduce((s, e) => s + e.hp, 0) > A * 2) return skill('sharpen', mates[0]);
+      if (has('smash') && top.hp > A * 1.2) return skill('smash', top);
+      return go('attack', { target: low });
+    }
     if (m.id === 'guard') {
       const mates = B.party.filter(q => q.alive && q !== p).length;
       if (mates && has('immovable') && es.length >= 2 && !hasSt(p, 'immovable')) return skill('immovable', p);
@@ -147,7 +159,7 @@
   };
   const keyOf = att => {
     if (!ACT || ACT.actor !== att) return att.m.id + '|' + (att.icNow || '反擊／其他');   // 迎擊、槍林的刺另外記
-    return att.m.id + '|' + (ACT.type === 'skill' ? ACT.skill.id : 'attack');
+    return att.m.id + '|' + (ACT.type === 'skill' ? ACT.skill.id : ACT.type === 'slam' ? 'mightyHammer' : 'attack');
   };
   const addDmg = (k, d) => { const r = CTX.rec; r.dmg[k] = (r.dmg[k] || 0) + d; };
   const calc0 = calcDamage;

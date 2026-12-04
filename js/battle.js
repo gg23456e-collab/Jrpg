@@ -131,6 +131,7 @@ async function battleLoop() {
       p.guard = false;
       if (hasSt(p, 'sleep')) { orders.push({ actor: p, type: 'sleep' }); continue; }   // 睡著了：不用下指令
       if (p.exhausted) { p.exhausted = false; p.restTurn = B.turn; orders.push({ actor: p, type: 'rest' }); continue; }   // 斷鋼斬之後：喘口氣
+      if (p.charging) { orders.push({ actor: p, type: 'slam' }); continue; }                                              // 千鈞錘：上回合舉起來了，這回合砸下
       const o = await chooseCommand(p);
       if (o === 'back') { if (i > 0) { orders.pop(); i -= 2; } else i--; continue; }
       orders.push(o);
@@ -404,7 +405,8 @@ function calcDamage(a, t, power, kind = 'phys', elem = null, matk = null, o = {}
   if (t.guard) dr += 0.5;
   if (t.tauntDr && hasSt(t, 'taunt')) dr += t.tauntDr;                 // 挑釁：減傷
   if (hasSt(t, 'drUp')) dr += stPow(t, 'drUp');
-  if (hasSt(t, 'immovable')) dr += stPow(t, 'immovable');               // 不動如山                         // 救援「護住」、神佑「穩住」
+  if (hasSt(t, 'immovable')) dr += stPow(t, 'immovable');               // 不動如山
+  if (t.side === 'party' && t.charging) dr += pm(t, 'mightyHammer', 'chargeDr');   // 千鈞錘「穩住」                         // 救援「護住」、神佑「穩住」
   if (t.tiredDr && t.restTurn === B.turn) dr += t.tiredDr;             // 斷鋼斬：硬撐
   if (lsOn(t)) dr += pm(t, 'lastStand', 'lsDr');                       // 背水一戰：咬牙
   dr = Math.min(0.75, dr);                       // 減傷上限 75%
@@ -418,10 +420,14 @@ function calcDamage(a, t, power, kind = 'phys', elem = null, matk = null, o = {}
   const insFirst = ins && pm(a, 'insight', 'insFirst') && !a.insFirstUsed;
   if (insFirst) a.insFirstUsed = true;
   const noCrit = t.side === 'party' && heavyOn(t) >= 1 && pm(t, 'heavyArmor', 'haNoCrit');   // 重甲：不會被爆擊
-  const crit = !blind && !noCrit && (o.forceCrit || insFirst || Math.random() < a.st.crit + (o.crit || 0) + (lsA ? pm(a, 'lastStand', 'lsCrit') : 0) + (ex ? pm(a, 'exploit', 'exCrit') : 0) + (ins ? 0.15 + pm(a, 'insight', 'insCrit') : 0) + qhFast + blindCrit + (o.undeadCrit && t.def && t.def.undead ? 1 : 0));
-  let d = atk * power * 100 / (100 + def) * (1 - dr) * el * (crit ? a.st.critDmg + (o.critDmg || 0) + (ins ? pm(a, 'insight', 'insCd') : 0) : 1);
+  const sharpCrit = (a.sts && a.sts.dmgUp && a.sts.dmgUp.crit) || 0, forgeCrit = (a.sts && a.sts.forged && a.sts.forged.crit) || 0;   // 磨刀、臨陣鍛造的爆擊率
+  const stunned = t.side === 'enemy' && hasSt(t, 'stun');
+  const crit = !blind && !noCrit && (o.forceCrit || insFirst || Math.random() < a.st.crit + (o.crit || 0) + (lsA ? pm(a, 'lastStand', 'lsCrit') : 0) + (ex ? pm(a, 'exploit', 'exCrit') : 0) + (ins ? 0.15 + pm(a, 'insight', 'insCrit') : 0) + qhFast + blindCrit + sharpCrit + forgeCrit + (o.undeadCrit && t.def && t.def.undead ? 1 : 0));
+  let d = atk * power * 100 / (100 + def) * (1 - dr) * el * (crit ? a.st.critDmg + (o.critDmg || 0) + (ins ? pm(a, 'insight', 'insCd') : 0) + (t.crack && hasSt(t, 'defDown') ? t.crack : 0) : 1);   // 碎甲擊「裂縫」
   if (qh) d *= 1 + qh;                                                 // 快手
   if (a.icWeak) d *= 1 - a.icWeak;                                     // 迎擊「牽制」
+  if (stunned && kind === 'phys' && t.stVuln) d *= 1 + t.stVuln;      // 震擊「站不穩」
+  if (stunned && a.side === 'party' && a.m && a.m.id === 'smith') d *= 1 + pm(a, 'stagger', 'stPress');   // 震擊「重壓」
   if (hasSt(a, 'dmgUp')) d *= 1 + stPow(a, 'dmgUp');                  // 振奮、鼓舞：下一次行動傷害 +
   if (o.exec && t.hp < t.maxhp * 0.3) d *= 1 + o.exec;                // 斬殺
   if (wp) d *= 1.2 + pm(a, 'weakPoint', 'wpPow');                      // 弱點專精
@@ -459,7 +465,7 @@ function pickTarget(e, how = 'one') {
   return list[list.length - 1];
 }
 // 被打到：睡著的會醒
-function onHit(t) { if (hasSt(t, 'sleep')) { clearStatus(t, 'sleep'); popup(t.x, t.y - (t.fh || 46) - 14, '醒了！', '#7ab8ff', 0.8); } }
+function onHit(t) { if (t.m && t.side === 'party') wearEq(t.m, 'armor'); if (hasSt(t, 'sleep')) { clearStatus(t, 'sleep'); popup(t.x, t.y - (t.fh || 46) - 14, '醒了！', '#7ab8ff', 0.8); } }
 function popup(x, y, text, color = '#fff', size = 1) { B.popups.push({ x, y, text, color, size, t: 0 }); }
 
 // ---------- 動作與特效 ----------
@@ -491,6 +497,7 @@ function hitFx(a, t, r, style, col) {
 // 魔法：在原地詠唱，發射魔法彈（落雷則從天上打下來），可以一次打很多個
 const ELEM_COLOR = { light: ['#fff3b0', '#ffffff'], fire: ['#ff9a3a', '#ffe08a'], wind: ['#fff27a', '#ffffff'], water: ['#8fdcff', '#ffffff'], null: ['#7ab8ff', '#e0f0ff'] };
 async function cast(a, targets, power, elem, label, matk = null, o = {}) {
+  wearWeapon(a);
   msg(label ? `${a.name}的${label}！` : `${a.name}的魔力彈！`);
   const col = ELEM_COLOR[elem] || ELEM_COLOR.null;
   a.pose = 'attack'; a.af = 0; a.glow = 1; sfx('charge');
@@ -566,7 +573,10 @@ function afterPassives(a, t, r) {
   }
 }
 
+// 出手一次武器磨損 1（同一回合打很多下只算一次）
+function wearWeapon(a) { if (a.m && a.side === 'party' && a.woreAt !== B.turn) { a.woreAt = B.turn; wearEq(a.m, 'weapon'); } }
 async function strike(a, t, power, kind, label, status = null, o = {}) {
+  wearWeapon(a);
   if (a.side === 'enemy' && t.side === 'party' && await interceptCheck(a, [t])) return;   // 迎擊、槍林：刺倒了就來不及出手
   const dir = a.side === 'party' ? -1 : 1;
   if (!o.noMsg) msg(label ? `${a.name}的${label}！` : `${a.name}的攻擊！`);
@@ -596,6 +606,8 @@ async function strike(a, t, power, kind, label, status = null, o = {}) {
     // 吸血：招式本身（大蝙蝠）或裝備的附加屬性
     if (o.stun && t.hp > 0 && Math.random() < o.stun) applyStatus(t, { type: 'stun' }, a.name, 'profStun');
     if (o.armor && t.hp > 0) applyStatus(t, { type: 'defDown', pow: o.armor, turns: 2 }, `${a.name}的破甲`, 'slashArmor');
+    if (a.side === 'party' && kind === 'phys' && t.hp > 0 && hasSt(a, 'forged') && t.side === 'enemy') applyStatus(t, { type: 'defDown', pow: stPow(a, 'forged'), turns: 2 }, `${a.name}的鍛造武器`, 'forged');   // 臨陣鍛造
+    if (a.side === 'party' && kind === 'phys' && t.hp > 0 && t.side === 'enemy' && hasPassive(a, 'stagger')) await staggerCheck(a, t);   // 震擊
     if (o.critArmor && r.crit && t.hp > 0) applyStatus(t, { type: 'defDown', pow: o.critArmor, turns: 2 }, `${a.name}的割傷`, 'daggerCut');
     if (t.hp >= 0) afterPassives(a, t, r);
     if (t.side === 'party' && t.hp > 0 && a.side === 'enemy') tauntedHit(t);
@@ -634,6 +646,17 @@ async function reflectCheck(t) {
   e.hp = Math.max(0, e.hp - d); e.flash = 1; sfx('zap'); popup(e.x, e.y - (e.fh || 40) - 6, String(d), '#ffe08a', 1);
   msg(`聖盾碎裂的光反彈到${e.name}身上！`); renderParty(); await wait(450);
   if (e.hp <= 0) await knockOut(e);
+}
+// 震擊（葛倫的被動）：物理攻擊 15% 機率讓敵人暈眩（熟練度：機率、站不穩、回氣、震裂、餘波）
+async function staggerCheck(a, t) {
+  const Q = k => pm(a, 'stagger', k);
+  if (Math.random() >= 0.15 + Q('stCh')) return;
+  if (!applyStatus(t, { type: 'stun' }, `${a.name}的震擊`, 'stagger')) return;
+  profGain(a, 'stagger');
+  if (Q('stVuln')) t.stVuln = Q('stVuln');
+  if (Q('stMp')) gainMp(a, Q('stMp'));
+  if (Q('stDef')) applyStatus(t, { type: 'defDown', pow: Q('stDef'), turns: 2 }, `${a.name}的震裂`, 'stDef');
+  if (Q('stEcho')) { const ls = B.enemies.filter(targetable), n = ls[(ls.indexOf(t) + 1) % ls.length]; if (n && n !== t) applyStatus(n, { type: 'stun', chance: Q('stEcho') }, `${a.name}的餘波`, 'stagger'); }
 }
 // 被盯上（堅守、不動如山）時被打：回氣（熟練度）、重甲的熟練度累積
 function tauntedHit(t) {
@@ -899,6 +922,7 @@ async function doAction(a) {
     if (sk.random && P('focus') && B.enemies.filter(targetable).length === 1) power *= 1 + P('focus');   // 亂舞「集中」
     // 致命一擊：一定爆擊；背刺：敵人這回合還沒行動就一定爆擊（熟練度「連鎖」：上次背刺打倒敵人，這次也一定爆擊）
     if (sk.forceCrit) o.forceCrit = true;
+    if (P('stunCrit') && hasSt(t, 'stun')) o.forceCrit = true;   // 重錘「碎骨」
     if (sk.backstab && (t.actedTurn !== B.turn || p.bsChain)) {
       o.forceCrit = true; p.bsChain = false; popup(p.x, p.y - 64, '背後！', '#ffd75a', 0.85);
       if (P('bsMp')) gainMp(p, P('bsMp'));
@@ -921,6 +945,15 @@ async function doAction(a) {
     const more = P('extra') || (P('follow') && Math.random() < P('follow') ? P('followPow') || 0.5 : 0);
     if (more) { if (!t || !targetable(t)) t = B.enemies.find(targetable); if (t) { popup(p.x, p.y - 60, '追擊', '#ffd75a', 0.85); await strike(p, t, power * more, 'phys', null, null, o); if (!t.alive) killed = true; } }
     if (a.type === 'skill' && a.skill.exhaust && !(killed && P('killFresh'))) { p.exhausted = true; p.tiredDr = P('tiredDr'); }
+    // 碎甲擊、粉碎：打中後物防下降（熟練度：更多、更久、裂縫、擴散、碎裂）
+    if (sk.armorDown && landed) {
+      const [pw, tn] = sk.armorDown, turns = tn + P('armorTurns');
+      if (t0.alive) { applyStatus(t0, { type: 'defDown', pow: pw + P('armorUp'), turns }, `${p.name}的${sk.name}`, sk.id); if (P('crack')) t0.crack = P('crack'); }
+      const ls = B.enemies.filter(targetable), nb = ls.find(e => e !== t0);
+      if (P('armorSpread') && nb) applyStatus(nb, { type: 'defDown', pow: P('armorSpread'), turns }, `${p.name}的${sk.name}（擴散）`, sk.id + 'Spread');
+      if (P('shard') && killed && nb) applyStatus(nb, { type: 'defDown', pow: P('shard'), turns: 3 }, `${p.name}的碎裂`, 'shard');
+    }
+    if (P('killMp') && killed) gainMp(p, P('killMp'));   // 重錘「回力」
     if (P('reach')) { const ls = B.enemies.filter(targetable), t2 = ls[(ls.indexOf(t0) + 1) % ls.length]; if (t2 && t2 !== t0 && ls.indexOf(t0) >= 0) await strike(p, t2, P('reach'), 'phys', null, null, o); }   // 槍兵普攻「長柄」
     if (P('trip') && landed >= hits && t0.alive) applyStatus(t0, { type: 'slow', pow: P('trip'), turns: 2 }, `${p.name}的絆步`, 'doubleTrip');   // 二連擊「絆步」
     if (sk.backstab && killed && P('bsChain')) p.bsChain = true;                                                                                 // 背刺「連鎖」
@@ -932,6 +965,50 @@ async function doAction(a) {
     msg(`${p.name}的${a.skill.name}！舉起盾牌，準備還手。`);
     p.flash = 1; p.pose = 'guard'; sfx('guard'); B.quake = 2; p.wallDef = pm(p, 'ironWall', 'wallDef'); p.wallMdef = pm(p, 'ironWall', 'wallMdef'); p.wallRegen = pm(p, 'ironWall', 'wallRegen'); applyStatus(p, { type: 'ironwall', pow: 1, turns: 2 }, a.skill.name);
     renderParty(); await wait(800); p.pose = 'idle'; return;
+  }
+  // 磨刀（鐵匠）：一個隊友下一次攻擊 +25%（熟練度：更多、爆擊率、順手、雙刃）
+  if (a.type === 'skill' && a.skill.type === 'sharpen') {
+    p.m.mp -= skillMp(p.m, a.skill);
+    const Q = k => pm(p, a.skill.id, k), t = a.target && a.target.alive ? a.target : p;
+    msg(`${p.name}的${a.skill.name}！幫${t === p ? '自己' : t.name}把武器磨得閃閃發亮。`); sfx('anvil'); p.pose = 'attack'; p.af = 1;
+    const give = u => { applyStatus(u, { type: 'dmgUp', pow: 0.25 + Q('shPow'), turns: 2 }, `${p.name}的${a.skill.name}`, 'sharpen'); if (Q('shCrit') && u.sts.dmgUp) u.sts.dmgUp.crit = Q('shCrit'); };
+    give(t);
+    if (Q('twin')) { const o2 = B.party.filter(q => q.alive && q !== t && q !== p).sort((x, y) => eff(y).atk - eff(x).atk)[0]; if (o2) give(o2); }
+    if (Q('shSelf') && t !== p) applyStatus(p, { type: 'dmgUp', pow: Q('shSelf'), turns: 2 }, `${p.name}的順手`, 'sharpenSelf');
+    renderParty(); await wait(700); p.pose = 'idle'; return;
+  }
+  // 臨陣鍛造（鐵匠）：一個隊友 3 回合物攻 +20%、攻擊附帶物防 −10%
+  if (a.type === 'skill' && a.skill.type === 'forge') {
+    p.m.mp -= skillMp(p.m, a.skill);
+    const Q = k => pm(p, a.skill.id, k), t = a.target && a.target.alive ? a.target : p, turns = 3 + Q('turns');
+    msg(`${p.name}的${a.skill.name}！叮叮噹噹——${t === p ? '自己' : t.name}的武器燒得通紅。`); sfx('anvil'); B.quake = 1; p.glow = 1;
+    for (let i = 0; i < 12; i++) B.parts.push({ x: t.x + (Math.random() - 0.5) * 24, y: t.y - 20 - Math.random() * 20, vx: (Math.random() - 0.5) * 60, vy: -30 - Math.random() * 40, t: 0, life: 0.5, c: ['#ffb347', '#ff6a2a', '#fff3b0'][i % 3], s: 1, g: 60 });
+    applyStatus(t, { type: 'atkUp', pow: 0.2 + Q('fwPow'), turns }, `${p.name}的${a.skill.name}`, 'forgeWeapon');
+    applyStatus(t, { type: 'forged', pow: 0.1 + Q('fwArmor'), turns }, `${p.name}的${a.skill.name}`, 'forgeWeapon');
+    if (Q('fwCrit') && t.sts.forged) t.sts.forged.crit = Q('fwCrit');
+    renderParty(); await wait(800); p.glow = 0; return;
+  }
+  // 千鈞錘（鐵匠）：這回合舉錘蓄力，下回合砸下
+  if (a.type === 'skill' && a.skill.type === 'charge') {
+    p.m.mp -= skillMp(p.m, a.skill);
+    p.charging = { skill: a.skill, target: a.target };
+    msg(`${p.name}高高舉起鍛造錘……！（下一回合砸下）`); sfx('charge'); p.glow = 1; p.flash = 0.6;
+    popup(p.x, p.y - (p.fh || 46) - 6, '蓄力', '#ff9a6a', 0.9);
+    renderParty(); await wait(800); return;
+  }
+  if (a.type === 'slam') {
+    const c = p.charging; p.charging = null; p.glow = 0;
+    if (!c) return;
+    const sk = c.skill, P = k => pm(p, sk.id, k);
+    let t = c.target; if (!t || !targetable(t)) t = B.enemies.find(targetable);
+    if (!t) { msg(`${p.name}把錘子放了下來……沒有目標了。`); await wait(500); return; }
+    B.quake = 4;
+    await strike(p, t, sk.power * (1 + P('pow')), 'phys', sk.name, { type: 'stun' }, { crit: P('crit') });
+    if (P('quake')) for (const e of B.enemies.filter(e => targetable(e) && e !== t)) {
+      const r = calcDamage(p, e, sk.power * (1 + P('pow')) * P('quake'), 'phys', null, null, {}); e.hp = Math.max(0, e.hp - r.dmg); hitFx(p, e, r, 'blunt'); onHit(e);
+      if (e.hp <= 0) await knockOut(e); else applyStatus(e, { type: 'stun', chance: 0.3 }, `${p.name}的震地`, 'quake');
+    }
+    renderParty(); return;
   }
   // 挑釁（劍士）、堅守（槍兵）：熟練度照各自的招
   if (a.type === 'skill' && a.skill.type === 'taunt') {

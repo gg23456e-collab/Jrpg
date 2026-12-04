@@ -16,7 +16,11 @@ async function fieldMenu(opt = {}) {
   if (S.choice || S.busy || S.dialog || B.on) return;
   sfx('ok');
   PUI.mode = opt.skill ? 'skill' : null; PUI.slot = null; PUI.hover = null;
-  const tabs = [jTabBag(), jTabParty(), jTabBook(), jTabSystem()];
+  const tabs = [jTabBag(), jTabParty(), jTabBook()];
+  // 葛倫學了「野外修理／野外分解」：手記裡多出修理、分解分頁（巧手修復、多拆一點在這裡才有效）
+  if (hasCraft('fieldRepair')) tabs.push({ ...tabRepair(null, null, true), sub: '葛倫動手', line: '「拿來吧，工具都帶著。」' });
+  if (hasCraft('fieldSalvage')) tabs.push({ ...tabSalvage(null, null, true), sub: '葛倫動手' });
+  tabs.push(jTabSystem());
   await npcWindow({ title: '冒險手記', npc: null, accent: S.map && S.map.dungeon ? 'dungeon' : 'journal', start: opt.skill ? 1 : Math.min(S.menuTab || 0, tabs.length - 1), onTab: t => S.menuTab = t,
     money: () => `你的錢 <b>${S.gold}</b> G<br><small>背包 ${usedSlots()}/${bagCap()}</small>`, tabs });
 }
@@ -26,7 +30,7 @@ function jTabBag() {
     name: '背包', sub: '道具・素材', line: '點兩下可以直接使用。上鎖的東西不會被賣掉或丟掉。',
     chips: BAG_TABS,
     extra: () => ({ label: `排序：${S.sortQ ? '品質' : '種類'}`, run: () => { S.sortQ = !S.sortQ; } }),
-    items: c => sortBag(S.bag.filter(s => bagTabOf(s) === c)).map(s => ({ label: pwLabel(s), right: '×' + s.n, s })),
+    items: c => sortBag(S.bag.filter(s => bagTabOf(s) === c)).map(s => ({ label: pwLabel(s), right: typeOf(s) === 'equip' && hasDur(s) ? durRight(s) : '×' + s.n, s })),
     empty: '這一類沒有東西。',
     detail: (it, W) => {
       const d = ITEMS[it.s.id];
@@ -114,7 +118,7 @@ function jTabParty() {
       const scars = `<span class="cs-scars" title="傷痕">${[0, 1, 2].map(i => `<i class="${i < (m.scars || 0) ? 'on' : ''}"></i>`).join('')}</span>`;
       const eq = EQ_GRID.map((k, i) => { const e = m.eq[k];
         const nm = e ? pwLabel(e).replace(/<i class="ico[^>]*><\/i>/, '') : k === 'offhand' && twoHanded(m) ? '雙手武器' : '';
-        return `<button class="cs-slot${e ? '' : ' empty'}${PUI.mode === 'eq' && PUI.slot === k ? ' on' : ''}" data-eqslot="${k}" title="${SLOTS[k]}${e ? '：' + itemName(e) : ''}"><small>${SLOTS[k]}</small>${e ? iconHtml(e) : `<i class="cs-ghost" style="--i:${SLOT_GHOST[k]}"></i>`}<span>${nm}</span>${eqDot(m, k) ? '<i class="pw-dot cs-eqdot" title="背包裡有可以裝的"></i>' : ''}</button>`; }).join('');
+        return `<button class="cs-slot${e ? '' : ' empty'}${PUI.mode === 'eq' && PUI.slot === k ? ' on' : ''}" data-eqslot="${k}" title="${SLOTS[k]}${e ? '：' + itemName(e) : ''}"><small>${SLOTS[k]}</small>${e ? iconHtml(e) : `<i class="cs-ghost" style="--i:${SLOT_GHOST[k]}"></i>`}<span>${nm}</span>${e && hasDur(e) ? durBar(e) : ''}${eqDot(m, k) ? '<i class="pw-dot cs-eqdot" title="背包裡有可以裝的"></i>' : ''}</button>`; }).join('');
       const sk = slotsOf(m).active.filter(id => SKILLS[id]).map(id => { const k = { id, ...SKILLS[id] }; return `<div class="cs-skill"><b>${k.name}</b><small>MP ${skillMp(m, k)}　${skillCdText(k)}${PROF[id] ? `　熟練 Lv${profLv(m, id)}${profPending(m, id) ? '<i class="pw-dot"></i>' : ''}` : ''}</small><span>${k.desc}</span></div>`; }).join('');
       const rep = m.id === 'allen' && S.rep && (S.rep.mercy || S.rep.ruthless) ? `<div class="cs-box"><h4>名聲</h4><div class="cs-kv"><span>放過求饒的怪物</span><b>${S.rep.mercy || 0} 次</b><span>打倒求饒的怪物</span><b>${S.rep.ruthless || 0} 次</b></div></div>` : '';
       return `<div class="cs">

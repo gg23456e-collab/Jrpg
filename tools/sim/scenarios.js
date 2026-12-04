@@ -145,6 +145,34 @@ SC['洛克木樁'] = {
   })),
 };
 
+SC['鐵匠點法'] = {
+  desc: '比較葛倫（鐵匠）的點法；其他人固定平均點。鍛造路不影響戰鬥，所以不比',
+  focus: 'smith',
+  sections: [
+    { name: 'Lv10 艾倫＋葛倫・遺跡深處（怪 Lv7～9）', lv: 10, map: 'ruin3', party: ['allen', 'smith'] },
+    { name: 'Lv10 艾倫＋莉雅＋葛倫・遺跡深處（怪 Lv7～9）', lv: 10, map: 'ruin3', party: ['allen', 'lia', 'smith'] },
+    { name: 'Lv10 艾倫＋莉雅＋布羅＋葛倫・遺跡深處（怪 Lv7～9）', lv: 10, map: 'ruin3', party: ['allen', 'lia', 'bro', 'smith'] },
+  ],
+  rows: [
+    { name: '只有中心', heroes: { smith: { tree: [] } } },
+    { name: '重錘', heroes: { smith: { tree: ['h', 'b', 'f'] } } },
+    { name: '破甲', heroes: { smith: { tree: ['b', 'h', 'f'] } } },
+    { name: '鍛冶', heroes: { smith: { tree: ['f', 'h', 'b'] } } },
+    { name: '平均點', heroes: { smith: { tree: 'rr' } } },
+  ],
+};
+
+SC['葛倫木樁'] = {
+  desc: '葛倫 Lv10 技能盤全點、熟練度沒練，攻擊招式單獨對木樁打 10 回合（木樁像 Lv8 骷髏兵）',
+  focus: 'smith',
+  sections: [
+    { name: '單體木樁（像 Lv8 骷髏兵）', lv: 10, party: ['smith'], dummy: { like: 'skeleton', n: 1, lv: 8 }, turns: 10 },
+  ],
+  rows: ['attack', 'smash', 'crushArmor', 'mightyHammer', 'shatter'].map(id => ({
+    name: id, hero: 'smith', skill: id, heroes: { smith: { tree: { nodes: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'h7', 'h8', 'h9', 'b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9', 'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9', 'core'] }, slots: { active: id === 'attack' ? [] : [id], passive: [] } } },
+  })),
+};
+
 // 壓力測試：同一件事用三種不同的壓力測，三種結論一樣才算數（只當警報，不能單獨拿來決定數字）
 //   等級：怪物硬拉高等（Lv15／Lv20，遊戲裡沒有，是用成長公式推的）
 //   數量：怪物原本的等級，但每場都是 5 隻（上限）
@@ -209,4 +237,11 @@ SC['槍兵壓力測試'] = {
   focus: 'guard', showTaken: true,
   sections: PRESSURE({ name: '艾倫＋莉雅＋洛克', party: ['allen', 'lia', 'guard'] }),
   rows: SC['槍兵點法'].rows.filter(r => r.name !== '平均點'),
+};
+
+SC['鐵匠壓力測試'] = {
+  desc: '艾倫＋莉雅＋葛倫，三種壓力（等級／數量／連戰）看葛倫各點法；艾倫、莉雅固定平均點',
+  focus: 'smith',
+  sections: PRESSURE({ name: '艾倫＋莉雅＋葛倫', party: ['allen', 'lia', 'smith'] }),
+  rows: SC['鐵匠點法'].rows.filter(r => r.name !== '平均點'),
 };

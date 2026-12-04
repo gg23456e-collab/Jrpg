@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.19.0';
-const VERSION_NOTE = '洛克（槍兵）的技能盤：長槍、迎擊、守護';
+const VERSION = 'v0.20.0';
+const VERSION_NOTE = '葛倫（鐵匠）的技能盤、裝備耐久度';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -429,7 +429,7 @@ const HEROES = {
     name: '葛倫', sheet: 'smith_b', walk: 'smith', job: '鐵匠', race: '矮人', aff: 18, joinLv: 5,
     base: { hp: 100, mp: 10, atk: 19, matk: 2, def: 10, mdef: 5, spd: 6 },
     grow: { hp: 12, mp: 1, atk: 2.6, matk: 0.3, def: 1.5, mdef: 0.8, spd: 0.6 },
-    skills: ['smash'], taunt: 110,
+    skills: ['smash'], tree: 'smith', taunt: 110,
   },
 };
 // 升級需要的經驗值
@@ -465,6 +465,11 @@ const SKILLS = {
   bladeDance: { name: '亂舞', mp: 8, cd: 2, type: 'phys', power: 0.55, hits: 4, random: true, target: 'all', desc: '連砍 4 下，每下打隨機一個敵人，物攻 ×0.55' },
   deadly: { name: '致命一擊', mp: 8, cd: 2, type: 'phys', power: 2.4, forceCrit: true, target: 'enemy', desc: '瞄準要害，一定爆擊，物攻 ×2.4' },
   smokeBomb: { name: '煙霧彈', mp: 10, cd: 3, type: 'blind', power: 0.4, target: 'all', chance: 0.7, turns: 2, desc: '丟出煙霧彈，炸到全部敵人（物攻 ×0.4），70% 機率失明 2 回合' },
+  crushArmor: { name: '碎甲擊', mp: 3, type: 'phys', power: 1.2, armorDown: [0.25, 3], target: 'enemy', desc: '敲碎敵人的盔甲：物攻 ×1.2，物防 −25%（3 回合）' },
+  sharpen: { name: '磨刀', mp: 2, type: 'sharpen', target: 'ally', desc: '幫一個隊友磨利武器：他下一次攻擊傷害 +25%' },
+  mightyHammer: { name: '千鈞錘', mp: 6, cd: 3, type: 'charge', power: 3.5, target: 'enemy', desc: '這回合舉錘蓄力，下一回合砸下：物攻 ×3.5，一定暈眩（蓄力時被打倒就沒了）' },
+  shatter: { name: '粉碎', mp: 6, cd: 3, type: 'phys', power: 1.4, armorDown: [0.5, 3], target: 'enemy', desc: '把盔甲整個打碎：物攻 ×1.4，物防 −50%（3 回合）' },
+  forgeWeapon: { name: '臨陣鍛造', mp: 5, cd: 3, type: 'forge', target: 'ally', desc: '當場替一個隊友加工武器：3 回合物攻 +20%，攻擊時順便讓敵人物防 −10%' },
   smash: { name: '重錘', mp: 4, type: 'phys', power: 2.0, target: 'enemy', desc: '用鍛造錘全力一擊，物攻 ×2.0' },
 };
 

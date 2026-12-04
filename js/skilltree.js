@@ -18,6 +18,7 @@ const PASSIVES = {
   blessing: { name: '神佑', desc: '治療 HP 低於 30% 的隊友時，效果 +30%' },
   weakPoint: { name: '弱點專精', desc: '打到弱點時，傷害再 +20%' },
   exploit: { name: '趁虛而入', desc: '敵人身上有異常狀態時，魔法打牠傷害 +20%' },
+  stagger: { name: '震擊', desc: '葛倫的物理攻擊有 15% 機率讓敵人暈眩' },
   intercept: { name: '迎擊', desc: '敵人要打隊友時，25% 機率洛克先刺牠一下（物攻 ×0.6，每回合 1 次）；刺倒的敵人來不及出手' },
   heavyArmor: { name: '重甲', desc: '被盯上（堅守、不動如山）的那幾回合，物防、魔防 +30%' },
   quickHands: { name: '快手', desc: '比目標快越多，物理傷害越高：每快 5 點 +5%，最多 +30%' },
@@ -176,11 +177,45 @@ TREES.lancer = {
   },
   dirs: { l: { ang: -90, name: '長槍', desc: '物攻、爆擊，主動刺過去；大技：貫穿（一槍刺穿一排）' }, x: { ang: 150, name: '迎擊', desc: '物攻、物防，敵人要打隊友時先刺牠；大技：槍林' }, w: { ang: 30, name: '守護', desc: 'HP、物防、魔防，把攻擊吸到自己身上；大技：不動如山' } },
 };
+// 鐵匠：重錘（重擊、暈眩）往上／破甲（降物防）左下／鍛冶（幫隊友加工武器）右下／鍛造（修理、分解，非戰鬥）往下
+// 手藝格（craft）：不是技能也不是被動，不佔技能欄；點了就有效
+const CRAFTS = {
+  fieldRepair: { name: '野外修理', desc: '在冒險手記的背包裡，葛倫可以修理破損的裝備、補滿耐久（費用跟鐵匠鋪一樣）', big: true },
+  repairCost: { name: '修理費 −20%', desc: '葛倫在隊上時，修理費 −20%（鐵匠鋪也算）' },
+  fieldSalvage: { name: '野外分解', desc: '在冒險手記的背包裡，葛倫可以把裝備分解成素材', big: true },
+  salvageBonus: { name: '多拆一點', desc: '葛倫分解時，30% 機率多拿 1 個素材' },
+  fineRepair: { name: '巧手修復', desc: '葛倫修理破損裝備時，修出精良以上的機率提高（15% → 30%）', big: true },
+};
+const hasCraft = id => (S.party || []).some(m => m.id === 'smith' && treeOf(m) && learnedNodes(m).some(n => n.craft === id));
+TREES.smith = {
+  name: '鐵匠', center: ['attack', 'smash0', 'core'],
+  nodes: [
+    { id: 'attack', type: 'start', path: 'core', i: 0, name: '普攻', free: true, icon: 'hammerAttack', prof: 'hammerAttack' },
+    { id: 'smash0', type: 'start', path: 'core', i: 0, skill: 'smash', free: true },
+    { id: 'core', type: 'stat', path: 'core', i: 0, prev: 'root', stat: { hp: 6 } },
+    ...treePath('h', [{ type: 'stat', stat: { atk: 1 } }, { type: 'stat', stat: { hp: 5 } }, { type: 'stat', stat: { atk: 1 } },
+      { type: 'passive', passive: 'stagger' }, { type: 'stat', stat: { atk: 1 } }, { type: 'stat', stat: { hp: 5 } },
+      { type: 'mid', stat: { atk: 3 } }, { type: 'stat', stat: { atk: 1 } }, { type: 'big', skill: 'mightyHammer' }]),
+    ...treePath('b', [{ type: 'stat', stat: { atk: 1 } }, { type: 'stat', stat: { spd: 1 } }, { type: 'stat', stat: { atk: 1 } },
+      { type: 'skill', skill: 'crushArmor' }, { type: 'stat', stat: { spd: 1 } }, { type: 'stat', stat: { atk: 1 } },
+      { type: 'mid', stat: { spd: 3 } }, { type: 'stat', stat: { atk: 1 } }, { type: 'big', skill: 'shatter' }]),
+    ...treePath('f', [{ type: 'stat', stat: { mp: 2 } }, { type: 'stat', stat: { def: 1 } }, { type: 'stat', stat: { mp: 2 } },
+      { type: 'skill', skill: 'sharpen' }, { type: 'stat', stat: { def: 1 } }, { type: 'stat', stat: { mp: 2 } },
+      { type: 'mid', stat: { mp: 6 } }, { type: 'stat', stat: { def: 1 } }, { type: 'big', skill: 'forgeWeapon' }]),
+    ...treePath('z', [{ type: 'craft', craft: 'fieldRepair' }, { type: 'craftS', craft: 'repairCost' }, { type: 'craft', craft: 'fieldSalvage' },
+      { type: 'craftS', craft: 'salvageBonus' }, { type: 'craft', craft: 'fineRepair' }]).map((n, i) => i ? n : { ...n, prev: 'core' }),
+  ],
+  // 星座：熊（千鈞錘在高舉的熊掌）／犀牛（粉碎在角）／火蜥蜴（臨陣鍛造在尾巴的火焰）／鐵砧（巧手修復在砧頂）——線稿還沒來，先用暫時的位置
+  shapes: {
+    z: { rect: [-70, 92, 140, 112], label: [-96, 170], pts: [[0.5, 0.0], [0.15, 0.3], [0.5, 0.5], [0.85, 0.75], [0.5, 1.0]], tx: {} },
+  },
+  dirs: { h: { ang: -90, name: '重錘', desc: '物攻、HP，砸得重還會讓敵人暈眩；大技：千鈞錘（蓄力一回合再砸）' }, b: { ang: 150, name: '破甲', desc: '物攻、速度，敲碎敵人的盔甲讓大家打更痛；大技：粉碎' }, f: { ang: 30, name: '鍛冶', desc: 'MP、物防，當場幫隊友磨刀、加工武器；大技：臨陣鍛造' }, z: { ang: 90, name: '鍛造', desc: '不是戰鬥用的：在野外修理、分解裝備' } },
+};
 // 普攻的熟練度：每個職業的普攻不一樣（魔法師＝法杖）
 const atkProf = m => { const tr = treeOf(m), n = tr && nodeOf(tr, 'attack'); return (n && n.prof) || 'attack'; };
 const treeOf = m => HEROES[m.id].tree && TREES[HEROES[m.id].tree];
 const nodeOf = (tr, id) => tr.nodes.find(n => n.id === id);
-const nodeName = n => n.name || (n.skill ? SKILLS[n.skill].name : n.passive ? PASSIVES[n.passive].name : Object.entries(n.stat).map(([k, v]) => treeStatText(k, v)).join('、'));
+const nodeName = n => n.name || (n.skill ? SKILLS[n.skill].name : n.passive ? PASSIVES[n.passive].name : n.craft ? CRAFTS[n.craft].name : Object.entries(n.stat).map(([k, v]) => treeStatText(k, v)).join('、'));
 // 學會的格子（一開始就有的也算）
 function learnedNodes(m) {
   const tr = treeOf(m); if (!tr) return [];
@@ -213,9 +248,12 @@ function autoTree(m, order = 'rr') {
   const tr = treeOf(m); m.tree = [];
   if (!tr) return;
   const pts = m.lv - 1, dirs = Object.keys(tr.dirs);
-  if (order === 'rr') { for (let i = 1; m.tree.length < pts && i <= 9; i++) for (const d of dirs) if (m.tree.length < pts) m.tree.push(d + i); }
-  else for (const d of order) for (let i = 1; i <= 9 && m.tree.length < pts; i++) m.tree.push(d + i);
-  if (m.tree.length < pts) m.tree.push('core');
+  const ok = id => !!nodeOf(tr, id);   // 鍛造路只有 5 格
+  if (order === 'rr') dirs.splice(0, dirs.length, ...dirs.filter(d => !tr.nodes.some(n => n.path === d && n.craft)));   // 輪流點只點戰鬥路
+  else if (order.includes('z') && pts > 0) m.tree.push('core');                                               // 鍛造路接在中心小點後面
+  if (order === 'rr') { for (let i = 1; m.tree.length < pts && i <= 9; i++) for (const d of dirs) if (m.tree.length < pts && ok(d + i)) m.tree.push(d + i); }
+  else for (const d of order) for (let i = 1; i <= 9 && m.tree.length < pts; i++) if (ok(d + i)) m.tree.push(d + i);
+  if (m.tree.length < pts && !m.tree.includes('core')) m.tree.push('core');
 }
 function slotsOf(m) {
   if (!treeOf(m)) return { active: HEROES[m.id].skills || [], passive: [] };
@@ -268,12 +306,12 @@ function nodeState(m, n) {
   if (SKUI.pending.includes(n.id)) return 'pend';
   return canLearn(m, n, SKUI.pending) ? 'can' : 'off';
 }
-const NODE_R = { start: 20, stat: 9, mid: 15, skill: 20, passive: 20, big: 25 };
+const NODE_R = { start: 20, stat: 9, mid: 15, skill: 20, passive: 20, big: 25, craft: 18, craftS: 12 };
 // GPT 畫的外框（小點／中型點／技能／大技 × 鎖住／可以點／學會）和圖示
-const NODE_FRAME = { stat: 'fs', mid: 'fm', skill: 'fk', passive: 'fk', start: 'fk', big: 'fb' };
-const NODE_ICON = n => n.icon || (n.id === 'attack' ? 'attack' : n.skill || n.passive || Object.keys(n.stat || {})[0]);
-const ICON_K = { stat: 0.52, mid: 0.5, skill: 0.62, passive: 0.62, start: 0.62, big: 0.6 };
-const NODE_KIND = { start: '起點', stat: '小點', mid: '中型點', skill: '主動技', passive: '被動技', big: '大技' };
+const NODE_FRAME = { stat: 'fs', mid: 'fm', skill: 'fk', passive: 'fk', start: 'fk', big: 'fb', craft: 'fk', craftS: 'fm' };
+const NODE_ICON = n => n.icon || (n.id === 'attack' ? 'attack' : n.skill || n.passive || n.craft || Object.keys(n.stat || {})[0]);
+const ICON_K = { stat: 0.52, mid: 0.5, skill: 0.62, passive: 0.62, start: 0.62, big: 0.6, craft: 0.62, craftS: 0.56 };
+const NODE_KIND = { start: '起點', stat: '小點', mid: '中型點', skill: '主動技', passive: '被動技', big: '大技', craft: '手藝（非戰鬥）', craftS: '手藝（非戰鬥）' };
 function icon(n, x, y, r, st) {
   const id = NODE_ICON(n); if (!id) return '';
   const k = r * 2 * ICON_K[n.type];
@@ -284,13 +322,13 @@ function icon(n, x, y, r, st) {
 const skillCd = (m, s) => Math.max(0, (s.cd || 0) - (m && s.id ? pm(m, s.id, 'cdCut') : 0));
 const skillCdText = (k, m) => { const c = m ? skillCd(m, k) : k.cd; return c ? `冷卻 ${c} 回合${c < k.cd ? `（原本 ${k.cd}）` : ''}` : k.exhaust ? '冷卻：用完下回合休息' : '冷卻：無'; };
 // 技能的詳細規格：種類、打誰、屬性、威力、MP、冷卻
-const SK_KIND = { phys: '物理', magic: '魔法', heal: '治療', mist: '魔法（異常狀態）', taunt: '輔助', ironwall: '輔助', spearWall: '架勢', immovable: '輔助', blind: '物理＋異常狀態' };
+const SK_KIND = { phys: '物理', magic: '魔法', heal: '治療', mist: '魔法（異常狀態）', taunt: '輔助', ironwall: '輔助', spearWall: '架勢', immovable: '輔助', sharpen: '輔助', forge: '輔助', charge: '物理（蓄力一回合）', blind: '物理＋異常狀態' };
 const SK_TARGET = { enemy: '一個敵人', all: '全部敵人', self: '自己', ally: '一個隊友', allAlly: '全體隊友' };
 function skillSpec(id, m) {
   const k = { id, ...SKILLS[id] }, rows = [];
   rows.push(['種類', SK_KIND[k.type] || '其他'], ['對象', SK_TARGET[k.target] || '—']);
   if (k.elem) rows.push(['屬性', ELEM_NAME[k.elem] || k.elem]);
-  if (k.power) rows.push(['威力', `${k.type === 'phys' || k.type === 'blind' || k.type === 'spearWall' ? '物攻' : '魔攻'} ×${k.power}${k.hits ? `，${k.hits} 下` : ''}${k.type === 'heal' ? ' + 10' : ''}`]);
+  if (k.power) rows.push(['威力', `${k.type === 'phys' || k.type === 'blind' || k.type === 'spearWall' || k.type === 'charge' ? '物攻' : '魔攻'} ×${k.power}${k.hits ? `，${k.hits} 下` : ''}${k.type === 'heal' ? ' + 10' : ''}`]);
   const mp = m ? skillMp(m, k) : k.mp;
   rows.push(['MP', `${mp}${mp < k.mp ? `（原本 ${k.mp}）` : ''}`], ['冷卻', skillCdText(k, m).replace(/^冷卻[ ：]?/, '')]);
   if (PROF[id] && m) rows.push(['熟練度', `Lv ${profLv(m, id)}`]);
@@ -307,6 +345,7 @@ function nodeDesc(n) {
   if (n.id === 'attack') return '普通攻擊。一開始就會。';
   if (n.skill) { const k = SKILLS[n.skill], m = SKUI.who, mp = m ? skillMp(m, { id: n.skill, ...k }) : k.mp; return `${k.desc}（MP ${mp}${mp < k.mp ? `，原本 ${k.mp}` : ''}；${skillCdText({ id: n.skill, ...k }, m)}）`; }
   if (n.passive) return PASSIVES[n.passive].desc;
+  if (n.craft) return CRAFTS[n.craft].desc;
   return Object.entries(n.stat).map(([k, v]) => treeStatText(k, v)).join('、');
 }
 // 還不能點的格子：沿這條路還差幾格（每格 1 點）
@@ -358,7 +397,7 @@ const skillBoard = {
         // 名字放哪邊：圖案裡有指定就照指定，沒有的話中心的放右邊、其他放下面
         const sh = tr.shapes && tr.shapes[n.path], side = (sh && sh.tx && sh.tx[n.i]) || (n.path === 'core' || n.path === 'a' ? 'r' : 'b');
         const nm = nodeName(n);
-        const label = !(n.skill || n.passive || n.id === 'attack') ? ''
+        const label = !(n.skill || n.passive || n.id === 'attack' || (n.craft && CRAFTS[n.craft].big)) ? ''
           : side === 'r' ? `<text x="${x + r + 7}" y="${y + 5}" class="sk-tx ${st}" style="text-anchor:start">${nm}</text>`
           : side === 'l' ? `<text x="${x - r - 7}" y="${y + 5}" class="sk-tx ${st}" style="text-anchor:end">${nm}</text>`
           : `<text x="${x}" y="${y + r + 14}" class="sk-tx ${st}">${nm}</text>`;
@@ -370,9 +409,9 @@ const skillBoard = {
       for (const [k, d] of Object.entries(tr.dirs)) {
         const sh = tr.shapes && tr.shapes[k];
         if (!sh) { const a = d.ang * Math.PI / 180, [x, y] = pos[k + '2']; dirs.push(`<text x="${Math.round(x - Math.sin(a) * 34)}" y="${Math.round(y + Math.cos(a) * 34) + 5}" class="sk-dir">${d.name}</text>`); continue; }
-        const lit = learned(k) / 9;
+        const lit = learned(k) / tr.nodes.filter(n => n.path === k).length;
         dirs.push(`<text x="${sh.label[0]}" y="${sh.label[1]}" class="sk-dir">${d.name}</text>`);
-        art.push(`<image href="assets/ui/${sh.img}.png" x="${sh.rect[0]}" y="${sh.rect[1]}" width="${sh.rect[2]}" height="${sh.rect[3]}" preserveAspectRatio="none" class="sk-art" opacity="${(0.1 + lit * 0.35).toFixed(2)}"/>`);
+        if (sh.img) art.push(`<image href="assets/ui/${sh.img}.png" x="${sh.rect[0]}" y="${sh.rect[1]}" width="${sh.rect[2]}" height="${sh.rect[3]}" preserveAspectRatio="none" class="sk-art" opacity="${(0.1 + lit * 0.35).toFixed(2)}"/>`);
         for (const [a, b] of sh.dl || []) {
           const P = q => typeof q === 'number' ? pos[k + q] : pos[k + q], on = typeof a === 'number' && nodeState(m, nodeOf(tr, k + a)) === 'on';
           const [x1, y1] = P(a), [x2, y2] = P(b); deco.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="sk-dl${on ? ' on' : ''}"/>`);

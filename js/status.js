@@ -28,6 +28,7 @@ const STATUS = {
   guardUp: { name: '舉盾', icon: 9, pow: 0.5, turns: 3, col: '#9fd0ff', text: s => `下一次受到的物理傷害 −${pc(s.pow)}` },
   mbarrier: { name: '魔力屏障', icon: 11, pow: 0.5, turns: 2, col: '#b8a0ff', text: s => `受到的魔法傷害 −${pc(s.pow)}` },
   stone: { name: '石化', icon: 9, pow: 0.8, turns: 2, col: '#c8c8d0', text: s => `受到的物理傷害 −${pc(s.pow)}，這回合不攻擊` },
+  forged: { name: '臨陣鍛造', icon: 8, pow: 0.1, turns: 3, col: '#ff9a4a', text: s => `攻擊時讓敵人物防 −${pc(s.pow)}` },
   spearWall: { name: '槍林', icon: 9, pow: 0.8, turns: 2, col: '#ffd75a', text: () => '要打隊友的敵人會先被刺一下' },
   immovable: { name: '不動如山', icon: 9, pow: 0.4, turns: 2, col: '#9fd0ff', text: s => `受到的傷害 −${pc(s.pow)}` },
   ironwall: { name: '鐵壁', icon: 9, pow: 1, turns: 2, col: '#ffd75a', text: () => '物防 ×2，被打就反擊' },

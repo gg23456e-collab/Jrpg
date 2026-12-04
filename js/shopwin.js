@@ -287,35 +287,43 @@ function tabBuyback(id, W) {
     },
   };
 }
-function tabRepair(n, W) {
+// 修理、分解：鐵匠鋪用；field＝冒險手記裡葛倫自己動手（巧手修復、多拆一點）
+const ownerTag = m => m ? `<small class="pw-own" data-s="${heroName(m)}">（${heroName(m)}身上）</small>` : '';
+function tabRepair(n, W, field = false) {
+  const fine = field && hasCraft('fineRepair');
+  const line = field ? '「拿來吧，帶著工具呢。」' : '「壞了就拿來，能修的我都修。偶爾會有驚喜。」';
+  const worn = () => repairTargets().filter(x => x.s.g !== 0);
   return {
-    name: '修理', sub: '破損的裝備', line: '「壞了就拿來，能修的我都修。偶爾會有驚喜。」',
-    items: () => S.bag.filter(s => typeOf(s) === 'equip' && s.g === 0).map(s => ({ label: pwLabel(s), right: `${repairCost(s)} G`, s })),
-    empty: '沒有破損的裝備。',
-    detail: it => pwDetail(it.s, '<span class="pw-d">大部分會修成「一般」，偶爾會修出好東西。</span>'),
-    action: it => {
-      const s = it.s, cost = repairCost(s);
+    name: '修理', sub: '破損・耐久', line,
+    items: () => repairTargets().map(x => ({ label: pwLabel(x.s) + ownerTag(x.m), right: `${repairCost(x.s)} G`, s: x.s, m: x.m })),
+    empty: '沒有要修的裝備。',
+    extra: () => { const l = worn(); if (l.length < 2) return null; const c = l.reduce((t, x) => t + repairCost(x.s), 0);
+      return { label: `全部補滿耐久（${c} G）`, confirm: `再按一次：付 ${c} G`, run: w => { if (S.gold < c) return w.say('錢不夠。'); S.gold -= c; for (const x of l) doRepair(x.s); sfx('anvil'); w.say(`${l.length} 件都補好了。（${c} G）`); } }; },
+    detail: it => pwDetail(it.s, it.s.g === 0 ? `<span class="pw-d">大部分會修成「一般」，偶爾會修出好東西${fine ? '（巧手修復：機率比較高）' : ''}。耐久會補滿。</span>` : '<span class="pw-d">把耐久補滿，數值恢復正常。</span>'),
+    action: (it, w) => {
+      const s = it.s, cost = repairCost(s), say = t => (w || W).say(t);
       return { label: '修理', total: () => `修理費 <b>${cost}</b> G`, why: S.gold < cost ? '錢不夠' : null, run: async () => {
         S.gold -= cost;
-        const x = Math.random(), g = ITEMS[s.id].repairRare && x < 0.02 ? 3 : x < 0.15 ? 2 : 1;
-        s.g = g; s.aff = rollAffixes(g);
+        const g = doRepair(s, fine);
         sfx(g > 1 ? 'levelup' : 'anvil');
-        W.say(g === 3 ? `……喂，這把底子不得了。修好了，是「稀有」的好東西。（${itemName(s)}）` : g === 2 ? `喔？以前應該是好貨。修好了，「精良」等級。（${itemName(s)}）` : `修好了。普通的貨色，堪用。（${itemName(s)}）`);
+        if (g == null) return say(`耐久補滿了。（${itemName(s)}）`);
+        say(g === 3 ? `……喂，這把底子不得了。修好了，是「稀有」的好東西。（${itemName(s)}）` : g === 2 ? `喔？以前應該是好貨。修好了，「精良」等級。（${itemName(s)}）` : `修好了。普通的貨色，堪用。（${itemName(s)}）`);
       } };
     },
   };
 }
-function tabSalvage(n, W) {
+function tabSalvage(n, W, field = false) {
+  const bonus = field && hasCraft('salvageBonus');
   return {
     name: '分解', sub: '變回素材', line: '「拆了能拿回一點材料，裝備就沒了喔。」',
     items: () => sortBag(S.bag.filter(s => typeOf(s) === 'equip')).map(s => ({ label: pwLabel(s), right: ITEMS[s.id].salvage.map(([k, c]) => `${ITEMS[k].name}×${c}`).join(' '), off: s.lock, s })),
     empty: '背包裡沒有裝備。',
-    detail: it => pwDetail(it.s, `<span class="pw-d">分解後得到：${ITEMS[it.s.id].salvage.map(([k, c]) => `${ITEMS[k].name} ×${c}`).join('、')}${it.s.g >= 2 ? '（品質比較好）' : ''}</span><span class="pw-d down">裝備會消失</span>`),
-    action: it => ({ label: '分解', confirm: '確定分解？', why: it.s.lock ? '上鎖了' : null, run: async () => {
+    detail: it => pwDetail(it.s, `<span class="pw-d">分解後得到：${ITEMS[it.s.id].salvage.map(([k, c]) => `${ITEMS[k].name} ×${c}`).join('、')}${it.s.g >= 2 ? '（品質比較好）' : ''}${bonus ? '（多拆一點：有機會多 1 個）' : ''}</span><span class="pw-d down">裝備會消失</span>`),
+    action: (it, w) => ({ label: '分解', confirm: '確定分解？', why: it.s.lock ? '上鎖了' : null, run: async () => {
       const s = it.s; removeFrom(s, 1);
-      const got = ITEMS[s.id].salvage.map(([k, c]) => makeStack(k, c, { q: s.g >= 2 ? 2 : 1 }));
+      const got = salvageOut(s, bonus);
       const lost = []; for (const x of got) if (addItem(x)) lost.push(ITEMS[x.id].name);
-      sfx('anvil'); W.say(`拆好了。得到 ${got.map(x => itemName(x) + ' ×' + x.n).join('、')}${lost.length ? `（背包滿了，${lost.join('、')}放不下）` : ''}`);
+      sfx('anvil'); (w || W).say(`拆好了。得到 ${got.map(x => itemName(x) + ' ×' + x.n).join('、')}${lost.length ? `（背包滿了，${lost.join('、')}放不下）` : ''}`);
     } }),
   };
 }

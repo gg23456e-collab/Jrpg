@@ -126,7 +126,7 @@ function cellOf(sc, res, s, r, n) {
   return { per, skills, taken: takenAll ? takenMe / takenAll : null, absorb: absorb / Math.max(1, fights), fails: gs.reduce((o, g) => { for (const f of g.fights) if (f.res !== 'win') o[f.res] = (o[f.res] || 0) + 1; return o; }, {}) };
 }
 
-const NAME = { intercept: '迎擊（刺）', spearWall: '槍林', impale: '貫穿', pierce: '突刺', guardAll: '堅守', immovable: '不動如山', attack: '普攻', '反擊／其他': '反擊／其他', '中毒（持續）': '中毒（持續）', '灼燒（持續）': '灼燒（持續）' };
+const NAME = { smash: '重錘', crushArmor: '碎甲擊', sharpen: '磨刀', mightyHammer: '千鈞錘', shatter: '粉碎', forgeWeapon: '臨陣鍛造', intercept: '迎擊（刺）', spearWall: '槍林', impale: '貫穿', pierce: '突刺', guardAll: '堅守', immovable: '不動如山', attack: '普攻', '反擊／其他': '反擊／其他', '中毒（持續）': '中毒（持續）', '灼燒（持續）': '灼燒（持續）' };
 const skName = id => NAME[id] || id;
 // 數字＋誤差＋對照
 function fmt(cur, prev, kind, paired) {
@@ -156,7 +156,7 @@ function fmt(cur, prev, kind, paired) {
 function report(sc, res, n) {
   const lines = [], json = { scenario: scName, seed, n, date: new Date().toISOString(), cells: {} };
   const paired = VS && VS.seed === seed && VS.n === n;
-  const focusName = { allen: '艾倫', lia: '莉雅', bro: '布羅', fei: '菲', guard: '洛克' }[sc.focus] || sc.focus;
+  const focusName = { allen: '艾倫', lia: '莉雅', bro: '布羅', fei: '菲', guard: '洛克', smith: '葛倫' }[sc.focus] || sc.focus;
   lines.push(`# 模擬：${scName}${sc.desc ? '（' + sc.desc + '）' : ''}`);
   lines.push(`種子 ${seed}　每格 ${n} 組　${new Date().toISOString().slice(0, 10)}` + (VS ? `　對照：${VS.file}（${paired ? '同一個種子，一組對一組比' : '種子或組數不同，只比平均'}）` : ''));
   lines.push('數字後面的 ± 是誤差範圍（95%）；▲▼＝和上次的差距超出誤差，≈＝看不出差別，括號是上次的值');

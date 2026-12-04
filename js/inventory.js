@@ -67,13 +67,32 @@ function equipStats(e) {
     st[k] = v < 0 ? v : k === 'crit' ? Math.round(v * gm * 100) / 100 : Math.max(1, Math.round(v * gm));   // 負的數值（例如鎖子甲的速度 −1）不隨品級變
   }
   for (const a of e.aff || []) st[a.k] = Math.round(((st[a.k] || 0) + a.v) * 100) / 100;
+  const f = durFactor(e);   // 磨損：耐久 ≤30% 數值 −20%、歸零 −40%（負的數值不變）
+  if (f < 1) for (const k in st) if (st[k] > 0) st[k] = k === 'crit' ? Math.round(st[k] * f * 100) / 100 : Math.max(1, Math.round(st[k] * f));
   return st;
+}
+// ---------- 耐久度 ----------（舊存檔沒有 dur 就當作滿的）
+const DUR_MAX = [50, 50, 70, 100, 150, 200, 200];
+const durMax = e => DUR_MAX[e.g ?? 1];
+const durOf = e => Math.min(durMax(e), e.dur ?? durMax(e));
+const durFactor = e => durOf(e) <= 0 ? 0.6 : durOf(e) / durMax(e) <= 0.3 ? 0.8 : 1;
+const durCol = e => durOf(e) <= 0 ? '#c0302a' : durFactor(e) < 1 ? '#c0661a' : '';
+const durText = e => `${durOf(e)}/${durMax(e)}`;
+const hasDur = s => !['charm', 'ring'].includes(ITEMS[s.id].slot);   // 飾品、戒指不會磨損
+const durRight = s => `<span class="pw-dur"${durCol(s) ? ` style="color:${durCol(s)}"` : ''}>耐久 ${durText(s)}</span>`;
+const durBar = e => `<i class="cs-dur${durOf(e) <= 0 ? ' zero' : ''}" title="耐久 ${durText(e)}"><b style="width:${Math.round(durOf(e) / durMax(e) * 100)}%${durCol(e) ? ';background:' + durCol(e) : ''}"></b></i>`;
+const ARMOR_SLOTS = ['head', 'body', 'legs', 'offhand'];
+// 武器：每次出手 −1；防具（頭、身、腳、副手）：每被打一下 −1
+function wearEq(m, kind) {
+  if (!m || !m.eq) return;
+  for (const k of kind === 'weapon' ? ['weapon'] : ARMOR_SLOTS) { const e = m.eq[k]; if (e && durOf(e) > 0) e.dur = durOf(e) - 1; }
 }
 function itemDesc(s) {
   const d = ITEMS[s.id];
   if (d.type === 'equip') {
     const parts = [`${SLOT_KIND[d.slot] || '飾品'}${d.twoHand ? '（雙手）' : ''}　${statText(equipStats(s))}`];
     if (s.aff && s.aff.length) parts.push(`附加：${statText(Object.fromEntries(s.aff.map(a => [a.k, a.v])))}`);
+    if (hasDur(s)) parts.push(`耐久 ${durText(s)}${durOf(s) <= 0 ? '（壞掉了：數值 −40%）' : durFactor(s) < 1 ? '（磨損：數值 −20%）' : ''}`);
     if (s.g === 0) parts.push('破損：數值只有一半，可以找葛倫修理');
     return parts.join('　');
   }
@@ -157,7 +176,7 @@ function equipTo(m, slot, s) {
   if (s) removeFrom(s, 1);
   for (const o of out) addItem({ ...o, n: 1, lock: false });
   for (const k of bump) m.eq[k] = null;
-  m.eq[slot] = s ? { id: s.id, g: s.g, aff: s.aff || [] } : null;
+  m.eq[slot] = s ? { id: s.id, g: s.g, aff: s.aff || [], ...(s.dur != null ? { dur: s.dur } : {}) } : null;
   const st = heroStats(m); m.hp = Math.min(m.hp, st.hp); m.mp = Math.min(m.mp, st.mp);
   return true;
 }
@@ -347,7 +366,34 @@ function sellStack(id, s, q, price) {
   removeFrom(s, q);
 }
 // ---- 鐵匠：修理、分解 ----
-const repairCost = s => Math.max(5, Math.ceil(ITEMS[s.id].price * 0.3));
+// 要修的：破損品級，或耐久沒滿（背包裡的＋隊伍身上穿的）
+const needRepair = s => s.g === 0 || (hasDur(s) && durOf(s) < durMax(s));
+function repairTargets() {
+  const out = S.bag.filter(s => typeOf(s) === 'equip' && needRepair(s)).map(s => ({ s, m: null }));
+  for (const m of S.party) for (const e of equipList(m)) if (needRepair(e)) out.push({ s: e, m });
+  return out;
+}
+// 破損：原價 30%；只是磨損：補多少耐久付多少（原價 10% × 缺的比例）。葛倫「修理費 −20%」
+function repairCost(s) {
+  const p = ITEMS[s.id].price;
+  const c = s.g === 0 ? Math.max(5, Math.ceil(p * 0.3)) : Math.max(1, Math.ceil(p * 0.1 * (durMax(s) - durOf(s)) / durMax(s)));
+  return hasCraft('repairCost') ? Math.max(1, Math.ceil(c * 0.8)) : c;
+}
+// 修好：耐久補滿；破損的會重新決定品級（fine＝葛倫「巧手修復」：精良以上 15% → 30%）。回傳新品級（只是補耐久回傳 null）
+function doRepair(s, fine = false) {
+  delete s.dur;
+  if (s.g !== 0) return null;
+  const x = Math.random(), good = fine ? 0.3 : 0.15;
+  const g = ITEMS[s.id].repairRare && x < 0.02 ? 3 : x < good ? 2 : 1;
+  s.g = g; s.aff = rollAffixes(g);
+  return g;
+}
+// 分解得到的素材（bonus＝葛倫「多拆一點」：30% 多 1 個）
+function salvageOut(s, bonus = false) {
+  const got = ITEMS[s.id].salvage.map(([k, c]) => makeStack(k, c, { q: s.g >= 2 ? 2 : 1 }));
+  if (bonus && Math.random() < 0.3) got[Math.floor(Math.random() * got.length)].n++;
+  return got;
+}
 // ---- 旅行商人馬可 ----
 function marcoVisit() {
   const visit = Math.floor(S.day / MARCO_CYCLE);
