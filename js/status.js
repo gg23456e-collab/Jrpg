@@ -69,6 +69,7 @@ function applyStatus(u, spec, src, key) {
     u.sts[spec.type] = { pow, turns, src, at };
   }
   popup(u.x, u.y - (u.fh || 46) - 6, d.name, d.col, 0.85);
+  if (spec.type === 'stun' || spec.type === 'sleep') interruptCharge(u);   // 蓄力中被暈、被弄睡：大招沒了
   return true;
 }
 function clearStatus(u, type) {

@@ -453,6 +453,9 @@ function tauntOf(p) { return p.st.taunt * (hasSt(p, 'taunt') ? stPow(p, 'taunt')
 // 敵人選目標：one＝照嘲諷加權　back＝打後排（不受嘲諷）　random＝隨機
 function pickTarget(e, how = 'one') {
   const list = B.party.filter(p => p.alive);
+  // 嘲諷：打單體的招一律打嘲諷中的人（打全體、打後排、隨機的招不管）
+  const taunters = how === 'one' ? list.filter(p => hasSt(p, 'taunt')) : [];
+  if (taunters.length) return taunters.reduce((a, b) => tauntOf(a) >= tauntOf(b) ? a : b);
   if (e && e.def.hunt && how === 'one') {   // 獵殺本能：優先咬快倒的人
     const weak = list.filter(p => p.hp < p.maxhp * 0.3).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp);
     if (weak.length) return weak[0];
@@ -1109,7 +1112,7 @@ async function enemyAct(e) {
   // 逃跑：偷了錢的、很會逃的、嚇壞的
   if (e.fleeNext || (d.flee && Math.random() < d.flee) || (e.scared && Math.random() < 0.5)) return enemyFlee(e);
   // 蓄力完成：打出強力攻擊
-  if (e.charging) { const mv = e.charging; e.charging = null; e.glow = 0; return strike(e, pickTarget(e), mv.power, 'phys', mv.name); }
+  if (e.charging) return enemyRelease(e);
   // 處決：上一回合預告過，倒下的人還沒被救起來就真正死亡
   if (e.executing) {
     const t = e.executing; e.executing = null; e.glow = 0;
@@ -1141,7 +1144,8 @@ async function enemyAct(e) {
     msg(`${e.name}混亂了！`); await wait(400);
   }
   if (mv.special === 'charge') {
-    e.charging = mv; e.glow = 1; sfx('charge');
+    if (mv.mp) e.mp -= mv.mp;
+    e.charging = mv; e.glow = 1; sfx('charge'); renderOrder();
     msg(mv.chargeText ? `${e.name}${mv.chargeText}` : `${e.name}高高舉起棍子……！`); popup(e.x, e.y - e.fh - 6, '蓄力', '#ff9a6a', 0.9);
     await wait(900); return;
   }
@@ -1162,7 +1166,7 @@ async function enemyAct(e) {
   if (mv.special === 'mbarrier') { e.glow = 1; sfx('buff'); msg(`${e.name}的魔力屏障！`); await wait(400); applyStatus(e, { type: 'mbarrier', pow: 0.5, turns: 2 }, mv.name); e.glow = 0; await wait(600); return; }
   if (mv.special === 'hide') { msg(`${e.name}的身影慢慢變淡……消失了！`); sfx('back'); e.hidden = true; await wait(900); return; }
   if (mv.special === 'drainmp') {
-    const t = target || pickTarget(e, 'random'), m = t.m, amt = m ? Math.min(mv.amount, m.mp) : 0;
+    const t = target || pickTarget(e), m = t.m, amt = m ? Math.min(mv.amount, m.mp) : 0;
     msg(`${e.name}的吸魔！`); e.glow = 1; sfx('zap'); await wait(400);
     for (let i = 0; i < 10; i++) B.parts.push({ x: t.x + (Math.random() - 0.5) * 20, y: t.y - 30, vx: (e.x - t.x) * 1.6, vy: -20 + Math.random() * 40, t: 0, life: 0.6, c: ['#7ab8ff', '#fff'][i % 2], s: 1, g: 0 });
     if (m) m.mp -= amt; e.mp = Math.min(d.mp, e.mp + amt);
@@ -1183,6 +1187,23 @@ async function enemyAct(e) {
   target = target || pickTarget(e, mv.target || 'one');
   await strike(e, target, mv.power, 'phys', mv.name, mv.status);
   if (mv.special === 'down' && target.alive) { target.downed = true; popup(target.x, target.y - 62, '撲倒', '#ffb0a0', 0.85); }
+}
+// 蓄力完成：打出大招（物理單體照嘲諷走；幽靈的怨念爆發打全體）
+async function enemyRelease(e) {
+  const mv = e.charging, name = mv.hitName || mv.name; e.charging = null; e.glow = 0; renderOrder();
+  if (e.def.stone) e.stoneNext = true;   // 石像鬼：大招之後也要變回石頭
+  if (mv.aoe) {
+    const targets = B.party.filter(p => p.alive);
+    await cast(e, targets, mv.power, mv.elem || null, name);
+    if (mv.status) for (const t of targets) if (t.alive) applyStatus(t, mv.status, `${e.name}的${name}`, name);
+    renderParty(); await wait(200); return;
+  }
+  return strike(e, pickTarget(e), mv.power, mv.magic ? 'magic' : 'phys', name);
+}
+// 暈眩、睡著：正在蓄力的怪被打斷
+function interruptCharge(u) {
+  if (u.side !== 'enemy' || !u.charging) return;
+  u.charging = null; u.glow = 0; popup(u.x, u.y - (u.fh || 40) - 22, '打斷了！', '#ffd75a', 1.05); sfx('crit'); renderOrder();
 }
 async function enemyFlee(e) {
   msg(`${e.name}逃走了！`); sfx('run'); e.pose = 'idle';
@@ -1515,7 +1536,7 @@ function renderOrder() {
   const el = $('b-order'); if (!B.order) { el.innerHTML = ''; layoutMsg(); return; }
   el.innerHTML = `<b>${B.orderAt == null ? '預測順序' : '行動順序'}</b>` + B.order.map((u, i) => {
     const now = B.orderAt == null ? u === B.active : i === B.orderAt, done = B.orderAt != null && i < B.orderAt;
-    return `<span class="${u.side === 'party' ? 'p' : 'e'}${now ? ' now' : ''}${done || !u.alive ? ' done' : ''}">${u.side === 'party' ? u.name : u.name.replace(/^(強壯的|膽小的|兇暴的|狡猾的)/, '')}</span>`;
+    return `<span class="${u.side === 'party' ? 'p' : 'e'}${u.side === 'enemy' && u.charging ? ' chg' : ''}${now ? ' now' : ''}${done || !u.alive ? ' done' : ''}">${u.side === 'party' ? u.name : u.name.replace(/^(強壯的|膽小的|兇暴的|狡猾的)/, '')}</span>`;
   }).join('');
 }
 // 敵人名牌（DOM，跟著畫面上的敵人位置）
@@ -1715,6 +1736,15 @@ function renderBattle(dt) {
       ctx.imageSmoothingEnabled = false;
     }
     if (a.charging && a.alive) { ctx.fillStyle = `rgba(255,154,106,${0.4 + Math.sin(performance.now() / 90) * 0.3})`; ctx.beginPath(); ctx.ellipse(fx, fy, sw * 0.4, 5, 0, 0, Math.PI * 2); ctx.fill(); }
+    // 怪在蓄力：頭上一個一閃一閃的紅色「蓄力！」（在狀態圖示上面）
+    if (a.side === 'enemy' && a.charging && a.alive && !a.hidden) {
+      // 跟狀態圖示同一排（手機上面有訊息框，再往上會被蓋住）；有圖示時放在圖示右邊
+      const ty = Math.round(fy - sh * (a.scale || 1) - 4) - 10 + 9, pul = 0.75 + Math.sin(performance.now() / 120) * 0.25;
+      ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; const w = ctx.measureText('蓄力！').width + 8;
+      const cx = sts.length ? fx + sts.length * 7 + w / 2 + 2 : fx;
+      ctx.globalAlpha = pul; ctx.fillStyle = '#c0302a'; ctx.fillRect(Math.round(cx - w / 2), ty - 9, Math.round(w), 12);
+      ctx.globalAlpha = 1; ctx.fillStyle = '#fff'; ctx.fillText('蓄力！', cx, ty);
+    }
   }
   // 劍光／爪痕／衝擊
   for (const s of B.slashes) {

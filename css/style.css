@@ -682,3 +682,4 @@ html, body {
 #pw .cs-dur.zero { background: rgba(192,48,42,.55); }
 #pw .pw-own { color: var(--ink2); white-space: nowrap; }
 @media (max-height: 460px) { #pw .pw-own { font-size: 0; } #pw .pw-own::after { content: '·' attr(data-s); font-size: 12px; } }
+#b-order span.e.chg { color: #fff; background: #c0302a; border-color: #c0302a; }

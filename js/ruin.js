@@ -137,7 +137,7 @@ const DUNGEON_RESPAWN = 720;   // 離開地下城後，遊戲時間 12 小時（
 Object.assign(ENEMIES, {
   skeleton: {
     name: '骷髏兵', img: 'skeleton', fw: 64, fh: 48, frames5: true,
-    hp: 48, atk: 13, matk: 2, def: 10, mdef: 3, spd: 8, exp: 20, gold: 10,
+    hp: 96, atk: 17, matk: 3, def: 10, mdef: 3, spd: 8, exp: 40, gold: 20, tough: true,
     elem: { fire: 1.5, light: 1.5 }, resist: { poison: 1, paralyze: 1 }, undead: true, revive: 0.3,
     moves: [
       { w: 60, name: null, power: 1 },
@@ -147,7 +147,7 @@ Object.assign(ENEMIES, {
   },
   bat: {
     name: '大蝙蝠', img: 'bat', fw: 72, fh: 40, frames5: true,
-    hp: 28, atk: 10, matk: 2, def: 4, mdef: 5, spd: 18, exp: 14, gold: 5,
+    hp: 56, atk: 13, matk: 3, def: 4, mdef: 5, spd: 18, exp: 28, gold: 10, tough: true,
     elem: {}, fly: true, evade: 0.25, fleeLow: 0.4,
     moves: [
       { w: 50, name: '吸血', power: 0.8, drain: 1, desc: '咬一口，造成多少傷害就回多少 HP' },
@@ -157,7 +157,7 @@ Object.assign(ENEMIES, {
   },
   ruinslime: {
     name: '遺跡史萊姆', img: 'ruinslime', fw: 48, fh: 24,
-    hp: 34, mp: 20, atk: 6, matk: 12, def: 3, mdef: 12, spd: 7, exp: 18, gold: 8,
+    hp: 68, mp: 20, atk: 8, matk: 16, def: 3, mdef: 12, spd: 7, exp: 36, gold: 16, tough: true,
     elem: { fire: 1.2 },
     moves: [
       { w: 40, name: '魔力彈', magic: true, mp: 4, power: 1, desc: '發射魔力彈（魔法傷害）' },
@@ -169,23 +169,25 @@ Object.assign(ENEMIES, {
   },
   gargoyle: {
     name: '石像鬼', img: 'gargoyle', fw: 72, fh: 48, frames5: true,
-    hp: 60, mp: 16, atk: 15, matk: 8, def: 12, mdef: 6, spd: 11, exp: 30, gold: 14,
+    hp: 120, mp: 16, atk: 20, matk: 10, def: 12, mdef: 6, spd: 11, exp: 60, gold: 28, tough: true,
     elem: {}, stone: true,
     moves: [
-      { w: 40, name: '俯衝', power: 1.2, target: 'back', desc: '從上面撲下來，可以打到後排' },
-      { w: 40, name: null, power: 1 },
-      { w: 20, name: '碎石', magic: true, mp: 6, power: 0.8, hits: 2, desc: '讓碎石落下，隨機打 2 個人（魔法傷害）' },
+      { w: 35, name: '俯衝', power: 1.2, target: 'back', desc: '從上面撲下來，可以打到後排' },
+      { w: 30, name: null, power: 1 },
+      { w: 20, name: '展翅', special: 'charge', power: 2.2, hitName: '石翼重擊', chargeText: '張開石翼，身上的碎石嘎嘎作響……！', desc: '這回合張開翅膀，下一回合「石翼重擊」一個人（物理 ×2.2；會被嘲諷拉走，防禦可以減半，暈眩能打斷）' },
+      { w: 15, name: '碎石', magic: true, mp: 6, power: 0.8, hits: 2, desc: '讓碎石落下，隨機打 2 個人（魔法傷害）' },
     ],
   },
   ghost: {
     name: '幽靈', img: 'ghost', fw: 64, fh: 56, frames5: true,
-    hp: 40, mp: 30, atk: 8, matk: 15, def: 6, mdef: 10, spd: 14, exp: 28, gold: 12,
+    hp: 80, mp: 30, atk: 10, matk: 20, def: 6, mdef: 10, spd: 14, exp: 56, gold: 24, tough: true,
     elem: { fire: 1.5, light: 1.5 }, ghostly: true, physMul: 0.5, fly: true, resist: { poison: 1 },
     moves: [
-      { w: 35, name: '冷觸', magic: true, mp: 0, power: 1, desc: '冰冷的手，魔法傷害' },
-      { w: 25, name: '詛咒', magic: true, mp: 6, power: 0, status: { type: 'atkDown', pow: 0.25, turns: 3, chance: 1 }, desc: '讓一個人的攻擊力下降' },
-      { w: 20, name: '沉默', magic: true, mp: 8, power: 0, status: { type: 'silence', pow: 1, turns: 2, chance: 0.4 }, desc: '可能讓一個人不能用魔法' },
-      { w: 20, name: '隱身', special: 'hide', desc: '消失一回合，選不到牠；下一回合最先行動' },
+      { w: 30, name: '冷觸', magic: true, mp: 0, power: 1, desc: '冰冷的手，魔法傷害' },
+      { w: 20, name: '凝聚怨念', special: 'charge', mp: 8, magic: true, aoe: true, power: 0.9, hitName: '怨念爆發', status: { type: 'atkDown', pow: 0.2, turns: 2, chance: 0.3 }, chargeText: '的身邊捲起黑色的怨念……！', desc: '這回合聚集怨念，下一回合「怨念爆發」打全體（魔法 ×0.9、30% 攻擊下降；暈眩能打斷）' },
+      { w: 20, name: '詛咒', magic: true, mp: 6, power: 0, status: { type: 'atkDown', pow: 0.25, turns: 3, chance: 1 }, desc: '讓一個人的攻擊力下降' },
+      { w: 15, name: '沉默', magic: true, mp: 8, power: 0, status: { type: 'silence', pow: 1, turns: 2, chance: 0.4 }, desc: '可能讓一個人不能用魔法' },
+      { w: 15, name: '隱身', special: 'hide', desc: '消失一回合，選不到牠；下一回合最先行動' },
     ],
   },
 });

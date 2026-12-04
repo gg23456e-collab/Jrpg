@@ -96,7 +96,9 @@ function mobStep(m, dx, dy, step) {
 function partyForm(form) {
   const n = Math.max(1, S.party.filter(m => m.hp > 0).length);
   const lo = n, hi = n === 1 ? 2 : Math.min(5, n + 2);
-  const want = Math.max(lo, Math.min(hi, form.length + (n - 1) + (n > 1 && Math.random() < 0.5 ? 1 : 0)));
+  let want = Math.max(lo, Math.min(hi, form.length + (n - 1) + (n > 1 && Math.random() < 0.5 ? 1 : 0)));
+  // 遺跡的怪（tough）：隻數少一半左右，單隻比較強（怪物重做 2A）
+  if (form.every(id => ENEMIES[id] && ENEMIES[id].tough)) want = Math.max(1, Math.round(want / 2));
   const list = form.slice(0, want);
   while (list.length < want) list.push(pick(form.filter(id => id !== 'gargoyle').length ? form.filter(id => id !== 'gargoyle') : form));   // 補上同一群的怪（石像鬼不多補）
   return list;
