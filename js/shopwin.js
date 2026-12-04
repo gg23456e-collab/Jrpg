@@ -213,7 +213,7 @@ function tabBuy(id, W) {
   const hasEquip = shopGoods(id).some(gd => ITEMS[gd.id].type === 'equip') && !sh.marco;
   const proto = gd => ITEMS[gd.id].type === 'mat' ? makeStack(gd.id, 1, { q: 1 }) : makeStack(gd.id, 1, { g: gd.g });
   return {
-    name: '買', sub: sh.marco ? '這次帶來的貨' : id === 'smith' ? '裝備' : '道具', line: SHOP_LINES[id] && SHOP_LINES[id].buy,
+    name: '買', sub: sh.marco ? '這次帶來的貨' : id === 'smith' ? '裝備' : '道具', line: SHOP_LINES[shopKey(id)] && SHOP_LINES[shopKey(id)].buy,
     chips: hasEquip ? slots : null,
     items: c => shopGoods(id).filter(gd => !c || SLOT_KIND[ITEMS[gd.id].slot] === slots[c] || (slots[c] === '飾品' && ['ring', 'neck', 'charm'].includes(ITEMS[gd.id].slot))).map(gd => {
       const s = proto(gd);
@@ -234,7 +234,7 @@ function tabBuy(id, W) {
         if (d.type === 'equip') for (let k = 0; k < q; k++) addItem(makeStack(gd.id, 1, { g: gd.g }));
         else addItem({ ...proto(gd), n: q });
         if (gd.ref) gd.ref.n -= q;
-        sfx('coin'); W.say(pick(SHOP_THANKS[id] || ['謝謝惠顧。']));
+        sfx('coin'); W.say(pick(SHOP_THANKS[shopKey(id)] || ['謝謝惠顧。']));
       } };
     },
   };
@@ -242,7 +242,7 @@ function tabBuy(id, W) {
 function tabSell(id, W) {
   const bl = buyList(id);
   return {
-    name: '賣', sub: '收購', line: SHOP_LINES[id] && SHOP_LINES[id].sell,
+    name: '賣', sub: '收購', line: SHOP_LINES[shopKey(id)] && SHOP_LINES[shopKey(id)].sell,
     note: () => `今天收購：${bl.cats.join('、')}${bl.hot ? `　<span class="hot">高價</span> ${ITEMS[bl.hot].name}` : ''}`,
     extra: () => S.bag.some(s => typeOf(s) === 'mat' && s.q === 1 && !s.lock && sellPrice(id, s) > 0) ? { label: '一鍵賣出普通★素材', confirm: '再按一次：全部賣出', run: () => pwBulkSell(id, W) } : null,
     items: () => {
@@ -261,7 +261,7 @@ function tabSell(id, W) {
       if (!(price > 0)) why = (s.g ?? 1) >= 5 ? '太貴重了，店家不敢收' : '這家店今天不收這個';
       else if (s.lock) why = '上鎖了（在背包解鎖）';
       else if (st.funds < price) why = '店裡的錢不夠了（每天會補回來）';
-      return { label: '賣', ask: true, qty: why ? 0 : Math.min(s.n, Math.floor(st.funds / price)), unit: price, why, run: async q => { sellStack(id, s, q, price); sfx('coin'); W.say(pick(SHOP_THANKS[id] || ['成交。'])); } };
+      return { label: '賣', ask: true, qty: why ? 0 : Math.min(s.n, Math.floor(st.funds / price)), unit: price, why, run: async q => { sellStack(id, s, q, price); sfx('coin'); W.say(pick(SHOP_THANKS[shopKey(id)] || ['成交。'])); } };
     },
   };
 }
@@ -290,8 +290,9 @@ function tabBuyback(id, W) {
 // 修理、分解：鐵匠鋪用；field＝冒險手記裡葛倫自己動手（巧手修復、多拆一點）
 const ownerTag = m => m ? `<small class="pw-own" data-s="${heroName(m)}">（${heroName(m)}身上）</small>` : '';
 function tabRepair(n, W, field = false) {
-  const fine = field && hasCraft('fineRepair');
-  const line = field ? '「拿來吧，帶著工具呢。」' : '「壞了就拿來，能修的我都修。偶爾會有驚喜。」';
+  const fine = field && hasCraft('fineRepair'), milo = !field && n && n.id === 'milo';
+  const line = field ? '「拿來吧，帶著工具呢。」' : milo ? '「師、師傅不在，我盡量修……我比較慢，所以會貴一點。」' : '「壞了就拿來，能修的我都修。偶爾會有驚喜。」';
+  const repairCost = s => milo ? Math.ceil(baseRepairCost(s) * 1.5) : baseRepairCost(s);   // 米洛手藝還不夠：修理費 ×1.5
   const worn = () => repairTargets().filter(x => x.s.g !== 0);
   return {
     name: '修理', sub: '破損・耐久', line,
@@ -307,6 +308,7 @@ function tabRepair(n, W, field = false) {
         const g = doRepair(s, fine);
         sfx(g > 1 ? 'levelup' : 'anvil');
         if (g == null) return say(`耐久補滿了。（${itemName(s)}）`);
+        if (milo) return say(g === 3 ? `咦、咦？！修好了……是「稀有」的！（${itemName(s)}）` : g === 2 ? `修好了！是「精良」的……我、我沒弄壞吧？（${itemName(s)}）` : `修、修好了。應該……堪用。（${itemName(s)}）`);
         say(g === 3 ? `……喂，這把底子不得了。修好了，是「稀有」的好東西。（${itemName(s)}）` : g === 2 ? `喔？以前應該是好貨。修好了，「精良」等級。（${itemName(s)}）` : `修好了。普通的貨色，堪用。（${itemName(s)}）`);
       } };
     },
@@ -375,6 +377,7 @@ function tabInfo(n, W) {
 // 店主的台詞
 const SHOP_LINES = {
   smith: { buy: '「要什麼自己看。別亂摸，燙。」', sell: '「金屬、骨頭、裝備，我收。別的拿去給別人。」' },
+  milo: { buy: '「師、師傅打的東西都在這裡！請慢慢看！」', sell: '「金屬、骨頭、裝備……師傅說這些可以收。」' },
   rosa: { buy: '「今天的菜很新鮮喔！」', sell: '「吃的、喝的、黏黏的東西，婆婆都收。」' },
   tavern: { buy: '「肚子餓了吧？坐，坐。」' },
   church: { buy: '「旅途需要的東西，這裡有一些。」' },
@@ -382,6 +385,7 @@ const SHOP_LINES = {
 };
 const SHOP_THANKS = {
   smith: ['「嗯。」', '「拿去。用壞了再來。」', '「成交。」'],
+  milo: ['「謝、謝謝惠顧！」', '「我、我有算對吧……？」'],
   rosa: ['「謝謝你呀！」', '「好孩子，多吃點。」'],
   tavern: ['「慢慢吃喔！」', '「謝謝惠顧！」'],
   church: ['「願光守護你。」'],

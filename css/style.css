@@ -286,6 +286,7 @@ html, body {
 #pw .pw-right { display: grid; grid-template-rows: 1fr auto; min-height: 0; }
 #pw-det { padding: 10px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; min-height: 0; touch-action: pan-y; }
 #pw .pw-n { font-size: 17px; display: flex; align-items: center; flex-wrap: wrap; }
+#pw .pw-face { float: right; width: 96px; height: 96px; image-rendering: pixelated; margin: 0 0 6px 10px; border-radius: 8px; background: #2b3150; border: 2px solid #5a3a1c; }
 #pw .pw-d { color: var(--ink2); font-size: 14px; }
 #pw .pw-cmp { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 14px; margin-top: 4px; }
 #pw .up { color: var(--up); } #pw .down { color: var(--down); } #pw .eq { color: var(--ink2); }
@@ -305,7 +306,7 @@ html, body {
 /* 手機橫放：畫面矮，縮小一點 */
 @media (max-height: 460px) {
   #pw { font-size: 13px; inset: 6px max(8px, env(safe-area-inset-left)); }
-  #pw .pw-head { padding: 6px 14px 4px; } #pw-face { width: 34px; height: 34px; } #pw-title { font-size: 15px; } #pw-line { font-size: 12px; }
+  #pw .pw-head { padding: 6px 14px 4px; } #pw-face { width: 34px; height: 34px; } #pw .pw-face { width: 64px; height: 64px; } #pw-title { font-size: 15px; } #pw-line { font-size: 12px; }
   #pw .pw-tab { padding: 3px 8px 2px; } #pw .pw-tab small { display: none; }
   #pw .pw-row { padding: 1px 8px; } #pw .ico { --s: 24px; }
   #pw-foot { padding: 4px 12px 8px 8px; min-height: 44px; } #pw .pw-step button { width: 32px; height: 32px; }

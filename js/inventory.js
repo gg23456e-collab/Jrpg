@@ -294,8 +294,11 @@ function statLine(m) {
 }
 // ---------- 商店 ----------
 const marcoHere = (day = S.day) => day % MARCO_CYCLE < MARCO_STAY;
-const shopNpc = id => S.npcs.find(n => n.id === SHOPS[id].npc);
-const shopOfNpc = n => Object.keys(SHOPS).find(k => SHOPS[k].npc === n.id);
+// 葛倫入隊時，鐵匠鋪由徒弟米洛顧（DESIGN「好感度」→ 鐵匠入隊後徒弟顧店）
+const miloShop = () => { const s = S.npcs.find(n => n.id === 'smith'), m = S.npcs.find(n => n.id === 'milo'); return !!(s && s.inParty && m && IMG.apprentice); };
+const shopNpc = id => S.npcs.find(n => n.id === (id === 'smith' && miloShop() ? 'milo' : SHOPS[id].npc));
+const shopOfNpc = n => n.id === 'milo' ? (miloShop() ? 'smith' : null) : Object.keys(SHOPS).find(k => SHOPS[k].npc === n.id);
+const shopKey = id => id === 'smith' && miloShop() ? 'milo' : id;   // 店主台詞用
 const shortName = n => n.name.split(' ').pop();
 function shopState(id) {
   S.shops = S.shops || {};
@@ -374,6 +377,7 @@ function repairTargets() {
   return out;
 }
 // 破損：原價 30%；只是磨損：補多少耐久付多少（原價 10% × 缺的比例）。葛倫「修理費 −20%」
+const baseRepairCost = s => repairCost(s);   // 別名：tabRepair 裡面有同名的區域函式（米洛顧店時加價）
 function repairCost(s) {
   const p = ITEMS[s.id].price;
   const c = s.g === 0 ? Math.max(5, Math.ceil(p * 0.3)) : Math.max(1, Math.ceil(p * 0.1 * (durMax(s) - durOf(s)) / durMax(s)));

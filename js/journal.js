@@ -16,7 +16,7 @@ async function fieldMenu(opt = {}) {
   if (S.choice || S.busy || S.dialog || B.on) return;
   sfx('ok');
   PUI.mode = opt.skill ? 'skill' : null; PUI.slot = null; PUI.hover = null;
-  const tabs = [jTabBag(), jTabParty(), jTabQuest(), jTabBook()];
+  const tabs = [jTabBag(), jTabParty(), jTabQuest(), jTabPeople(), jTabBook()];
   // 葛倫學了「野外修理／野外分解」：手記裡多出修理、分解分頁（巧手修復、多拆一點在這裡才有效）
   if (hasCraft('fieldRepair')) tabs.push({ ...tabRepair(null, null, true), sub: '葛倫動手', line: '「拿來吧，工具都帶著。」' });
   if (hasCraft('fieldSalvage')) tabs.push({ ...tabSalvage(null, null, true), sub: '葛倫動手' });

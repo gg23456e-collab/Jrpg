@@ -251,7 +251,7 @@ function inSpan(h, a, b) { return a < b ? h >= a && h < b : h >= a || h < b; }
 // ---------- NPC 作息 ----------
 function updateNPC(n, dt) {
   const h = hourNow();
-  const plan = n.schedule.find(s => inSpan(h, s.from, s.to));
+  const plan = (n.sched ? n.sched() : n.schedule).find(s => inSpan(h, s.from, s.to));   // sched()：作息會變的人（例：米洛在葛倫不在時顧店）
   if (n.inParty) return;   // 隊友跟著主角走，不照作息
   n.moving = false;
   if (n.away && n.away()) { n.visible = false; n.map = 'away'; return; }   // 出遠門了
@@ -491,9 +491,10 @@ async function talkTo(n) {
   n.dir = faceOf(p.x - n.x, p.y - n.y, n.dir);
   const met = S.flags['talked_' + n.id];
   S.flags['talked_' + n.id] = true;
+  const miss = favorChat(n) || [], chat = () => [...miss, ...(favorLines(n) || n.talk(talkCtx()))];   // 好感：每天第一次聊天、階段台詞
   if (n.inParty) {
     const i = await choose(n.name, ['聊天', '離開隊伍', '取消']);
-    if (i === 0) await say(n.name, n.talk(talkCtx()), n);
+    if (i === 0) await say(n.name, chat(), n);
     if (i === 1) {
       const ok = await choose(`要讓${HEROES[n.id].name}離開隊伍嗎？`, ['離開隊伍', '取消']);
       if (ok === 0) {
@@ -512,7 +513,7 @@ async function talkTo(n) {
   const shop = shopOfNpc(n);
   const opts = ['聊天', ...(shop ? ['交易'] : []), ...(n.recruit ? ['邀請加入隊伍'] : []), '取消'];
   const o = opts[await choose(n.name, opts)];
-  if (o === '聊天') return say(n.name, n.talk(talkCtx()), n);
+  if (o === '聊天') return say(n.name, chat(), n);
   if (o === '交易') { const why = shopClosed(shop); return why ? say(n.name, [shopClosedLine(n, why)], n) : shopMenu(shop); }
   if (o !== '邀請加入隊伍') return;
   if (S.party.length >= 4) return say(n.name, ['……你的隊伍已經滿了吧？', '（隊伍最多 4 個人）'], n);

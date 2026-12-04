@@ -9,9 +9,10 @@ const OPT_FILES = {
   hunter: 'assets/chars/hunter-walk.png', carpenter: 'assets/chars/carpenter-walk.png', weaver: 'assets/chars/weaver-walk.png',
   shepherd: 'assets/chars/shepherd-walk.png', miller: 'assets/chars/miller-walk.png', herbalist: 'assets/chars/herbalist-walk.png',
   grey: 'assets/chars/grey-walk.png', silva: 'assets/chars/silva-walk.png', jack: 'assets/chars/jack-walk.png',
+  apprentice: 'assets/chars/apprentice-walk.png',
   adv_merc: 'assets/chars/adv-merc-walk.png', adv_xbow: 'assets/chars/adv-xbow-walk.png', adv_sage: 'assets/chars/adv-sage-walk.png', adv_wolf: 'assets/chars/adv-wolf-walk.png',
 };
-for (const id of ['tobias', 'eva', 'anna', 'tim', 'beck', 'sabi', 'grey', 'silva', 'jack']) OPT_FILES['por_' + id] = `assets/portraits/${id}.png`;
+for (const id of ['tobias', 'eva', 'anna', 'tim', 'beck', 'sabi', 'grey', 'silva', 'jack', 'milo']) OPT_FILES['por_' + id] = `assets/portraits/${id}.png`;
 function loadOptional() {
   return Promise.all(Object.entries(OPT_FILES).map(([k, src]) => new Promise(ok => {
     const im = new Image(); im.onload = () => { IMG[k] = im; ok(); }; im.onerror = () => ok(); im.src = src + '?' + VERSION;
@@ -180,6 +181,37 @@ NPCS.push(
         ['我教過的學生，有一個現在是王都很有名的煉金術師。', '……她很久沒寫信來了。'],
         ['中毒了不要硬撐，毒是會累積的。'],
       ]);
+    },
+  },
+  // 鐵匠的徒弟（DESIGN「鐵匠入隊後徒弟顧店」）：平常拉風箱、掃地；葛倫入隊時接手櫃台，不能入隊
+  {
+    id: 'milo', name: '徒弟 米洛', sheet: 'apprentice', speed: 34,
+    away() { return noArt('apprentice'); },
+    schedule: [
+      { from: 6, to: 8, act: 'stand', at: [24.1, 21.0], face: 'down' },                       // 在鋪子門口掃地
+      { from: 8, to: 18, act: 'stand', map: 'in_smith', at: [2.0, 3.65], face: 'up' },       // 拉風箱
+      { from: 18, to: 22, act: 'stand', map: 'in_smith', at: [5.4, 5.6], face: 'down' },     // 收工後掃地
+      { from: 22, to: 6, act: 'home', at: [25.0, 20.2] },
+    ],
+    alone: [   // 葛倫不在：站櫃台
+      { from: 6, to: 8, act: 'stand', at: [24.1, 21.0], face: 'down' },
+      { from: 8, to: 18, act: 'stand', map: 'in_smith', at: [7.0, 4.55], face: 'down' },
+      { from: 18, to: 22, act: 'stand', map: 'in_smith', at: [2.0, 3.65], face: 'up' },     // 自己一個人練習
+      { from: 22, to: 6, act: 'home', at: [25.0, 20.2] },
+    ],
+    start: [24.1, 21.0],
+    sched() { return miloShop() ? this.alone : this.schedule; },
+    talk(ctx) {
+      const alone = miloShop();
+      if (!ctx.flags.metMilo) {
+        ctx.flags.metMilo = true;
+        if (alone) return ['啊、歡、歡迎光臨！', '我是米洛，葛倫師傅的姪子……也是徒弟。', '師、師傅不在，我盡量……', '買賣和修理我都可以！只是修理比較慢，會貴一點……對不起。'];
+        return ['……（拉著風箱，小聲地點了點頭）', '我、我是米洛。師傅的……徒弟。', '有事請找師傅！我、我只是打雜的。'];
+      }
+      if (ctx.hour >= 18 || ctx.hour < 8) return alone ? pick([['今天也一個人顧完店了……', '師傅回來的時候，我想讓他看到鋪子乾乾淨淨的。'], ['師傅不在，我晚上偷偷練習打鐵。', '……噓，不要跟他說。']])
+        : pick([['今天也掃完地了。'], ['師傅又去酒館了……我要等他回來才能睡。']]);
+      if (alone) return pick([['師傅不在的這幾天，我每天都有把爐子擦乾淨！'], ['要是師傅回來發現我把鋪子顧壞了……嗚。'], ['師傅他……在外面沒有逞強吧？', '他膝蓋不好，又不肯承認。']]);
+      return pick([['……（專心地拉著風箱）'], ['師傅說，火的顏色比溫度計還準。', '……我還看不出來。'], ['（小聲）師傅今天心情很好。剛剛有哼歌。']]);
     },
   },
 );
