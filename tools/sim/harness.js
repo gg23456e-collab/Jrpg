@@ -138,7 +138,7 @@
     if (m.id === 'lia') {
       const weakTo = el => es.find(e => (e.st.elem || {})[el] > 1);
       if (has('meteor') && es.length >= 3) return skill('meteor', low);
-      { const np = es.filter(e => !hasSt(e, 'poison')); if (has('poisonMist') && (np.length >= 2 || np.some(e => e.hp > eff(p).matk * 6))) return skill('poisonMist', low); }   // 很耐打的怪（頭目）也值得下毒
+      { const np = es.filter(e => !hasSt(e, 'poison') && !((e.def.resist || {}).poison >= 1)); if (has('poisonMist') && (np.length >= 2 || np.some(e => e.hp > eff(p).matk * 6))) return skill('poisonMist', low); }   // 很耐打的怪（頭目）也值得下毒
       if (has('iceLance') && top.hp > eff(p).matk * 2) return skill('iceLance', weakTo('water') || top);
       if (has('thunder') && es.length >= 2) return skill('thunder', low);
       if (has('fireball')) return skill('fireball', weakTo('fire') || top);
