@@ -971,7 +971,7 @@ async function doAction(a) {
     p.m.mp -= skillMp(p.m, a.skill);
     const Q = k => pm(p, a.skill.id, k), t = a.target && a.target.alive ? a.target : p;
     msg(`${p.name}的${a.skill.name}！幫${t === p ? '自己' : t.name}把武器磨得閃閃發亮。`); sfx('anvil'); p.pose = 'attack'; p.af = 1;
-    const give = u => { applyStatus(u, { type: 'dmgUp', pow: 0.25 + Q('shPow'), turns: 2 }, `${p.name}的${a.skill.name}`, 'sharpen'); if (Q('shCrit') && u.sts.dmgUp) u.sts.dmgUp.crit = Q('shCrit'); };
+    const give = u => { applyStatus(u, { type: 'dmgUp', pow: 0.4 + Q('shPow'), turns: 2 }, `${p.name}的${a.skill.name}`, 'sharpen'); if (Q('shCrit') && u.sts.dmgUp) u.sts.dmgUp.crit = Q('shCrit'); };
     give(t);
     if (Q('twin')) { const o2 = B.party.filter(q => q.alive && q !== t && q !== p).sort((x, y) => eff(y).atk - eff(x).atk)[0]; if (o2) give(o2); }
     if (Q('shSelf') && t !== p) applyStatus(p, { type: 'dmgUp', pow: Q('shSelf'), turns: 2 }, `${p.name}的順手`, 'sharpenSelf');
@@ -980,10 +980,10 @@ async function doAction(a) {
   // 臨陣鍛造（鐵匠）：一個隊友 3 回合物攻 +20%、攻擊附帶物防 −10%
   if (a.type === 'skill' && a.skill.type === 'forge') {
     p.m.mp -= skillMp(p.m, a.skill);
-    const Q = k => pm(p, a.skill.id, k), t = a.target && a.target.alive ? a.target : p, turns = 3 + Q('turns');
+    const Q = k => pm(p, a.skill.id, k), t = a.target && a.target.alive ? a.target : p, turns = 4 + Q('turns');
     msg(`${p.name}的${a.skill.name}！叮叮噹噹——${t === p ? '自己' : t.name}的武器燒得通紅。`); sfx('anvil'); B.quake = 1; p.glow = 1;
     for (let i = 0; i < 12; i++) B.parts.push({ x: t.x + (Math.random() - 0.5) * 24, y: t.y - 20 - Math.random() * 20, vx: (Math.random() - 0.5) * 60, vy: -30 - Math.random() * 40, t: 0, life: 0.5, c: ['#ffb347', '#ff6a2a', '#fff3b0'][i % 3], s: 1, g: 60 });
-    applyStatus(t, { type: 'atkUp', pow: 0.2 + Q('fwPow'), turns }, `${p.name}的${a.skill.name}`, 'forgeWeapon');
+    applyStatus(t, { type: 'atkUp', pow: 0.3 + Q('fwPow'), turns }, `${p.name}的${a.skill.name}`, 'forgeWeapon');
     applyStatus(t, { type: 'forged', pow: 0.1 + Q('fwArmor'), turns }, `${p.name}的${a.skill.name}`, 'forgeWeapon');
     if (Q('fwCrit') && t.sts.forged) t.sts.forged.crit = Q('fwCrit');
     renderParty(); await wait(800); p.glow = 0; return;

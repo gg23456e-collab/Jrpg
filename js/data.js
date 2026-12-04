@@ -4,8 +4,8 @@
 // ============================================================
 const T = 48;
 // 版本號：每次更新都加一，畫面上會顯示，用來確認看到的是不是最新版
-const VERSION = 'v0.20.0';
-const VERSION_NOTE = '葛倫（鐵匠）的技能盤、裝備耐久度';
+const VERSION = 'v0.20.1';
+const VERSION_NOTE = '葛倫技能盤換上正式的圖；鍛冶路、千鈞錘加強';
 
 const VILLAGE = {
   name: '邊境村 艾爾菲',
@@ -466,10 +466,10 @@ const SKILLS = {
   deadly: { name: '致命一擊', mp: 8, cd: 2, type: 'phys', power: 2.4, forceCrit: true, target: 'enemy', desc: '瞄準要害，一定爆擊，物攻 ×2.4' },
   smokeBomb: { name: '煙霧彈', mp: 10, cd: 3, type: 'blind', power: 0.4, target: 'all', chance: 0.7, turns: 2, desc: '丟出煙霧彈，炸到全部敵人（物攻 ×0.4），70% 機率失明 2 回合' },
   crushArmor: { name: '碎甲擊', mp: 3, type: 'phys', power: 1.2, armorDown: [0.25, 3], target: 'enemy', desc: '敲碎敵人的盔甲：物攻 ×1.2，物防 −25%（3 回合）' },
-  sharpen: { name: '磨刀', mp: 2, type: 'sharpen', target: 'ally', desc: '幫一個隊友磨利武器：他下一次攻擊傷害 +25%' },
-  mightyHammer: { name: '千鈞錘', mp: 6, cd: 3, type: 'charge', power: 3.5, target: 'enemy', desc: '這回合舉錘蓄力，下一回合砸下：物攻 ×3.5，一定暈眩（蓄力時被打倒就沒了）' },
+  sharpen: { name: '磨刀', mp: 2, type: 'sharpen', target: 'ally', desc: '幫一個隊友磨利武器：他下一次攻擊傷害 +40%' },
+  mightyHammer: { name: '千鈞錘', mp: 6, cd: 3, type: 'charge', power: 4.5, target: 'enemy', desc: '這回合舉錘蓄力，下一回合砸下：物攻 ×4.5，一定暈眩（蓄力時被打倒就沒了）' },
   shatter: { name: '粉碎', mp: 6, cd: 3, type: 'phys', power: 1.4, armorDown: [0.5, 3], target: 'enemy', desc: '把盔甲整個打碎：物攻 ×1.4，物防 −50%（3 回合）' },
-  forgeWeapon: { name: '臨陣鍛造', mp: 5, cd: 3, type: 'forge', target: 'ally', desc: '當場替一個隊友加工武器：3 回合物攻 +20%，攻擊時順便讓敵人物防 −10%' },
+  forgeWeapon: { name: '臨陣鍛造', mp: 5, cd: 3, type: 'forge', target: 'ally', desc: '當場替一個隊友加工武器：4 回合物攻 +30%，攻擊時順便讓敵人物防 −10%' },
   smash: { name: '重錘', mp: 4, type: 'phys', power: 2.0, target: 'enemy', desc: '用鍛造錘全力一擊，物攻 ×2.0' },
 };
 
