@@ -483,7 +483,7 @@ const SKILLS = {
 const ENEMIES = {
   slime: {
     name: '史萊姆', img: 'slime', fw: 48, fh: 24,
-    hp: 16, atk: 5, matk: 4, def: 2, mdef: 8, spd: 6, exp: 5, gold: 4,
+    hp: 29, atk: 8, matk: 6, def: 2, mdef: 8, spd: 6, exp: 10, gold: 8, tough: true,
     elem: { fire: 1.5, water: 0.5 },
     moves: [
       { w: 6, name: null, power: 1 },
@@ -500,7 +500,7 @@ const ENEMIES = {
   },
   goblin: {
     name: '哥布林', img: 'goblin', fw: 56, fh: 48,
-    hp: 26, atk: 9, matk: 2, def: 5, mdef: 3, spd: 9, exp: 9, gold: 9,
+    hp: 47, atk: 14, matk: 3, def: 5, mdef: 3, spd: 9, exp: 18, gold: 18, tough: true,
     elem: {}, smart: true,
     moves: [
       { w: 6, name: null, power: 1 },
@@ -512,7 +512,7 @@ const ENEMIES = {
   },
   hornwolf: {
     name: '角狼', img: 'hornwolf', fw: 64, fh: 40,
-    hp: 38, atk: 12, matk: 2, def: 6, mdef: 4, spd: 14, exp: 15, gold: 6,
+    hp: 68, atk: 18, matk: 3, def: 6, mdef: 4, spd: 14, exp: 30, gold: 12, tough: true,
     elem: { fire: 1.3 }, pack: true, hunt: true,
     moves: [
       { w: 6, name: null, power: 1 },

@@ -290,3 +290,17 @@ SC['頭目點法3'] = {
   sections: [...BOSS('艾倫＋莉雅＋布羅（比布羅）', ['allen', 'lia', 'bro'])],
   rows: bossRows('bro', SC['神官點法'].rows),
 };
+
+// 草原怪重做：前期（艾倫單人、找到莉雅、布羅之後），白天晚上都看
+SC['草原'] = {
+  desc: '草原白天、晚上，各種人數（怪物重做前後對照）',
+  focus: 'allen',
+  sections: [
+    { name: 'Lv2 艾倫單人・草原白天', lv: 2, map: 'field', period: 'day', party: ['allen'] },
+    { name: 'Lv4 艾倫單人・草原晚上', lv: 4, map: 'field', period: 'night', party: ['allen'] },
+    { name: 'Lv4 艾倫＋莉雅・草原白天', lv: 4, map: 'field', period: 'day', party: ['allen', 'lia'] },
+    { name: 'Lv5 艾倫＋莉雅・草原晚上', lv: 5, map: 'field', period: 'night', party: ['allen', 'lia'] },
+    { name: 'Lv6 三人・草原晚上', lv: 6, map: 'field', period: 'night', party: ['allen', 'lia', 'bro'] },
+  ],
+  rows: [{ name: '平均點', heroes: { allen: { tree: 'rr' }, lia: { tree: 'rr' }, bro: { tree: 'rr' } } }],
+};
