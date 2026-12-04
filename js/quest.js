@@ -310,12 +310,14 @@ function jTabQuest() {
     items: () => {
       const Q = questState();
       return [
+        ...(typeof craftJournalItems === 'function' ? craftJournalItems() : []),
         ...Q.active.map(q => ({ label: QUESTS[q.t].title(q), right: q.step === 'brief' ? '去問詳情' : QUESTS[q.t].ready(q) ? '可以交了' : `剩 ${Math.max(0, q.due - S.day)} 天`, q })),
         ...Q.log.slice(0, 12).map(l => ({ label: `<span style="opacity:.6">${l.title}</span>`, right: l.result === 'done' ? '完成' : '錯過了', l })),
       ];
     },
     empty: '還沒有接任何委託。到廣場的告示板看看吧。',
     detail: it => {
+      if (it.order) return craftJournalDetail(it);
       if (it.l) return `<span class="pw-d">委託人：${QNAME[it.l.giver]}</span><span class="pw-d">${it.l.result === 'done' ? '已經完成了。' : '沒能在期限內做完。'}</span>`;
       const q = it.q, Tp = QUESTS[q.t];
       const what = q.step === 'brief' ? `先去找${QNAME[q.giver]}問詳情。` : Tp.ready(q) ? `做好了，回去找${QNAME[q.giver]}。` : Tp.goal(q);

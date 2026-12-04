@@ -66,6 +66,7 @@ function equipStats(e) {
     const v = d.stats[k];
     st[k] = v < 0 ? v : k === 'crit' ? Math.round(v * gm * 100) / 100 : Math.max(1, Math.round(v * gm));   // 負的數值（例如鎖子甲的速度 −1）不隨品級變
   }
+  if (e.cb > 1) for (const k in st) if (st[k] > 0) st[k] = k === 'crit' ? Math.round(st[k] * e.cb * 100) / 100 : Math.max(st[k] + 1, Math.round(st[k] * e.cb));   // 製作：素材加成（至少 +1）
   for (const a of e.aff || []) st[a.k] = Math.round(((st[a.k] || 0) + a.v) * 100) / 100;
   const f = durFactor(e);   // 磨損：耐久 ≤30% 數值 −20%、歸零 −40%（負的數值不變）
   if (f < 1) for (const k in st) if (st[k] > 0) st[k] = k === 'crit' ? Math.round(st[k] * f * 100) / 100 : Math.max(1, Math.round(st[k] * f));

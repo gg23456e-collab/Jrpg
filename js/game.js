@@ -30,7 +30,7 @@ FILES.status = 'assets/icons/status.png';
 for (const b in BATTLE_BGS) FILES['bg_' + b] = `assets/battle/${b}.png`;
 for (const b of ['cottage', 'tavern', 'smith', 'church']) FILES[b] = `assets/buildings/${b}.png`;
 for (const b of ['inn', 'herb', 'mill', 'barn', 'house1', 'house2', 'house3', 'allen1', 'allen2', 'allen3', 'hunter', 'workshop', 'weaver', 'shepherd']) FILES['bld_' + b] = `assets/buildings/${b}.png`;
-for (const o of ['bridge', 'field-sprout', 'field-cabbage', 'field-wheat', 'scarecrow', 'hen', 'hen-chicks', 'trough', 'laundry', 'firewood', 'wheelbarrow', 'haycart', 'planter', 'mailbox', 'stone-lantern', 'herb-rack']) FILES[o] = `assets/objects/${o}.png`;
+for (const o of ['bridge', 'field-sprout', 'field-cabbage', 'field-wheat', 'scarecrow', 'hen', 'hen-chicks', 'trough', 'laundry', 'firewood', 'wheelbarrow', 'haycart', 'planter', 'mailbox', 'stone-lantern', 'herb-rack', 'herb-spot', 'herb-spot-empty', 'ore-vein']) FILES[o] = `assets/objects/${o}.png`;
 for (const o of ['well', 'lamp', 'barrel', 'crates', 'signpost', 'haybale', 'rock', 'bench', 'market-stall', 'wagon', 'noticeboard',
   'flowerbed', 'fence', 'campfire', 'oak', 'pine', 'cherry', 'apple', 'bush', 'berry-bush', 'stump', 'dead-tree']) FILES[o] = `assets/objects/${o}.png`;
 FILES.smith_building = FILES.smith; FILES.smith = 'assets/chars/smith-walk.png';
@@ -511,9 +511,11 @@ async function talkTo(n) {
   if (await questTalk(n)) return;
   if (!met) return say(n.name, n.talk(talkCtx()), n);
   const shop = shopOfNpc(n);
-  const opts = ['聊天', ...(shop ? ['交易'] : []), ...(n.recruit ? ['邀請加入隊伍'] : []), '取消'];
+  const craft = crafterOf(n);
+  const opts = ['聊天', ...(shop ? ['交易'] : []), ...(craft ? ['製作'] : []), ...(n.recruit ? ['邀請加入隊伍'] : []), '取消'];
   const o = opts[await choose(n.name, opts)];
   if (o === '聊天') return say(n.name, chat(), n);
+  if (o === '製作') return craftMenu(n);   // 交件要在工作時間；取件隨時可以
   if (o === '交易') { const why = shopClosed(shop); return why ? say(n.name, [shopClosedLine(n, why)], n) : shopMenu(shop); }
   if (o !== '邀請加入隊伍') return;
   if (S.party.length >= 4) return say(n.name, ['……你的隊伍已經滿了吧？', '（隊伍最多 4 個人）'], n);
@@ -636,7 +638,8 @@ function render() {
     // 主角躲在大東西後面時，讓它變半透明
     const behind = o.kind !== 'plot' && o.h > 60 && p.y < o.fy && p.x > x && p.x < x + o.w && p.y > y + 10;
     ctx.globalAlpha = behind ? 0.5 : 1;
-    ctx.drawImage(o.im, x, y);
+    if (o.gather) { const gi = gatherImg(o); ctx.drawImage(gi, Math.round(o.fx - gi.width / 2), Math.round(o.fy - gi.height)); drawGatherSpark(ctx, o); }   // 採集點：採過就換圖
+    else ctx.drawImage(o.im, x, y);
     if (o.glowIm && S.statueGlow) { ctx.globalAlpha = Math.min(1, S.statueGlow); ctx.drawImage(o.glowIm, x, y); }
     ctx.globalAlpha = 1;
   }
