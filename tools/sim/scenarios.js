@@ -177,11 +177,11 @@ SC['葛倫木樁'] = {
 //   等級：怪物硬拉高等（Lv15／Lv20，遊戲裡沒有，是用成長公式推的）
 //   數量：怪物原本的等級，但每場都是 5 隻（上限）
 //   連戰：怪物原本的等級和數量，但連打 10 場中間不休息
-const FIVE = [['gargoyle', 'skeleton', 'ghost', 'skeleton', 'ghost'], ['ghost', 'ghost', 'ghost', 'skeleton', 'skeleton'], ['gargoyle', 'gargoyle', 'skeleton', 'ghost', 'ghost']];
+const FIVE = [['gargoyle', 'skeleton', 'ghost', 'skeleton'], ['ghost', 'ghost', 'ghost', 'skeleton'], ['gargoyle', 'gargoyle', 'skeleton', 'ghost']];   // 遊戲裡最多 4 隻（名字沿用 FIVE）
 const PRESSURE = who => [
   { name: `等級：${who.name} Lv10・怪 Lv15`, lv: 10, map: 'ruin3', party: who.party, monLv: 15 },
   { name: `等級：${who.name} Lv10・怪 Lv20`, lv: 10, map: 'ruin3', party: who.party, monLv: 20 },
-  { name: `數量：${who.name} Lv10・每場 5 隻（怪 Lv7～9）`, lv: 10, map: 'ruin3', party: who.party, foes: FIVE },
+  { name: `數量：${who.name} Lv10・每場 4 隻（怪 Lv7～9）`, lv: 10, map: 'ruin3', party: who.party, foes: FIVE },
   { name: `連戰：${who.name} Lv10・連打 10 場（怪 Lv7～9）`, lv: 10, map: 'ruin3', party: who.party, fights: 10 },
 ];
 SC['神官壓力測試'] = {

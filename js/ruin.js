@@ -137,7 +137,7 @@ const DUNGEON_RESPAWN = 720;   // 離開地下城後，遊戲時間 12 小時（
 Object.assign(ENEMIES, {
   skeleton: {
     name: '骷髏兵', img: 'skeleton', fw: 64, fh: 48, frames5: true,
-    hp: 96, atk: 17, matk: 3, def: 10, mdef: 3, spd: 8, exp: 40, gold: 20, tough: true,
+    hp: 120, atk: 26, matk: 4, def: 10, mdef: 3, spd: 8, exp: 40, gold: 20, tough: true,
     elem: { fire: 1.5, light: 1.5 }, resist: { poison: 1, paralyze: 1 }, undead: true, revive: 0.3,
     moves: [
       { w: 60, name: null, power: 1 },
@@ -147,7 +147,7 @@ Object.assign(ENEMIES, {
   },
   bat: {
     name: '大蝙蝠', img: 'bat', fw: 72, fh: 40, frames5: true,
-    hp: 56, atk: 13, matk: 3, def: 4, mdef: 5, spd: 18, exp: 28, gold: 10, tough: true,
+    hp: 70, atk: 20, matk: 4, def: 4, mdef: 5, spd: 18, exp: 28, gold: 10, tough: true,
     elem: {}, fly: true, evade: 0.25, fleeLow: 0.4,
     moves: [
       { w: 50, name: '吸血', power: 0.8, drain: 1, desc: '咬一口，造成多少傷害就回多少 HP' },
@@ -157,7 +157,7 @@ Object.assign(ENEMIES, {
   },
   ruinslime: {
     name: '遺跡史萊姆', img: 'ruinslime', fw: 48, fh: 24,
-    hp: 68, mp: 20, atk: 8, matk: 16, def: 3, mdef: 12, spd: 7, exp: 36, gold: 16, tough: true,
+    hp: 85, mp: 20, atk: 12, matk: 24, def: 3, mdef: 12, spd: 7, exp: 36, gold: 16, tough: true,
     elem: { fire: 1.2 },
     moves: [
       { w: 40, name: '魔力彈', magic: true, mp: 4, power: 1, desc: '發射魔力彈（魔法傷害）' },
@@ -169,7 +169,7 @@ Object.assign(ENEMIES, {
   },
   gargoyle: {
     name: '石像鬼', img: 'gargoyle', fw: 72, fh: 48, frames5: true,
-    hp: 120, mp: 16, atk: 20, matk: 10, def: 12, mdef: 6, spd: 11, exp: 60, gold: 28, tough: true,
+    hp: 150, mp: 16, atk: 30, matk: 16, def: 12, mdef: 6, spd: 11, exp: 60, gold: 28, tough: true,
     elem: {}, stone: true,
     moves: [
       { w: 35, name: '俯衝', power: 1.2, target: 'back', desc: '從上面撲下來，可以打到後排' },
@@ -180,7 +180,7 @@ Object.assign(ENEMIES, {
   },
   ghost: {
     name: '幽靈', img: 'ghost', fw: 64, fh: 56, frames5: true,
-    hp: 80, mp: 30, atk: 10, matk: 20, def: 6, mdef: 10, spd: 14, exp: 56, gold: 24, tough: true,
+    hp: 100, mp: 30, atk: 16, matk: 30, def: 6, mdef: 10, spd: 14, exp: 56, gold: 24, tough: true,
     elem: { fire: 1.5, light: 1.5 }, ghostly: true, physMul: 0.5, fly: true, resist: { poison: 1 },
     moves: [
       { w: 30, name: '冷觸', magic: true, mp: 0, power: 1, desc: '冰冷的手，魔法傷害' },
